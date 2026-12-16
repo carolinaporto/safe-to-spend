@@ -11,6 +11,7 @@ import {
   MonthlyEquation,
   MonthlyFields,
   PotFields,
+  planProblemKey,
 } from "../../components/plan/PlanFields";
 import {
   Button,
@@ -20,7 +21,8 @@ import {
   Muted,
   Row,
 } from "../../components/ui";
-import { ApiError } from "../../lib/api";
+import { tMaybe, useT } from "../../i18n";
+import { errorMessage } from "../../i18n/errors";
 import { useMeta } from "../../lib/meta";
 import {
   draftFromPlan,
@@ -37,12 +39,24 @@ const Section = styled(Card)`
 `;
 
 const Sub = styled.h3`
-  font-size: ${({ theme }) => theme.fontSize.sm};
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
+  font-family: ${({ theme }) => theme.font.mono};
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  font-weight: ${({ theme }) => theme.fontWeight.bold};
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: ${({ theme }) => theme.color.textMuted};
   margin-bottom: ${({ theme }) => theme.space.sm};
 `;
 
+const Actions = styled(Row)`
+  @media (max-width: ${({ theme }) => theme.bp.sm}) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+`;
+
 export function PlanSection() {
+  const t = useT();
   const plan = usePlan();
   const accounts = useAccounts();
   const save = useSavePlan();
@@ -68,22 +82,22 @@ export function PlanSection() {
     setError(null);
     const problem = draftProblem(draft);
     if (problem) {
-      setError(problem);
+      setError(planProblemKey(problem));
       return;
     }
     try {
       await save.mutateAsync(draftToUpdate(draft));
       setSaved(true);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not save");
+      setError(err ? errorMessage(err) : t("settings.couldNotSave"));
     }
   }
 
   return (
     <Section as="form" onSubmit={persist}>
-      <CardTitle>Plan</CardTitle>
+      <CardTitle>{t("plan.title")}</CardTitle>
       <div>
-        <Sub>Base currency</Sub>
+        <Sub>{t("plan.baseCurrency")}</Sub>
         <CurrencyPicker
           draft={draft}
           onChange={edit}
@@ -92,18 +106,18 @@ export function PlanSection() {
         />
       </div>
       <div>
-        <Sub>How you budget</Sub>
+        <Sub>{t("plan.howYouBudget")}</Sub>
         <ModePicker draft={draft} onChange={edit} disabled={disabled} />
       </div>
       {draft.mode === "pot" && (
         <div>
-          <Sub>Your pot</Sub>
+          <Sub>{t("plan.yourPot")}</Sub>
           <PotFields draft={draft} onChange={edit} disabled={disabled} />
         </div>
       )}
       {draft.mode === "monthly" && (
         <div>
-          <Sub>Your month</Sub>
+          <Sub>{t("plan.yourMonth")}</Sub>
           <MonthlyFields
             draft={draft}
             onChange={edit}
@@ -113,14 +127,18 @@ export function PlanSection() {
           <MonthlyEquation draft={draft} />
         </div>
       )}
-      {error && <ErrorText role="alert">{error}</ErrorText>}
+      {error && <ErrorText role="alert">{tMaybe(error)}</ErrorText>}
       {!disabled && (
-        <Row>
+        <Actions>
           <Button type="submit" disabled={save.isPending}>
-            Save plan
+            {save.isPending ? t("common.saving") : t("plan.save")}
           </Button>
-          {saved && <Muted as="span">Saved.</Muted>}
-        </Row>
+          {saved && (
+            <Muted as="span" role="status">
+              {t("plan.saved")}
+            </Muted>
+          )}
+        </Actions>
       )}
     </Section>
   );

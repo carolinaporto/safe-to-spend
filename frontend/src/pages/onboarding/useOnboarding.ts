@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 
-import { ApiError } from "../../lib/api";
+import { planProblemKey } from "../../components/plan/PlanFields";
+import type { TKey } from "../../i18n";
+import { errorMessage } from "../../i18n/errors";
 import {
   draftFromPlan,
   draftProblem,
@@ -11,13 +13,13 @@ import {
 } from "../../lib/planDraft";
 import { useAccounts, usePlan, useSavePlan } from "../../lib/queries";
 
-export const STEPS = [
-  "Currency",
-  "How you budget",
-  "Your numbers",
-  "Accounts & cards",
-  "Done",
-] as const;
+export const STEPS: readonly TKey[] = [
+  "onboarding.step.currency",
+  "onboarding.step.mode",
+  "onboarding.step.numbers",
+  "onboarding.step.accounts",
+  "onboarding.step.done",
+];
 
 export function useOnboarding() {
   const plan = usePlan();
@@ -25,6 +27,8 @@ export function useOnboarding() {
   const save = useSavePlan();
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<PlanDraft | null>(null);
+  // A translation key (rendered with tMaybe) or an already-translated API
+  // error from errorMessage().
   const [error, setError] = useState<string | null>(null);
 
   // Seed the draft once from the server's (blank) plan.
@@ -41,21 +45,21 @@ export function useOnboarding() {
     if (!draft) return;
     setError(null);
     if (step === 1 && !draft.mode) {
-      setError("Choose how you want to budget.");
+      setError("plan.problem.chooseMode");
       return;
     }
     if (step === 2) {
       // The plan is saved here: from now on the app has what it needs.
       const problem = draftProblem(draft);
       if (problem) {
-        setError(problem);
+        setError(planProblemKey(problem));
         return;
       }
       try {
         const saved = await save.mutateAsync(draftToUpdate(draft));
         setDraft(draftFromPlan(saved));
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : "Could not save your plan");
+        setError(err ? errorMessage(err) : "onboarding.couldNotSave");
         return;
       }
     }
