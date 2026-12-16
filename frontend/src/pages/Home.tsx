@@ -40,7 +40,7 @@ import {
   StatTiles,
   type DaySquare,
 } from "../components/placar";
-import { useT } from "../i18n";
+import { t as translate, useT, type TKey } from "../i18n";
 import {
   formatDate,
   formatDecimal,
@@ -108,6 +108,17 @@ function monthSquares(pace: MonthPace, today: string) {
   });
   return { days, over, past, target: target.toFixed(2) };
 }
+
+const ACCOUNT_KIND: Record<string, TKey> = {
+  checking: "settings.accounts.kinds.checking",
+  savings: "settings.accounts.kinds.savings",
+  investment: "settings.accounts.kinds.investment",
+  credit_card: "settings.accounts.kinds.credit_card",
+  cash: "settings.accounts.kinds.cash",
+  external: "settings.accounts.kinds.external",
+};
+const accountKindLabel = (kind: string) =>
+  kind in ACCOUNT_KIND ? translate(ACCOUNT_KIND[kind]) : kind.replace("_", " ");
 
 /* ------------------------------------------------------------------ layout */
 
@@ -849,7 +860,7 @@ export function Home() {
                     <AcctTile key={a.id} $alert={card?.alert}>
                       <ItemSub>
                         {a.is_owned
-                          ? a.institution || a.kind.replace("_", " ")
+                          ? a.institution || accountKindLabel(a.kind)
                           : t("home.someoneElses")}
                       </ItemSub>
                       <span>{a.name}</span>

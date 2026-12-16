@@ -34,7 +34,7 @@ export default defineNs({
       kinds: {
         checking: "checking",
         savings: "savings",
-        investment: "Investment",
+        investment: "investment",
         credit_card: "credit card",
         cash: "cash",
         external: "someone else's card",
@@ -156,7 +156,7 @@ export default defineNs({
       kinds: {
         checking: "conta corrente",
         savings: "poupança",
-        investment: "Investimento",
+        investment: "investimento",
         credit_card: "cartão de crédito",
         cash: "dinheiro",
         external: "cartão de outra pessoa",

@@ -127,7 +127,7 @@ export function CategoryBars({
           <CatRow key={r.category_id ?? "none"}>
             <CatName>
               <Dot $color={color} />
-              {r.name}
+              {r.category_id === null ? t("common.uncategorized") : r.name}
             </CatName>
             <span>
               <Num>{formatMoney(r.amount_usd)}</Num>{" "}
