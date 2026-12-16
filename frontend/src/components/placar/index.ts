@@ -6,7 +6,7 @@ export { EquationList } from "./EquationList";
 export type { EquationLine } from "./EquationList";
 export { HeroFigure, Kicker } from "./HeroFigure";
 export type { HeroFigureProps } from "./HeroFigure";
-export { MoneyParts, splitMoney } from "./Money";
+export { MoneyParts } from "./Money";
 export { RaceBar, timeVsSpent } from "./RaceBar";
 export type { RaceRow } from "./RaceBar";
 export { StatTiles } from "./StatTiles";

@@ -2,6 +2,8 @@ import { X } from "@phosphor-icons/react";
 import { useEffect, useRef, type ReactNode } from "react";
 import styled from "styled-components";
 
+import { useT } from "../i18n";
+
 const Dialog = styled.dialog`
   /* Phone: a bottom sheet. Desktop: a centred panel. */
   margin: auto auto 0;
@@ -118,6 +120,7 @@ export function Sheet({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const t = useT();
 
   useEffect(() => {
     const d = ref.current;
@@ -141,7 +144,7 @@ export function Sheet({
     >
       <Head>
         <Title>{title}</Title>
-        <Close type="button" onClick={onClose} aria-label="Close">
+        <Close type="button" onClick={onClose} aria-label={t("common.close")}>
           <X size={20} />
         </Close>
       </Head>

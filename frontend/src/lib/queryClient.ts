@@ -5,15 +5,12 @@ import {
 } from "@tanstack/react-query";
 
 import { pushToast } from "../components/Toast";
+import { errorMessage } from "../i18n/errors";
+import { t } from "../i18n";
 import { ApiError } from "./api";
 
 function message(err: unknown): string {
-  if (err instanceof ApiError) {
-    if (err.status === 0) return "Could not reach the server.";
-    return err.message;
-  }
-  if (err instanceof Error) return err.message || "Request failed.";
-  return "Something went wrong.";
+  return errorMessage(err);
 }
 
 export const queryClient = new QueryClient({
@@ -27,7 +24,7 @@ export const queryClient = new QueryClient({
     },
   }),
   mutationCache: new MutationCache({
-    onSuccess: () => pushToast("success", "Saved"),
+    onSuccess: () => pushToast("success", t("common.saved")),
     onError: (err) => {
       if (!(err instanceof ApiError) || err.status !== 401) {
         pushToast("error", message(err));

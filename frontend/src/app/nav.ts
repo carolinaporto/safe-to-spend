@@ -1,3 +1,4 @@
+import type { TKey } from "../i18n";
 import {
   ArrowsLeftRight,
   ChartPieSlice,
@@ -14,7 +15,8 @@ import {
 
 export interface NavItem {
   to: string;
-  label: string;
+  /** Translation key for the label. */
+  label: TKey;
   icon: Icon;
   end?: boolean;
   /** Hidden when the instance runs with import disabled (demo mode). */
@@ -24,14 +26,14 @@ export interface NavItem {
 }
 
 export const navItems: NavItem[] = [
-  { to: "/", label: "Home", icon: House, end: true },
-  { to: "/transactions", label: "Transactions", icon: ListBullets },
-  { to: "/import", label: "Import", icon: FileArrowUp, requiresImport: true },
-  { to: "/transfers", label: "Transfers", icon: ArrowsLeftRight },
-  { to: "/budget", label: "Budget", icon: ChartPieSlice },
-  { to: "/people", label: "People", icon: Users },
-  { to: "/income", label: "Income", icon: TrendUp },
-  { to: "/settings", label: "Settings", icon: Gear },
-  { to: "/account", label: "Account", icon: UserCircle },
-  { to: "/admin", label: "Admin", icon: ShieldCheck, requiresAdmin: true },
+  { to: "/", label: "nav.home", icon: House, end: true },
+  { to: "/transactions", label: "nav.transactions", icon: ListBullets },
+  { to: "/import", label: "nav.import", icon: FileArrowUp, requiresImport: true },
+  { to: "/transfers", label: "nav.transfers", icon: ArrowsLeftRight },
+  { to: "/budget", label: "nav.budget", icon: ChartPieSlice },
+  { to: "/people", label: "nav.people", icon: Users },
+  { to: "/income", label: "nav.income", icon: TrendUp },
+  { to: "/settings", label: "nav.settings", icon: Gear },
+  { to: "/account", label: "nav.account", icon: UserCircle },
+  { to: "/admin", label: "nav.admin", icon: ShieldCheck, requiresAdmin: true },
 ];

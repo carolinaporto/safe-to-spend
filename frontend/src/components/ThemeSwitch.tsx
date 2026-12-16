@@ -1,6 +1,7 @@
 import { Desktop, Moon, Sun } from "@phosphor-icons/react";
 import styled from "styled-components";
 
+import { useT, type TKey } from "../i18n";
 import { useThemeMode, type ThemePreference } from "../lib/themeMode";
 
 const Group = styled.div<{ $compact: boolean }>`
@@ -43,17 +44,18 @@ const Option = styled.label<{ $on: boolean }>`
   }
 `;
 
-const OPTIONS: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
-  { value: "system", label: "System", icon: Desktop },
-  { value: "light", label: "Light", icon: Sun },
-  { value: "dark", label: "Dark", icon: Moon },
+const OPTIONS: { value: ThemePreference; label: TKey; icon: typeof Sun }[] = [
+  { value: "system", label: "common.themeSystem", icon: Desktop },
+  { value: "light", label: "common.themeLight", icon: Sun },
+  { value: "dark", label: "common.themeDark", icon: Moon },
 ];
 
 /** Light / Dark / System, saved per device. */
 export function ThemeSwitch({ compact = false }: { compact?: boolean }) {
   const { preference, setPreference } = useThemeMode();
+  const t = useT();
   return (
-    <Group role="radiogroup" aria-label="Theme" $compact={compact}>
+    <Group role="radiogroup" aria-label={t("common.theme")} $compact={compact}>
       {OPTIONS.map(({ value, label, icon: Icon }) => (
         <Option key={value} $on={preference === value}>
           <input
@@ -64,7 +66,7 @@ export function ThemeSwitch({ compact = false }: { compact?: boolean }) {
             onChange={() => setPreference(value)}
           />
           <Icon size={16} aria-hidden />
-          {label}
+          {t(label)}
         </Option>
       ))}
     </Group>

@@ -12,6 +12,7 @@ import {
   usePeople,
 } from "../lib/queries";
 import { formatMoney } from "../lib/format";
+import { useMediaQuery } from "../lib/useMediaQuery";
 import { DecimalInput, normalizeDecimalInput } from "./DecimalInput";
 import {
   Button,
@@ -42,11 +43,115 @@ const schema = z.object({
 type FormValues = z.output<typeof schema>;
 type FormInput = z.input<typeof schema>;
 
-const Amount = styled(DecimalInput)`
-  font-size: ${({ theme }) => theme.fontSize.xl};
-  text-align: center;
+const Amount = styled(DecimalInput)<{ $big: boolean }>`
+  font-family: ${({ theme }) => theme.font.mono};
+  font-weight: ${({ theme }) => theme.fontWeight.bold};
+  letter-spacing: -0.04em;
+  text-align: ${({ $big }) => ($big ? "right" : "center")};
   padding: ${({ theme }) => theme.space.md};
+
+  && {
+    font-size: ${({ theme, $big }) => ($big ? "3.25rem" : theme.fontSize.xl)};
+    min-height: ${({ $big }) => ($big ? "5rem" : "2.75rem")};
+  }
+
+  ${({ $big }) =>
+    $big &&
+    `
+    border-color: transparent;
+    background: transparent;
+    padding-right: 0;
+  `}
 `;
+
+const AmountRow = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.space.md};
+`;
+
+const Segmented = styled.div`
+  display: inline-grid;
+  grid-auto-flow: column;
+  border: 1px solid ${({ theme }) => theme.color.border};
+  border-radius: ${({ theme }) => theme.radius.md};
+  overflow: hidden;
+  flex: none;
+
+  label {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-width: 3.25rem;
+    min-height: 2.5rem;
+    padding: 0 ${({ theme }) => theme.space.sm};
+    font-family: ${({ theme }) => theme.font.mono};
+    font-size: ${({ theme }) => theme.fontSize.sm};
+    font-weight: ${({ theme }) => theme.fontWeight.bold};
+    color: ${({ theme }) => theme.color.textMuted};
+    cursor: pointer;
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  label:has(input:checked) {
+    background: ${({ theme }) => theme.color.text};
+    color: ${({ theme }) => theme.color.bg};
+  }
+
+  label:has(input:focus-visible) {
+    outline: 2px solid ${({ theme }) => theme.color.focusRing};
+    outline-offset: -2px;
+  }
+`;
+
+const Pad = styled.div`
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  margin: 0 -${({ theme }) => theme.space.lg};
+  background: ${({ theme }) => theme.color.borderSoft};
+  border-top: 1px solid ${({ theme }) => theme.color.borderSoft};
+  border-bottom: 1px solid ${({ theme }) => theme.color.borderSoft};
+
+  button {
+    height: 3.25rem;
+    border: 0;
+    background: ${({ theme }) => theme.color.surface};
+    color: ${({ theme }) => theme.color.text};
+    font-family: ${({ theme }) => theme.font.mono};
+    font-size: 1.375rem;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  button:active {
+    background: ${({ theme }) => theme.color.surfaceRaised};
+  }
+`;
+
+
+const PAD_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"];
+
+/** Apply one number-pad key to an amount string, keeping it a valid
+ *  `12.50`-style value (max 2 decimals, no leading zeros, ≤ 9 digits). */
+function pressKey(current: string, key: string): string {
+  if (key === "⌫") return current.slice(0, -1);
+  if (key === ".") {
+    if (current.includes(".")) return current;
+    return (current || "0") + ".";
+  }
+  const [whole, dec] = current.split(".");
+  if (dec != null) return dec.length >= 2 ? current : current + key;
+  if (whole.replace(/^0+/, "").length >= 9) return current;
+  return whole === "0" ? key : current + key;
+}
 
 const KindToggle = styled.div`
   display: grid;
@@ -67,6 +172,15 @@ const KindOption = styled.button<{ $active: boolean }>`
   font-weight: ${({ theme }) => theme.fontWeight.medium};
   font-size: ${({ theme }) => theme.fontSize.sm};
   cursor: pointer;
+`;
+
+const SheetForm = styled.div``;
+
+const DateCat = styled.div<{ $two: boolean }>`
+  display: grid;
+  grid-template-columns: ${({ $two }) =>
+    $two ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)"};
+  gap: ${({ theme }) => theme.space.md};
 `;
 
 const Title = styled(CardTitle)`
@@ -115,7 +229,18 @@ const MyShare = styled.div<{ $bad: boolean }>`
     $bad ? theme.color.danger : theme.color.text};
 `;
 
-export function AddTransactionForm() {
+export function AddTransactionForm({
+  variant = "card",
+  onSaved,
+}: {
+  /** "card" = inline panel; "sheet" = inside the quick-add sheet. */
+  variant?: "card" | "sheet";
+  onSaved?: () => void;
+} = {}) {
+  const sheet = variant === "sheet";
+  // Touch screens get the on-screen number pad instead of the keyboard.
+  const touch = useMediaQuery("(pointer: coarse)");
+  const showPad = sheet && touch;
   const accounts = useAccounts();
   const categories = useCategories();
   const people = usePeople();
@@ -128,7 +253,7 @@ export function AddTransactionForm() {
     watch,
     setValue,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isSubmitted },
   } = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -265,24 +390,82 @@ export function AddTransactionForm() {
       });
       reset({ ...values, amount: "", merchant: "", category_id: "" });
       setSplitWith({});
+      if (onSaved) {
+        toast.success("Transaction added");
+        onSaved();
+      }
     } catch (err) {
       // The query client already toasts the failure; keep an inline note too.
       if (err instanceof ApiError) toast.error(err.message);
     }
   }
 
+  const amountField = (
+    <Amount
+      $big={sheet}
+      placeholder="0.00"
+      aria-label="Amount"
+      autoComplete="off"
+      {...(showPad ? { inputMode: "none" as const, readOnly: true } : {})}
+      {...register("amount")}
+    />
+  );
+
+  const currencyField = sheet ? (
+    <Segmented role="radiogroup" aria-label="Currency">
+      {(["USD", "BRL"] as const).map((c) => (
+        <label key={c}>
+          <input type="radio" value={c} {...register("currency")} />
+          {c}
+        </label>
+      ))}
+    </Segmented>
+  ) : (
+    <Field>
+      <FieldLabel htmlFor="add-currency">Currency</FieldLabel>
+      <Select id="add-currency" {...register("currency")}>
+        <option value="USD">USD</option>
+        <option value="BRL">BRL</option>
+      </Select>
+    </Field>
+  );
+
+  const Wrapper = sheet ? SheetForm : Card;
+
   return (
-    <Card as="form" onSubmit={handleSubmit(onSubmit)}>
-      <Title>Add a transaction</Title>
+    <Wrapper as="form" onSubmit={handleSubmit(onSubmit)}>
+      {!sheet && <Title>Add a transaction</Title>}
       <Stack $gap="md">
         <Field>
-          <Amount
-            placeholder="0.00"
-            aria-label="Amount"
-            {...register("amount")}
-          />
+          {sheet ? (
+            <AmountRow>
+              {currencyField}
+              {amountField}
+            </AmountRow>
+          ) : (
+            amountField
+          )}
           {errors.amount && <ErrorText>{errors.amount.message}</ErrorText>}
         </Field>
+
+        {showPad && (
+          <Pad aria-label="Number pad">
+            {PAD_KEYS.map((k) => (
+              <button
+                key={k}
+                type="button"
+                aria-label={k === "⌫" ? "Delete" : k === "." ? "Decimal point" : k}
+                onClick={() =>
+                  setValue("amount", pressKey(amountStr ?? "", k), {
+                    shouldValidate: isSubmitted,
+                  })
+                }
+              >
+                {k}
+              </button>
+            ))}
+          </Pad>
+        )}
 
         {!external && (
           <KindToggle>
@@ -304,17 +487,15 @@ export function AddTransactionForm() {
         )}
 
         <Field>
-          <FieldLabel>Merchant / description</FieldLabel>
-          <Input placeholder="e.g. Trader Joe's" {...register("merchant")} />
+          <FieldLabel htmlFor="add-merchant">Merchant / description</FieldLabel>
+          <Input
+            id="add-merchant"
+            placeholder="e.g. Trader Joe's"
+            {...register("merchant")}
+          />
         </Field>
 
-        <Field>
-          <FieldLabel htmlFor="add-currency">Currency</FieldLabel>
-          <Select id="add-currency" {...register("currency")}>
-            <option value="USD">USD</option>
-            <option value="BRL">BRL</option>
-          </Select>
-        </Field>
+        {!sheet && currencyField}
 
         <Field>
           <FieldLabel htmlFor="add-account">Account</FieldLabel>
@@ -387,6 +568,7 @@ export function AddTransactionForm() {
           </SplitBox>
         )}
 
+        <DateCat $two={sheet}>
         <Field>
           <FieldLabel htmlFor="add-category">Category</FieldLabel>
           <Select id="add-category" {...register("category_id")}>
@@ -403,15 +585,20 @@ export function AddTransactionForm() {
           <FieldLabel htmlFor="add-date">Date</FieldLabel>
           <Input id="add-date" type="date" {...register("date")} />
         </Field>
+        </DateCat>
 
         <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? "Saving…" : "Add"}
+          {isSubmitting
+            ? "Saving…"
+            : sheet && amountNum > 0
+              ? `Add ${formatMoney(amountNum.toFixed(2), currency)}`
+              : "Add"}
         </Button>
 
         {accountsForCurrency.length === 0 && (
           <Muted>No active {currency} account — add one in Settings.</Muted>
         )}
       </Stack>
-    </Card>
+    </Wrapper>
   );
 }

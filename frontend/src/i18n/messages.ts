@@ -1,0 +1,41 @@
+// Every namespace, registered once. Add a namespace: create ns/<name>.ts with
+// defineNs({ en, "pt-BR" }) and list it here.
+import account from "./ns/account";
+import add from "./ns/add";
+import admin from "./ns/admin";
+import auth from "./ns/auth";
+import budget from "./ns/budget";
+import charts from "./ns/charts";
+import common from "./ns/common";
+import dashboard from "./ns/dashboard";
+import errors from "./ns/errors";
+import home from "./ns/home";
+import importer from "./ns/importer";
+import income from "./ns/income";
+import nav from "./ns/nav";
+import people from "./ns/people";
+import review from "./ns/review";
+import settings from "./ns/settings";
+import transactions from "./ns/transactions";
+import transfers from "./ns/transfers";
+
+export const namespaces = {
+  account,
+  add,
+  admin,
+  auth,
+  budget,
+  charts,
+  common,
+  dashboard,
+  errors,
+  home,
+  importer,
+  income,
+  nav,
+  people,
+  review,
+  settings,
+  transactions,
+  transfers,
+};

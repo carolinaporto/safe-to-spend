@@ -2,6 +2,8 @@ import { CheckCircle, Info, WarningCircle, X } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import styled, { keyframes } from "styled-components";
 
+import { t as translate } from "../i18n";
+
 export type ToastKind = "success" | "error" | "info";
 
 interface Toast {
@@ -143,7 +145,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               <Text>{t.text}</Text>
               <Close
                 type="button"
-                aria-label="Dismiss"
+                aria-label={translate("common.dismiss")}
                 onClick={() => dismiss(t.id)}
               >
                 <X size={14} />

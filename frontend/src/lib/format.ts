@@ -1,20 +1,154 @@
-const SYMBOL: Record<string, string> = { USD: "$", BRL: "R$" };
+// Display formatting in the UI locale (see i18n). Money is formatted from the
+// API string directly — the digits never pass through a float — and Intl is
+// only asked for the locale's separators and where the currency symbol goes.
+// The currency is always the caller's (base / transaction currency); nothing
+// here hardcodes a symbol.
+import { getLocale } from "../i18n";
 
-/** Format an API money string for display. Operates on the string directly —
- *  never Number()/Intl.NumberFormat — so the exact cents from the server are
- *  preserved (no float touches a monetary value). Adds a grouping separator
- *  and a currency symbol only. */
-export function formatMoney(value: string, currency: string = "USD"): string {
-  const negative = value.trim().startsWith("-");
-  const [whole, cents = "00"] = value.replace("-", "").split(".");
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  const symbol = SYMBOL[currency] ?? `${currency} `;
-  return `${negative ? "−" : ""}${symbol}${grouped}.${cents.padEnd(2, "0").slice(0, 2)}`;
+interface MoneyPattern {
+  group: string;
+  decimal: string;
+  /** Text before / after the number, e.g. "R$ " / "" or "" / " €". */
+  prefix: string;
+  suffix: string;
 }
 
+const patterns = new Map<string, MoneyPattern>();
+
+function moneyPattern(currency: string): MoneyPattern {
+  const locale = getLocale();
+  const key = `${locale}|${currency}`;
+  const hit = patterns.get(key);
+  if (hit) return hit;
+
+  let group = ",";
+  let decimal = ".";
+  let prefix = `${currency} `;
+  let suffix = "";
+  try {
+    const parts = new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency,
+    }).formatToParts(12345.6);
+    group = parts.find((p) => p.type === "group")?.value ?? group;
+    decimal = parts.find((p) => p.type === "decimal")?.value ?? decimal;
+    const firstNum = parts.findIndex((p) => p.type === "integer");
+    const lastNum = parts.length - 1 - [...parts].reverse().findIndex((p) => p.type === "fraction");
+    prefix = parts.slice(0, firstNum).map((p) => p.value).join("");
+    suffix = parts.slice(lastNum + 1).map((p) => p.value).join("");
+  } catch {
+    // unknown currency code: "XYZ 1,234.56"
+  }
+  const pattern = { group, decimal, prefix, suffix };
+  patterns.set(key, pattern);
+  return pattern;
+}
+
+/** Group an unsigned integer string with the locale's separator. */
+function groupDigits(whole: string, sep: string): string {
+  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, sep);
+}
+
+/** Format an API money string ("-1234.5") for display in the UI locale:
+ *  pt-BR "−R$ 1.234,50", en "−R$1,234.50" / "$1,234.50". */
+export function formatMoney(value: string, currency: string = "USD"): string {
+  const negative = value.trim().startsWith("-");
+  const [whole = "0", cents = "00"] = value.trim().replace(/^[-+]/, "").split(".");
+  const p = moneyPattern(currency);
+  const number = `${groupDigits(whole || "0", p.group)}${p.decimal}${cents.padEnd(2, "0").slice(0, 2)}`;
+  return `${negative ? "−" : ""}${p.prefix}${number}${p.suffix}`;
+}
+
+/** The pieces of a formatted amount, for typographic treatment
+ *  (small symbol and cents, big whole units). */
+export function moneyParts(value: string, currency: string = "USD") {
+  const negative = value.trim().startsWith("-");
+  const [whole = "0", cents = "00"] = value.trim().replace(/^[-+]/, "").split(".");
+  const p = moneyPattern(currency);
+  return {
+    sign: negative ? "−" : "",
+    prefix: p.prefix.trim(),
+    suffix: p.suffix.trim(),
+    whole: groupDigits(whole || "0", p.group),
+    cents: `${p.decimal}${cents.padEnd(2, "0").slice(0, 2)}`,
+  };
+}
+
+/** Money without the cents, for big headline figures. */
+export function formatMoneyWhole(value: string, currency: string = "USD"): string {
+  const negative = value.trim().startsWith("-");
+  const [whole = "0"] = value.trim().replace(/^[-+]/, "").split(".");
+  const p = moneyPattern(currency);
+  return `${negative ? "−" : ""}${p.prefix}${groupDigits(whole || "0", p.group)}${p.suffix}`;
+}
+
+/** A plain decimal string ("8.87") in the locale's separators ("8,87"). */
+export function formatDecimal(value: string): string {
+  const p = moneyPattern("USD");
+  const negative = value.trim().startsWith("-");
+  const [whole = "0", frac] = value.trim().replace(/^[-+]/, "").split(".");
+  return `${negative ? "−" : ""}${groupDigits(whole, p.group)}${frac ? p.decimal + frac : ""}`;
+}
+
+/** The locale's decimal separator ("," in pt-BR). */
+export function decimalSeparator(): string {
+  return moneyPattern("USD").decimal;
+}
+
+/** A calendar date from "YYYY-MM-DD…" as a UTC Date (no timezone drift). */
+function utcDate(iso: string): Date {
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  return new Date(Date.UTC(y, (m || 1) - 1, d || 1));
+}
+
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+function dtf(opts: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${getLocale()}|${JSON.stringify(opts)}`;
+  let f = dateFormats.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat(getLocale(), { timeZone: "UTC", ...opts });
+    dateFormats.set(key, f);
+  }
+  return f;
+}
+
+/** 16/12/2026 (pt-BR) · 12/16/2026 (en). */
 export function formatDate(iso: string): string {
-  const [y, m, d] = iso.slice(0, 10).split("-");
-  return `${d}/${m}/${y}`;
+  return dtf({ day: "2-digit", month: "2-digit", year: "numeric" }).format(utcDate(iso));
+}
+
+/** "16 de dez." (pt-BR) · "Dec 16" (en). */
+export function formatShortDate(iso: string): string {
+  return dtf({ day: "numeric", month: "short" }).format(utcDate(iso));
+}
+
+/** "dez 26" (pt-BR) · "Dec 26" (en) — compact month for chart axes. */
+export function shortMonth(iso: string): string {
+  const d = utcDate(`${iso.slice(0, 7)}-01`);
+  const month = dtf({ month: "short" }).format(d).replace(".", "");
+  return `${month} ${iso.slice(2, 4)}`;
+}
+
+/** "dezembro de 2026" / "December 2026"; style "short" → "dez. de 2026" / "Dec 2026". */
+export function formatMonth(month: string, style: "long" | "short" = "long"): string {
+  return dtf({ month: style, year: "numeric" }).format(utcDate(`${month.slice(0, 7)}-01`));
+}
+
+/** "terça-feira, 16 de dezembro" / "Wednesday, December 16" for a local date. */
+export function formatLongDay(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat(getLocale(), {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(date);
+}
+
+/** Date + time for timestamps ("16/12/2026 14:05"). */
+export function formatDateTime(iso: string): string {
+  return new Intl.DateTimeFormat(getLocale(), {
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(new Date(iso));
 }
 
 /** For chart plotting ONLY. Never use the result for money arithmetic that
@@ -23,38 +157,19 @@ export function toPlotNumber(value: string): number {
   return Number.parseFloat(value);
 }
 
-export function shortMonth(iso: string): string {
-  const [y, m] = iso.slice(0, 7).split("-");
-  const names = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-  ];
-  return `${names[Number(m) - 1]} ${y.slice(2)}`;
-}
-
-/** Short axis label for charts ("$1.2k", "−$800"). Display only — never
- *  used for anything but tick text. */
-export function compactUsd(value: number): string {
-  const sign = value < 0 ? "−" : "";
-  const abs = Math.abs(value);
-  if (abs >= 1000) {
-    const k = abs / 1000;
-    return `${sign}$${k >= 10 ? k.toFixed(0) : k.toFixed(1).replace(/\.0$/, "")}k`;
+/** Short axis label for charts ("US$ 1,2 mil", "$1.2K"). Display only. */
+export function compactMoney(value: number, currency: string = "USD"): string {
+  try {
+    return new Intl.NumberFormat(getLocale(), {
+      style: "currency",
+      currency,
+      notation: "compact",
+      maximumFractionDigits: Math.abs(value) >= 10000 ? 0 : 1,
+    }).format(value).replace("-", "−");
+  } catch {
+    return String(Math.round(value));
   }
-  return `${sign}$${abs.toFixed(0)}`;
 }
 
-/** Money without the cents, for big headline figures ("$23,773"). Works on
- *  the API string, like formatMoney. */
-export function formatMoneyWhole(value: string, currency: string = "USD"): string {
-  return formatMoney(value, currency).replace(/\.\d{2}$/, "");
-}
-
-export function formatShortDate(iso: string): string {
-  const [, m, d] = iso.slice(0, 10).split("-");
-  const names = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-  ];
-  return `${names[Number(m) - 1]} ${Number(d)}`;
-}
+/** @deprecated name kept for existing callers; use compactMoney. */
+export const compactUsd = (value: number) => compactMoney(value, "USD");

@@ -9,6 +9,7 @@ import { BrowserRouter } from "react-router-dom";
 
 import { App } from "./App";
 import { AuthProvider } from "./auth/AuthContext";
+import { I18nProvider, readLocale, setLocale } from "./i18n";
 import { ToastProvider } from "./components/Toast";
 import { queryClient } from "./lib/queryClient";
 import {
@@ -26,6 +27,8 @@ const iconContext = { weight: "regular" as const, size: 20 };
 // paint is already right (the CSP forbids an inline script in index.html;
 // index.html's inline <style> covers the "system" case even earlier).
 const initialPreference = readThemePreference();
+const initialLocale = readLocale();
+setLocale(initialLocale);
 applyDocumentTheme(resolveThemeMode(initialPreference));
 
 createRoot(document.getElementById("root")!).render(
@@ -35,11 +38,13 @@ createRoot(document.getElementById("root")!).render(
         <GlobalStyle />
         <QueryClientProvider client={queryClient}>
           <BrowserRouter>
-            <AuthProvider>
-              <ToastProvider>
-                <App />
-              </ToastProvider>
-            </AuthProvider>
+            <I18nProvider initialLocale={initialLocale}>
+              <AuthProvider>
+                <ToastProvider>
+                  <App />
+                </ToastProvider>
+              </AuthProvider>
+            </I18nProvider>
           </BrowserRouter>
         </QueryClientProvider>
       </IconContext.Provider>
