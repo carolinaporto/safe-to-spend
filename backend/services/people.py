@@ -20,7 +20,7 @@ from backend.models.expense_share import ExpenseShare
 from backend.models.person import Person
 from backend.models.transaction import Transaction
 from backend.money import ONE, ZERO, money
-from backend.services.fx import get_rate
+from backend.services.fx import base_currency, get_rate
 
 _SHARE_SUM = func.coalesce(func.sum(ExpenseShare.share_amount_usd), 0)
 
@@ -86,10 +86,12 @@ def total_liabilities(db: Session) -> Decimal:
 def _usd_to_account(
     db: Session, amount_usd: Decimal, account: Account, on_date: dt.date
 ) -> tuple[Decimal, Decimal]:
-    """(amount in the account's currency, fx_rate_to_usd)."""
-    if account.currency.value == "USD":
+    """(amount in the account's currency, rate to the base currency).
+    ``amount_usd`` is in the user's base currency."""
+    base = base_currency(db)
+    if account.currency.value == base:
         return money(amount_usd), ONE
-    rate = get_rate(db, on_date, account.currency.value, "USD") or ONE
+    rate = get_rate(db, on_date, account.currency.value, base) or ONE
     native = money(amount_usd / rate) if rate else money(amount_usd)
     return native, rate
 

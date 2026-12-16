@@ -1,10 +1,26 @@
-"""Runway and safe-to-spend (spec section 4.5).
+"""Runway and safe-to-spend (spec section 4.5) — the **pot** budget mode.
 
-    net_worth_usd    = Σ owned-account balances (BRL at today's rate)
-                       + receivables from other people
-                       − liabilities owed
-    available        = net_worth_usd − emergency_reserve − future_committed_costs
-                       − future_recurring_costs (rent/subscriptions to year end)
+All amounts are in the user's base currency (the ``_usd`` names are
+historical, see ``backend.services.fx``).
+
+The pot is "I have X to spend until date Y". Where X comes from depends on
+``PlanConfig.pot_source``:
+
+* ``balances`` (the original academic-year model):
+
+    pot              = net_worth = Σ owned-account balances (other currencies
+                       at today's rate) + receivables − liabilities
+
+* ``amount``: a stated amount, plus income explicitly added to the pot,
+  minus everything spent since the pot's start date:
+
+    pot              = pot_amount + Σ income with adds_to_pot (start..today)
+                       − Σ consumption (start..today)
+
+Then, for both:
+
+    available        = pot − emergency_reserve − future_committed_costs
+                       − future_recurring_costs (rent/subscriptions to the end)
     monthly_ceiling  = available / months_remaining
     mtd_spend        = Σ this month's flexible consumption
                        (setup and recurring bills excluded from the pace)
@@ -17,16 +33,21 @@ a running surplus/deficit lands on today's number (and can go negative) instead
 of being re-averaged across the days that remain.
 
 Open credit-card statements are already reflected as negative card balances.
+
+The **monthly** mode lives in ``backend.services.monthly``;
+:func:`compute_overview` hands over to it.
 """
 
 import datetime as dt
 from dataclasses import dataclass
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from backend.models.enums import BudgetMode, PotSource, TransactionKind
 from backend.models.plan_config import PlanConfig
+from backend.models.transaction import Transaction
 from backend.money import ZERO, money, to_decimal
 from backend.services.balances import account_balances, net_worth
 from backend.services.dates import month_end, month_start
@@ -77,6 +98,16 @@ def net_worth_usd(db: Session, on_date: dt.date) -> Decimal:
 
 @dataclass
 class Overview:
+    mode: str
+    base_currency: str
+    # Pot mode: the money the plan works from, and (stated-amount pots) its
+    # parts. None where it doesn't apply.
+    pot_source: str | None
+    pot_usd: Decimal | None
+    pot_amount_usd: Decimal | None
+    pot_added_usd: Decimal | None
+    pot_spent_usd: Decimal | None
+    weekly_rate_usd: Decimal
     as_of: dt.date
     academic_year_end: dt.date
     net_worth_usd: Decimal
@@ -109,9 +140,27 @@ def _traffic_light(projected: Decimal, ceiling: Decimal) -> str:
     return "danger"
 
 
+def pot_additions(db: Session, date_from: dt.date, date_to: dt.date) -> Decimal:
+    """Income explicitly added to a stated-amount pot in the window."""
+    total = db.scalar(
+        select(func.coalesce(func.sum(Transaction.amount_usd), 0)).where(
+            Transaction.kind == TransactionKind.income,
+            Transaction.adds_to_pot.is_(True),
+            Transaction.date >= date_from,
+            Transaction.date <= date_to,
+        )
+    )
+    return money(total or ZERO)
+
+
 def compute_overview(db: Session, today: dt.date | None = None) -> Overview:
     today = today or dt.date.today()
     config = get_plan_config(db)
+    if config.mode == BudgetMode.monthly:
+        # Imported here: the monthly module builds on this one.
+        from backend.services.monthly import compute_monthly_overview
+
+        return compute_monthly_overview(db, config, today)
 
     receivables = total_receivables(db)
     liabilities = total_liabilities(db)
@@ -120,7 +169,18 @@ def compute_overview(db: Session, today: dt.date | None = None) -> Overview:
     reserve = money(config.emergency_reserve_usd)
     committed = future_committed_costs(config, today)
     recurring = future_recurring_costs(db, today, config.academic_year_end)
-    available = money(nw - reserve - committed - recurring)
+
+    pot_amount = pot_added = pot_spent = None
+    if config.pot_source == PotSource.amount:
+        start = config.academic_year_start
+        pot_amount = money(config.pot_amount_usd or ZERO)
+        pot_added = pot_additions(db, start, today)
+        # Everything spent from the pot: setup and bills included.
+        pot_spent = total_consumption(db, start, today)
+        pot = money(pot_amount + pot_added - pot_spent)
+    else:
+        pot = nw
+    available = money(pot - reserve - committed - recurring)
 
     days_to_end = max(0, (config.academic_year_end - today).days)
     months_remaining = max(
@@ -160,6 +220,14 @@ def compute_overview(db: Session, today: dt.date | None = None) -> Overview:
     )
 
     return Overview(
+        mode=BudgetMode.pot.value,
+        base_currency=config.base_currency,
+        pot_source=config.pot_source.value,
+        pot_usd=pot,
+        pot_amount_usd=pot_amount,
+        pot_added_usd=pot_added,
+        pot_spent_usd=pot_spent,
+        weekly_rate_usd=money(per_day * Decimal(7)),
         as_of=today,
         academic_year_end=config.academic_year_end,
         net_worth_usd=nw,

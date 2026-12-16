@@ -3,6 +3,7 @@
 from backend.database import Base
 from backend.models.account import Account
 from backend.models.budget import Budget
+from backend.models.budget_month import BudgetMonth
 from backend.models.category import Category
 from backend.models.expense_share import ExpenseShare
 from backend.models.fx_rate import FxRate
@@ -20,6 +21,7 @@ from backend.models.user import User
 # attempts) are deliberately excluded. Used by backend.reset and the backup job.
 LEDGER_MODELS: tuple[type[Base], ...] = (
     Budget,
+    BudgetMonth,
     PlanConfig,
     MerchantRule,
     Transfer,
@@ -37,6 +39,7 @@ __all__ = [
     "Base",
     "Account",
     "Budget",
+    "BudgetMonth",
     "Category",
     "ExpenseShare",
     "FxRate",

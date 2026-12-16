@@ -51,6 +51,8 @@ class TransactionCreate(BaseModel):
     notes: str = ""
     is_reimbursable: bool = False
     excluded_from_my_budget: bool = False
+    # Income only: explicitly added to a stated-amount pot (pot mode).
+    adds_to_pot: bool = False
     tags: list[str] = Field(default_factory=list)
     # Shared expense: my share is implicit (amount − Σ these).
     is_shared: bool = False
@@ -73,6 +75,7 @@ class TransactionUpdate(BaseModel):
     notes: str | None = None
     is_reimbursable: bool | None = None
     excluded_from_my_budget: bool | None = None
+    adds_to_pot: bool | None = None
     needs_review: bool | None = None
     tags: list[str] | None = None
     is_shared: bool | None = None
@@ -97,6 +100,7 @@ class TransactionOut(ApiModel):
     is_shared: bool
     is_reimbursable: bool
     excluded_from_my_budget: bool
+    adds_to_pot: bool = False
     source: TransactionSource
     needs_review: bool
     tags: list[str]

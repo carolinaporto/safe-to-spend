@@ -27,7 +27,7 @@ from backend.schemas.transaction import (
     TransactionCreate,
     TransactionUpdate,
 )
-from backend.services.fx import convert_to_usd
+from backend.services.fx import convert_to_base
 
 _DIRECTION_BY_KIND = {
     TransactionKind.expense: TransactionDirection.out,
@@ -65,13 +65,21 @@ def _resolve_direction(
 def _apply_conversion(
     db: Session, txn: Transaction, currency: str, on_date: dt.date
 ) -> None:
-    conversion = convert_to_usd(db, txn.amount, currency, on_date)
+    conversion = convert_to_base(db, txn.amount, currency, on_date)
     txn.currency = currency
     txn.fx_rate_to_usd = conversion.rate
     txn.amount_usd = conversion.amount_usd
     # Reflects the current rate situation: a re-priced row with a real rate now
     # clears its own review flag; a still-stale one keeps it.
-    txn.needs_review = currency != "USD" and conversion.stale
+    txn.needs_review = conversion.stale
+
+
+def _check_adds_to_pot(txn: Transaction) -> None:
+    if txn.adds_to_pot and txn.kind != TransactionKind.income:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "only income can be added to the pot",
+        )
 
 
 def _require_person(db: Session, person_id: int) -> Person:
@@ -162,10 +170,12 @@ def create_transaction(db: Session, body: TransactionCreate) -> Transaction:
         notes=body.notes,
         is_reimbursable=body.is_reimbursable,
         excluded_from_my_budget=body.excluded_from_my_budget,
+        adds_to_pot=body.adds_to_pot,
         is_shared=body.is_shared or bool(body.shares),
         tags=list(body.tags),
     )
     _apply_conversion(db, txn, account.currency.value, body.date)
+    _check_adds_to_pot(txn)
 
     if body.shares:
         _set_shares(db, txn, body.shares)
@@ -213,6 +223,10 @@ def update_transaction(
 
     if "amount" in data:
         txn.amount = data["amount"]
+
+    if "adds_to_pot" in data:
+        txn.adds_to_pot = bool(data["adds_to_pot"])
+    _check_adds_to_pot(txn)
 
     # Recompute the persisted USD value if anything it depends on moved
     # (this also refreshes needs_review from the current rate situation).

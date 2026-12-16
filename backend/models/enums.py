@@ -24,6 +24,9 @@ class AccountKind(StrEnum):
     credit_card = "credit_card"
     cash = "cash"
     external = "external"
+    # Where savings go (monthly mode): counted in net worth, and its balance
+    # is the "total saved" figure.
+    investment = "investment"
 
 
 class Currency(StrEnum):
@@ -37,6 +40,9 @@ class CategoryNature(StrEnum):
     setup = "setup"
     fee = "fee"
     income = "income"
+    # Monthly mode: bills already taken off the top of the month (rent,
+    # utilities, subscriptions), so they never eat into what's left to spend.
+    fixed = "fixed"
 
 
 class TransactionDirection(StrEnum):
@@ -78,3 +84,32 @@ class RecurringFrequency(StrEnum):
 class ExternalTreatment(StrEnum):
     gift = "gift"
     owe = "owe"
+
+
+class BudgetMode(StrEnum):
+    """How the user thinks about her money (docs/MULTIUSER.md, M3)."""
+
+    # "I have X to spend until date Y."
+    pot = "pot"
+    # "I receive Z a month; after fixed costs and savings, G is left."
+    monthly = "monthly"
+
+
+class PotSource(StrEnum):
+    """Where a pot's money comes from."""
+
+    # The pot is what's in my own accounts (net of what people owe me and
+    # what I owe them). Money landing in an account joins it automatically.
+    balances = "balances"
+    # The pot is an amount I state, plus what I explicitly add to it, minus
+    # what I spend from its start date.
+    amount = "amount"
+
+
+class LeftoverRule(StrEnum):
+    """Monthly mode: what happens to what's left at the end of a month."""
+
+    # Carried into next month's spendable amount (a deficit is carried too).
+    rollover = "rollover"
+    # Moved to savings; next month starts from zero.
+    sweep = "sweep"

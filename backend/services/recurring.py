@@ -15,7 +15,7 @@ from backend.models.recurring_rule import RecurringRule
 from backend.models.transaction import Transaction
 from backend.money import ZERO, money
 from backend.services.dates import add_months, clamp_day
-from backend.services.fx import convert_to_usd
+from backend.services.fx import convert_to_base
 
 
 def occurrences(
@@ -65,10 +65,11 @@ def upcoming_occurrences(
 def future_recurring_costs(
     db: Session, today: dt.date, until: dt.date
 ) -> Decimal:
-    """Sum, in USD, of every not-yet-generated *expense* recurring occurrence
-    from ``today`` to ``until``. Reserved from `available` so the monthly
-    ceiling already accounts for fixed bills (spec 4.5). Income rules are
-    ignored — expected future income is never counted.
+    """Sum, in the base currency, of every not-yet-generated *expense*
+    recurring occurrence from ``today`` to ``until``. Reserved from
+    `available` so the monthly ceiling already accounts for fixed bills
+    (spec 4.5). Income rules are ignored — expected future income is never
+    counted.
     """
     rules = db.execute(
         select(RecurringRule).where(RecurringRule.is_income.is_(False))
@@ -78,7 +79,7 @@ def future_recurring_costs(
         occs = upcoming_occurrences(rule, today, until)
         if not occs:
             continue
-        per = convert_to_usd(db, rule.amount, rule.currency, today).amount_usd
+        per = convert_to_base(db, rule.amount, rule.currency, today).amount_base
         total += per * len(occs)
     return money(total)
 
@@ -99,7 +100,11 @@ def generate_for_rule(
         TransactionDirection.in_ if rule.is_income else TransactionDirection.out
     )
     for occ in occurrences(rule, since, until):
-        conversion = convert_to_usd(db, rule.amount, rule.currency, occ)
+        # The cron job runs as a system session: convert into the rule
+        # owner's base currency, not the session's.
+        conversion = convert_to_base(
+            db, rule.amount, rule.currency, occ, user_id=rule.user_id
+        )
         db.add(
             Transaction(
                 # Explicit so the cron job (a system session, every user's
@@ -118,7 +123,7 @@ def generate_for_rule(
                 description=f"Recurring: {rule.name}",
                 source=TransactionSource.manual,
                 recurring_id=rule.id,
-                needs_review=rule.currency != "USD" and conversion.stale,
+                needs_review=conversion.stale,
             )
         )
         created += 1
