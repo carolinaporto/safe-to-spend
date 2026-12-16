@@ -117,12 +117,15 @@ schema it doesn't expect:
 
    ```bash
    OWNER_EMAIL=you@example.com \
+   APP_PASSWORD_HASH='<the hash set on Vercel>' \
    DATABASE_URL='<Neon pooled URL>' \
    .venv/bin/alembic upgrade d7f3a1c2e9b4
    ```
 
-   `APP_PASSWORD_HASH` comes from `.env` if not given, so your password stays
-   the same. From now on you log in with that email.
+   Pass the **production** hash (Vercel → Settings → Environment Variables)
+   so your production password stays the same. Left out, the migration falls
+   back to the hash in your local `.env`, which may be a different password.
+   From now on you log in with that email.
 2. Merge the PR; wait for Vercel to deploy; log in with email + password.
 3. Run step 2 (makes `user_id` mandatory):
 
