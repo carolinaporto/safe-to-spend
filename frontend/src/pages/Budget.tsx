@@ -9,11 +9,13 @@ import {
   ErrorText,
   GhostButton,
   Muted,
+  Num,
   PageTitle,
   Stack,
 } from "../components/ui";
-import { ApiError } from "../lib/api";
-import { formatMoney, shortMonth, toPlotNumber } from "../lib/format";
+import { useT } from "../i18n";
+import { errorMessage } from "../i18n/errors";
+import { formatMonth, formatMoney, toPlotNumber } from "../lib/format";
 import { useMeta } from "../lib/meta";
 import { useBudget, useCopyBudget, useSaveBudget } from "../lib/queries";
 import type { BudgetLine } from "../lib/types";
@@ -69,9 +71,9 @@ const Name = styled.span<{ $strong?: boolean }>`
 `;
 
 const Bar = styled.div`
-  height: 0.375rem;
-  border-radius: ${({ theme }) => theme.radius.pill};
-  background: ${({ theme }) => theme.color.surfaceRaised};
+  height: 0.5rem;
+  border-radius: 2px;
+  background: ${({ theme }) => theme.color.dayFuture};
   overflow: hidden;
 `;
 
@@ -81,15 +83,17 @@ const BarFill = styled.div<{ $pct: number; $over: boolean }>`
   border-radius: inherit;
   background: ${({ theme, $over, $pct }) =>
     $over
-      ? theme.color.danger
+      ? theme.color.dangerFill
       : $pct >= 85
-        ? theme.color.warning
-        : theme.color.success};
+        ? theme.color.warningFill
+        : theme.color.successFill};
 `;
 
 const Remaining = styled.span<{ $negative: boolean }>`
   text-align: right;
   white-space: nowrap;
+  font-family: ${({ theme }) => theme.font.mono};
+  font-size: ${({ theme }) => theme.fontSize.sm};
   font-variant-numeric: tabular-nums;
   color: ${({ theme, $negative }) =>
     $negative ? theme.color.danger : theme.color.textMuted};
@@ -107,8 +111,20 @@ const Grow = styled.div`
 `;
 
 const MonthName = styled.strong`
-  min-width: 4.5rem;
+  min-width: 8rem;
   text-align: center;
+  font-family: ${({ theme }) => theme.font.mono};
+  font-size: ${({ theme }) => theme.fontSize.sm};
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+`;
+
+const Roll = styled.label`
+  display: inline-flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.xs};
+  font-size: ${({ theme }) => theme.fontSize.sm};
+  white-space: nowrap;
 `;
 
 const ToggleUnused = styled.button`
@@ -127,6 +143,8 @@ const ToggleUnused = styled.button`
 
 const SmallInput = styled(DecimalInput)`
   padding: ${({ theme }) => `${theme.space.xs} ${theme.space.sm}`};
+  font-family: ${({ theme }) => theme.font.mono};
+  text-align: right;
 `;
 
 interface Draft {
@@ -135,6 +153,7 @@ interface Draft {
 }
 
 export function Budget() {
+  const t = useT();
   const [month, setMonth] = useState(() =>
     new Date().toISOString().slice(0, 7),
   );
@@ -166,7 +185,7 @@ export function Budget() {
     });
   }, [data, drafts]);
 
-  if (isLoading || !data) return <Muted>Loading budget…</Muted>;
+  if (isLoading || !data) return <Muted>{t("budget.loading")}</Muted>;
 
   const key = (l: BudgetLine) => String(l.category_id);
   const rank = (l: BudgetLine) => {
@@ -194,7 +213,7 @@ export function Budget() {
         })),
       );
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not save");
+      setError(err ? errorMessage(err) : t("budget.couldNotSave"));
     }
   }
 
@@ -203,30 +222,28 @@ export function Budget() {
     try {
       await copy.mutateAsync();
     } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Nothing to copy",
-      );
+      setError(err ? errorMessage(err) : t("budget.nothingToCopy"));
     }
   }
 
 
   return (
     <Stack $gap="lg">
-      <PageTitle>Budget</PageTitle>
+      <PageTitle>{t("budget.title")}</PageTitle>
 
       <Toolbar>
         <GhostButton
           type="button"
           onClick={() => setMonth(shiftMonth(month, -1))}
-          aria-label="Previous month"
+          aria-label={t("common.previousMonth")}
         >
           <CaretLeft size={16} />
         </GhostButton>
-        <MonthName>{shortMonth(`${month}-01`)}</MonthName>
+        <MonthName>{formatMonth(month)}</MonthName>
         <GhostButton
           type="button"
           onClick={() => setMonth(shiftMonth(month, 1))}
-          aria-label="Next month"
+          aria-label={t("common.nextMonth")}
         >
           <CaretRight size={16} />
         </GhostButton>
@@ -234,14 +251,14 @@ export function Budget() {
         {!meta.demo_mode && (
           <>
             <GhostButton type="button" onClick={copyPrevious}>
-              <Copy size={16} /> Copy last month
+              <Copy size={16} /> {t("budget.copyLastMonth")}
             </GhostButton>
             <Button
               type="button"
               disabled={!dirty || save.isPending}
               onClick={persist}
             >
-              {save.isPending ? "Saving…" : "Save budget"}
+              {save.isPending ? t("common.saving") : t("budget.save")}
             </Button>
           </>
         )}
@@ -266,12 +283,14 @@ export function Budget() {
                 {toPlotNumber(line.rollover_in_usd) > 0 && (
                   <Muted as="span">
                     {" "}
-                    +{formatMoney(line.rollover_in_usd, "USD")} rolled over
+                    {t("budget.rolledOver", {
+                      amount: formatMoney(line.rollover_in_usd, "USD"),
+                    })}
                   </Muted>
                 )}
               </Name>
               <SmallInput
-                aria-label={`${line.name} budget`}
+                aria-label={t("budget.budgetFor", { name: line.name })}
                 disabled={meta.demo_mode}
                 value={d.amount}
                 onChange={(e) =>
@@ -281,10 +300,10 @@ export function Budget() {
                   }))
                 }
               />
-              <label>
+              <Roll title={t("budget.rollHint")}>
                 <input
                   type="checkbox"
-                  aria-label={`${line.name} rollover`}
+                  aria-label={t("budget.rolloverFor", { name: line.name })}
                   disabled={meta.demo_mode}
                   checked={d.rollover}
                   onChange={(e) =>
@@ -293,15 +312,21 @@ export function Budget() {
                       [key(line)]: { ...d, rollover: e.target.checked },
                     }))
                   }
-                />{" "}
-                <Muted as="span">roll</Muted>
-              </label>
+                />
+                <Muted as="span">{t("budget.roll")}</Muted>
+              </Roll>
               <Bar>
                 <BarFill $pct={pct} $over={over && (hasBudget || spent > 0)} />
               </Bar>
               <Remaining $negative={over && spent > 0}>
-                {formatMoney(line.spent_usd, "USD")}
-                {hasBudget && ` / ${formatMoney(d.amount, "USD")}`}
+                <Num>
+                  {hasBudget
+                    ? t("budget.spentOf", {
+                        spent: formatMoney(line.spent_usd, "USD"),
+                        budget: formatMoney(d.amount, "USD"),
+                      })
+                    : formatMoney(line.spent_usd, "USD")}
+                </Num>
               </Remaining>
             </Line>
           );
@@ -309,8 +334,8 @@ export function Budget() {
         {unusedCount > 0 && (
           <ToggleUnused type="button" onClick={() => setShowUnused((v) => !v)}>
             {showUnused
-              ? "Hide unused categories"
-              : `Show ${unusedCount} unused categor${unusedCount === 1 ? "y" : "ies"}`}
+              ? t("budget.hideUnused")
+              : t("budget.showUnused", { count: unusedCount })}
           </ToggleUnused>
         )}
       </Card>

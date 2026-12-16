@@ -2,11 +2,12 @@ import styled, { useTheme } from "styled-components";
 
 import { TransferCostChart } from "../components/charts";
 import { SplitBar } from "../components/dashboard";
-
+import { StatTiles } from "../components/placar";
 import {
   Card,
   CardTitle,
   Muted,
+  Num,
   PageTitle,
   Stack,
   Table,
@@ -14,34 +15,13 @@ import {
   Td,
   Th,
 } from "../components/ui";
+import { useT } from "../i18n";
 import { formatDate, formatMoney } from "../lib/format";
 import {
   useAccounts,
   useIncomeSummary,
   useTransfers,
 } from "../lib/queries";
-
-const StatGrid = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: ${({ theme }) => theme.space.lg};
-`;
-
-const Stat = styled(Card)`
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.space.xs};
-`;
-
-const StatLabel = styled(CardTitle).attrs({ as: "span" })``;
-
-const StatValue = styled.span<{ $tone?: "warning" }>`
-  font-size: ${({ theme }) => theme.fontSize.xl};
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
-  font-variant-numeric: tabular-nums;
-  color: ${({ theme, $tone }) =>
-    $tone === "warning" ? theme.color.warning : theme.color.text};
-`;
 
 const Halves = styled.div`
   display: grid;
@@ -55,13 +35,14 @@ const SectionTitle = styled(CardTitle)`
 
 export function Income() {
   const theme = useTheme();
+  const t = useT();
   const summary = useIncomeSummary();
   const accounts = useAccounts();
   const transfers = useTransfers();
 
-  if (summary.isLoading) return <Muted>Loading…</Muted>;
+  if (summary.isLoading) return <Muted>{t("common.loading")}</Muted>;
   if (summary.isError || !summary.data)
-    return <Muted>Could not load the income summary.</Muted>;
+    return <Muted>{t("income.couldNotLoad")}</Muted>;
 
   const s = summary.data;
   const accountName = new Map(
@@ -70,48 +51,56 @@ export function Income() {
 
   return (
     <Stack $gap="xl">
-      <PageTitle>Income</PageTitle>
+      <PageTitle>{t("income.title")}</PageTitle>
 
-      <StatGrid>
-        <Stat>
-          <StatLabel>Funding received</StatLabel>
-          <StatValue>{formatMoney(s.total_funding_usd, "USD")}</StatValue>
-          <Muted>{formatMoney(s.total_funding_brl, "BRL")} in BRL terms</Muted>
-        </Stat>
-        <Stat>
-          <StatLabel>Converted to USD</StatLabel>
-          <StatValue>{formatMoney(s.converted_usd, "USD")}</StatValue>
-          <Muted>from {formatMoney(s.converted_brl, "BRL")}</Muted>
-        </Stat>
-        <Stat>
-          <StatLabel>Still in BRL</StatLabel>
-          <StatValue>{formatMoney(s.still_in_brl, "BRL")}</StatValue>
-          <Muted>≈ {formatMoney(s.still_in_brl_usd, "USD")}</Muted>
-        </Stat>
-        <Stat>
-          <StatLabel>Cumulative FX cost</StatLabel>
-          <StatValue $tone="warning">
-            {formatMoney(s.cumulative_fx_cost_usd, "USD")}
-          </StatValue>
-          <Muted>lost to spread &amp; fees converting BRL → USD</Muted>
-        </Stat>
-      </StatGrid>
+      <StatTiles
+        min="12rem"
+        tiles={[
+          {
+            label: t("income.fundingReceived"),
+            value: formatMoney(s.total_funding_usd, "USD"),
+            note: t("income.inBrlTerms", {
+              amount: formatMoney(s.total_funding_brl, "BRL"),
+            }),
+          },
+          {
+            label: t("income.convertedToUsd"),
+            value: formatMoney(s.converted_usd, "USD"),
+            note: t("income.fromAmount", {
+              amount: formatMoney(s.converted_brl, "BRL"),
+            }),
+          },
+          {
+            label: t("income.stillInBrl"),
+            value: formatMoney(s.still_in_brl, "BRL"),
+            note: t("income.approx", {
+              amount: formatMoney(s.still_in_brl_usd, "USD"),
+            }),
+          },
+          {
+            label: t("income.fxCost"),
+            value: formatMoney(s.cumulative_fx_cost_usd, "USD"),
+            note: t("income.fxCostNote"),
+            tone: "warning",
+          },
+        ]}
+      />
 
       <Halves>
         <Card>
-          <SectionTitle>BRL: converted vs still in BRL</SectionTitle>
+          <SectionTitle>{t("income.convertedVsStill")}</SectionTitle>
           <SplitBar
             parts={[
               {
                 key: "converted",
-                label: "Converted to USD",
+                label: t("income.convertedToUsd"),
                 value: s.converted_brl,
                 currency: "BRL",
                 color: theme.color.primary,
               },
               {
                 key: "still",
-                label: "Still in BRL",
+                label: t("income.stillInBrl"),
                 value: s.still_in_brl,
                 currency: "BRL",
                 color: theme.allocation.reserve,
@@ -120,42 +109,43 @@ export function Income() {
           />
         </Card>
         <Card>
-          <SectionTitle>FX cost over time</SectionTitle>
+          <SectionTitle>{t("income.fxOverTime")}</SectionTitle>
           {transfers.data && transfers.data.length > 0 ? (
             <TransferCostChart transfers={transfers.data} />
           ) : (
-            <Muted>No conversions yet.</Muted>
+            <Muted>{t("income.noConversions")}</Muted>
           )}
         </Card>
       </Halves>
 
       <Card>
-        <SectionTitle>Funding entries</SectionTitle>
+        <SectionTitle>{t("income.entries")}</SectionTitle>
         {s.entries.length === 0 ? (
-          <Muted>
-            No funding transactions yet. Tag income in the “Funding” category to
-            see it here.
-          </Muted>
+          <Muted>{t("income.noEntries")}</Muted>
         ) : (
           <TableScroll>
             <Table>
               <thead>
                 <tr>
-                  <Th>Date</Th>
-                  <Th>Account</Th>
-                  <Th $align="right">Amount</Th>
-                  <Th $align="right">USD</Th>
+                  <Th>{t("income.date")}</Th>
+                  <Th>{t("income.account")}</Th>
+                  <Th $align="right">{t("income.amount")}</Th>
+                  <Th $align="right">{t("income.usd")}</Th>
                 </tr>
               </thead>
               <tbody>
                 {s.entries.map((e) => (
                   <tr key={e.id}>
-                    <Td>{formatDate(e.date)}</Td>
+                    <Td>
+                      <Num>{formatDate(e.date)}</Num>
+                    </Td>
                     <Td>{accountName.get(e.account_id) ?? "—"}</Td>
                     <Td $align="right">
-                      {formatMoney(e.amount, e.currency)}
+                      <Num>{formatMoney(e.amount, e.currency)}</Num>
                     </Td>
-                    <Td $align="right">{formatMoney(e.amount_usd, "USD")}</Td>
+                    <Td $align="right">
+                      <Num>{formatMoney(e.amount_usd, "USD")}</Num>
+                    </Td>
                   </tr>
                 ))}
               </tbody>
