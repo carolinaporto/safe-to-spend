@@ -6,18 +6,20 @@ import {
   AuthBox,
   AuthForm,
   AuthHeading,
+  AuthMasthead,
   AuthScreen,
   AuthSub,
 } from "../components/AuthCard";
 import { useToast } from "../components/Toast";
 import { Button, ErrorText, FieldLabel, Input, Muted } from "../components/ui";
-import { completeReset, passwordProblem, useResetInfo } from "../lib/access";
-import { ApiError } from "../lib/api";
-
-function linkError(err: unknown): string {
-  if (err instanceof ApiError && err.status !== 0) return err.message;
-  return "Could not reach the server";
-}
+import { useT } from "../i18n";
+import { errorMessage } from "../i18n/errors";
+import {
+  completeReset,
+  PASSWORD_MIN_LENGTH,
+  passwordProblem,
+  useResetInfo,
+} from "../lib/access";
 
 export function ResetPassword() {
   const { token = "" } = useParams();
@@ -25,6 +27,7 @@ export function ResetPassword() {
   const { signInWithToken } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
+  const t = useT();
 
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -35,7 +38,7 @@ export function ResetPassword() {
     e.preventDefault();
     const problem = passwordProblem(password, confirm);
     if (problem) {
-      setError(problem);
+      setError(t(problem, { min: PASSWORD_MIN_LENGTH }));
       return;
     }
     setBusy(true);
@@ -43,10 +46,10 @@ export function ResetPassword() {
     try {
       const res = await completeReset({ token, password });
       signInWithToken(res.access_token);
-      toast.success("Password changed");
+      toast.success(t("auth.passwordChanged"));
       navigate("/", { replace: true });
     } catch (err) {
-      setError(linkError(err));
+      setError(errorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -56,7 +59,7 @@ export function ResetPassword() {
     return (
       <AuthScreen>
         <AuthBox>
-          <Muted>Checking your link…</Muted>
+          <Muted>{t("auth.checkingLink")}</Muted>
         </AuthBox>
       </AuthScreen>
     );
@@ -66,9 +69,10 @@ export function ResetPassword() {
     return (
       <AuthScreen>
         <AuthBox>
-          <AuthHeading>Reset link unavailable</AuthHeading>
-          <AuthSub>{linkError(info.error)}</AuthSub>
-          <Muted>Ask the app's admin for a new link.</Muted>
+          <AuthMasthead />
+          <AuthHeading>{t("auth.resetUnavailable")}</AuthHeading>
+          <AuthSub>{errorMessage(info.error)}</AuthSub>
+          <Muted>{t("auth.askAdmin")}</Muted>
         </AuthBox>
       </AuthScreen>
     );
@@ -77,10 +81,9 @@ export function ResetPassword() {
   return (
     <AuthScreen>
       <AuthBox>
-        <AuthHeading>Choose a new password</AuthHeading>
-        <AuthSub>
-          For {info.data.email}. You'll be signed out on every other device.
-        </AuthSub>
+        <AuthMasthead />
+        <AuthHeading>{t("auth.chooseNewPassword")}</AuthHeading>
+        <AuthSub>{t("auth.resetSub", { email: info.data.email })}</AuthSub>
         <AuthForm onSubmit={onSubmit}>
           {/* Lets password managers file the new password under the account. */}
           <input
@@ -91,7 +94,7 @@ export function ResetPassword() {
             hidden
           />
           <div>
-            <FieldLabel htmlFor="password">New password</FieldLabel>
+            <FieldLabel htmlFor="password">{t("auth.newPassword")}</FieldLabel>
             <Input
               id="password"
               type="password"
@@ -102,7 +105,7 @@ export function ResetPassword() {
             />
           </div>
           <div>
-            <FieldLabel htmlFor="confirm">Repeat new password</FieldLabel>
+            <FieldLabel htmlFor="confirm">{t("auth.repeatNewPassword")}</FieldLabel>
             <Input
               id="confirm"
               type="password"
@@ -112,9 +115,9 @@ export function ResetPassword() {
             />
           </div>
           <Button type="submit" disabled={busy || !password || !confirm}>
-            {busy ? "Saving…" : "Set new password"}
+            {busy ? t("common.saving") : t("auth.setNewPassword")}
           </Button>
-          {error && <ErrorText>{error}</ErrorText>}
+          {error && <ErrorText role="alert">{error}</ErrorText>}
         </AuthForm>
       </AuthBox>
     </AuthScreen>

@@ -49,13 +49,16 @@ interface TokenResponse {
   access_token: string;
 }
 
-/** Client-side check before sending a new password; the server checks too. */
-export function passwordProblem(password: string, confirm: string): string | null {
-  if (password.length < PASSWORD_MIN_LENGTH)
-    return `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`;
+/** A client-side check before sending a new password. Returns a translation
+ *  key ("errors.passwordMin" needs `{ min: PASSWORD_MIN_LENGTH }`), or null. */
+export function passwordProblem(
+  password: string,
+  confirm: string,
+): "errors.passwordMin" | "errors.passwordMax" | "errors.passwordMismatch" | null {
+  if (password.length < PASSWORD_MIN_LENGTH) return "errors.passwordMin";
   if (new TextEncoder().encode(password).length > 72)
-    return "Password is too long.";
-  if (password !== confirm) return "Passwords don't match.";
+    return "errors.passwordMax";
+  if (password !== confirm) return "errors.passwordMismatch";
   return null;
 }
 

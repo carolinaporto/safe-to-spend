@@ -2,6 +2,8 @@ import { useState, type FormEvent } from "react";
 import styled from "styled-components";
 
 import { useAuth } from "../auth/AuthContext";
+import { LocaleSwitch } from "../components/LocaleSwitch";
+import { ThemeSwitch } from "../components/ThemeSwitch";
 import { useToast } from "../components/Toast";
 import {
   Button,
@@ -16,13 +18,15 @@ import {
   PageTitle,
   Stack,
 } from "../components/ui";
+import { useT } from "../i18n";
+import { errorMessage } from "../i18n/errors";
 import {
+  PASSWORD_MIN_LENGTH,
   passwordProblem,
   useChangePassword,
   useLogoutEverywhere,
   useMe,
 } from "../lib/access";
-import { ApiError } from "../lib/api";
 import { useMeta } from "../lib/meta";
 
 const Section = styled(Card)`
@@ -52,27 +56,53 @@ const Detail = styled.p`
   overflow-wrap: anywhere;
 `;
 
-function errorText(err: unknown): string {
-  return err instanceof ApiError && err.status !== 0
-    ? err.message
-    : "Could not reach the server";
+const errorText = errorMessage;
+
+const SubLabel = styled.span`
+  display: block;
+  margin-bottom: ${({ theme }) => theme.space.sm};
+  font-family: ${({ theme }) => theme.font.mono};
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  font-weight: ${({ theme }) => theme.fontWeight.semibold};
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: ${({ theme }) => theme.color.textMuted};
+`;
+
+function AppearanceSection() {
+  const t = useT();
+  return (
+    <Section>
+      <CardTitle>{t("account.appearance")}</CardTitle>
+      <div>
+        <SubLabel>{t("common.theme")}</SubLabel>
+        <ThemeSwitch />
+      </div>
+      <div>
+        <SubLabel>{t("common.languageHint")}</SubLabel>
+        <LocaleSwitch />
+      </div>
+      <Muted>{t("account.appearanceHint")}</Muted>
+    </Section>
+  );
 }
 
 function ProfileSection() {
   const me = useMe();
+  const t = useT();
   return (
     <Section>
-      <CardTitle>Profile</CardTitle>
+      <CardTitle>{t("account.profile")}</CardTitle>
       {me.data ? (
         <Stack $gap="xs">
           <Detail>{me.data.name || "—"}</Detail>
           <Muted>
             <Detail as="span">{me.data.email}</Detail>
-            {me.data.is_admin && " · admin"}
+            {me.data.is_admin && ` · ${t("account.admin")}`}
           </Muted>
         </Stack>
       ) : (
-        <Muted>Loading…</Muted>
+        <Muted>{t("common.loading")}</Muted>
       )}
     </Section>
   );
@@ -82,6 +112,7 @@ function PasswordSection({ disabled }: { disabled: boolean }) {
   const { signInWithToken } = useAuth();
   const change = useChangePassword();
   const toast = useToast();
+  const t = useT();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -91,7 +122,7 @@ function PasswordSection({ disabled }: { disabled: boolean }) {
     e.preventDefault();
     const problem = passwordProblem(next, confirm);
     if (problem) {
-      setError(problem);
+      setError(t(problem, { min: PASSWORD_MIN_LENGTH }));
       return;
     }
     setError(null);
@@ -105,7 +136,7 @@ function PasswordSection({ disabled }: { disabled: boolean }) {
       setCurrent("");
       setNext("");
       setConfirm("");
-      toast.success("Password changed. Other devices were signed out");
+      toast.success(t("account.passwordChanged"));
     } catch (err) {
       setError(errorText(err));
     }
@@ -113,10 +144,10 @@ function PasswordSection({ disabled }: { disabled: boolean }) {
 
   return (
     <Section>
-      <CardTitle>Change password</CardTitle>
+      <CardTitle>{t("account.changePassword")}</CardTitle>
       <PasswordForm onSubmit={onSubmit}>
         <Field>
-          <FieldLabel htmlFor="current-password">Current password</FieldLabel>
+          <FieldLabel htmlFor="current-password">{t("account.currentPassword")}</FieldLabel>
           <Input
             id="current-password"
             type="password"
@@ -126,7 +157,7 @@ function PasswordSection({ disabled }: { disabled: boolean }) {
           />
         </Field>
         <Field>
-          <FieldLabel htmlFor="new-password">New password</FieldLabel>
+          <FieldLabel htmlFor="new-password">{t("account.newPassword")}</FieldLabel>
           <Input
             id="new-password"
             type="password"
@@ -136,7 +167,7 @@ function PasswordSection({ disabled }: { disabled: boolean }) {
           />
         </Field>
         <Field>
-          <FieldLabel htmlFor="confirm-password">Repeat new password</FieldLabel>
+          <FieldLabel htmlFor="confirm-password">{t("account.repeatNewPassword")}</FieldLabel>
           <Input
             id="confirm-password"
             type="password"
@@ -152,7 +183,7 @@ function PasswordSection({ disabled }: { disabled: boolean }) {
               disabled || change.isPending || !current || !next || !confirm
             }
           >
-            {change.isPending ? "Saving…" : "Change password"}
+            {change.isPending ? t("common.saving") : t("account.changePassword")}
           </Button>
         </Actions>
         {error && <ErrorText>{error}</ErrorText>}
@@ -165,18 +196,17 @@ function SessionsSection({ disabled }: { disabled: boolean }) {
   const { logout } = useAuth();
   const logoutAll = useLogoutEverywhere();
   const toast = useToast();
+  const t = useT();
 
   async function onClick() {
     if (
-      !window.confirm(
-        "Sign out on every device, including this one? You'll need your password to sign back in.",
-      )
+      !window.confirm(t("account.confirmSignOutEverywhere"))
     )
       return;
     try {
       await logoutAll.mutateAsync();
       logout();
-      toast.success("Signed out everywhere");
+      toast.success(t("account.signedOutEverywhere"));
     } catch (err) {
       toast.error(errorText(err));
     }
@@ -184,18 +214,15 @@ function SessionsSection({ disabled }: { disabled: boolean }) {
 
   return (
     <Section>
-      <CardTitle>Devices</CardTitle>
-      <Muted>
-        Lost a phone or signed in on a shared computer? This ends every
-        session, including this one.
-      </Muted>
+      <CardTitle>{t("account.devices")}</CardTitle>
+      <Muted>{t("account.devicesHint")}</Muted>
       <Actions>
         <GhostButton
           type="button"
           onClick={onClick}
           disabled={disabled || logoutAll.isPending}
         >
-          Sign out everywhere
+          {t("account.signOutEverywhere")}
         </GhostButton>
       </Actions>
     </Section>
@@ -204,13 +231,13 @@ function SessionsSection({ disabled }: { disabled: boolean }) {
 
 export function Account() {
   const meta = useMeta();
+  const t = useT();
   return (
     <Stack>
-      <PageTitle>Account</PageTitle>
-      {meta.demo_mode && (
-        <Muted>Account changes are disabled in the demo.</Muted>
-      )}
+      <PageTitle>{t("account.title")}</PageTitle>
+      {meta.demo_mode && <Muted>{t("account.demoDisabled")}</Muted>}
       <ProfileSection />
+      <AppearanceSection />
       <PasswordSection disabled={meta.demo_mode} />
       <SessionsSection disabled={meta.demo_mode} />
     </Stack>
