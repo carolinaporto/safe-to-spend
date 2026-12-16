@@ -39,7 +39,8 @@ const schema = z.object({
   date: z.string().min(1),
 });
 
-type FormValues = z.infer<typeof schema>;
+type FormValues = z.output<typeof schema>;
+type FormInput = z.input<typeof schema>;
 
 const Amount = styled(DecimalInput)`
   font-size: ${({ theme }) => theme.fontSize.xl};
@@ -128,7 +129,7 @@ export function AddTransactionForm() {
     setValue,
     reset,
     formState: { errors, isSubmitting },
-  } = useForm<FormValues>({
+  } = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       amount: "",
