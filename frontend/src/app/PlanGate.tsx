@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 
 import { Muted } from "../components/ui";
+import { useT } from "../i18n";
 import { setBaseCurrency } from "../lib/format";
 import { usePlan } from "../lib/queries";
 
@@ -20,8 +21,9 @@ const ungated = (path: string) =>
 export function PlanGate({ children }: { children: ReactNode }) {
   const plan = usePlan();
   const location = useLocation();
+  const t = useT();
 
-  if (plan.isLoading && !ungated(location.pathname)) return <Muted>Loading…</Muted>;
+  if (plan.isLoading && !ungated(location.pathname)) return <Muted>{t("common.loading")}</Muted>;
   if (plan.data) {
     setBaseCurrency(plan.data.base_currency);
     if (!plan.data.configured && !ungated(location.pathname)) {

@@ -1,6 +1,7 @@
 // Backend `detail` strings are English. Map the ones we know to translated
 // messages; anything else falls back to a translated message by HTTP status.
 import { ApiError } from "../lib/api";
+import { formatMonth } from "../lib/format";
 import { t, type TKey } from ".";
 
 const EXACT: Record<string, TKey> = {
@@ -38,15 +39,55 @@ const EXACT: Record<string, TKey> = {
   "password can't be only spaces": "errors.passwordSpaces",
   "enter a valid email address": "errors.emailInvalid",
   "name is required": "errors.nameRequired",
+  "your base currency can't change once you've recorded transactions or budgets: their amounts were already converted on their own dates": "errors.baseCurrencyLocked",
+  "only available in the monthly budget mode": "errors.monthlyOnly",
+  "choose where your savings go first (settings → plan)": "errors.chooseSavingsFirst",
+  "unknown account": "errors.unknownAccountGeneric",
+  "move money from one of your own accounts": "errors.moveFromOwn",
+  "that month isn't part of your plan": "errors.monthNotInPlan",
+  "this month's savings are already recorded": "errors.savingsAlreadyRecorded",
+  "no savings planned for this month": "errors.noSavingsPlanned",
+  "a month's leftover can be swept once the month is over": "errors.sweepAfterMonth",
+  "that month's leftover rolled over into the next month": "errors.leftoverRolledOver",
+  "already swept": "errors.alreadySwept",
+  "nothing was left that month": "errors.nothingLeft",
+  "unknown savings account": "errors.unknownSavingsAccount",
+  "savings must go to one of your own accounts, not a card": "errors.savingsNotCard",
+  "the end date must be after the start date": "errors.endAfterStart",
+  "how much is in the pot?": "errors.potAmountMissing",
+  "how much do you receive per month?": "errors.monthlyIncomeMissing",
+  "choose the account your savings go to": "errors.chooseSavingsAccount",
+  "adding to the pot is for a pot with a stated amount; with a pot made of your account balances, income already counts": "errors.potIsBalances",
+  "add money into one of your own accounts": "errors.addIntoOwn",
+  "only income can be added to the pot": "errors.onlyIncomeToPot",
 };
 
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^password must be at least (\d+) characters/, (m) => t("errors.passwordMin", { min: m[1] })],
   [/^an invite can last at most (\d+) days/, (m) => t("errors.inviteMaxDays", { days: m[1] })],
   [/^could not parse: (.*)$/, (m) => t("errors.couldNotParse", { detail: m[1] })],
+  [
+    /^this transfer records (your savings|the leftover) for ([a-z]+) (\d{4})/,
+    (m) =>
+      t("errors.savingsTransferLocked", {
+        what: t(/savings/i.test(m[1]) ? "errors.yourSavings" : "errors.theLeftover"),
+        month: monthFromEnglish(m[2], m[3]),
+      }),
+  ],
   [/^fx provider unavailable/, () => t("errors.fxUnavailable")],
   [/^no [a-z]{3}->[a-z]{3} rate on or before/, () => t("errors.noFxRate")],
 ];
+
+const EN_MONTHS = [
+  "january", "february", "march", "april", "may", "june",
+  "july", "august", "september", "october", "november", "december",
+];
+
+/** "December", "2026" (from a backend message) → the month in the UI locale. */
+function monthFromEnglish(name: string, year: string): string {
+  const i = EN_MONTHS.indexOf(name.toLowerCase());
+  return i < 0 ? `${name} ${year}` : formatMonth(`${year}-${String(i + 1).padStart(2, "0")}`);
+}
 
 function byStatus(status: number): string {
   if (status === 0) return t("errors.network");

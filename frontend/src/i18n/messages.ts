@@ -13,7 +13,10 @@ import home from "./ns/home";
 import importer from "./ns/importer";
 import income from "./ns/income";
 import nav from "./ns/nav";
+import onboarding from "./ns/onboarding";
 import people from "./ns/people";
+import plan from "./ns/plan";
+import planCards from "./ns/planCards";
 import review from "./ns/review";
 import settings from "./ns/settings";
 import transactions from "./ns/transactions";
@@ -33,7 +36,10 @@ export const namespaces = {
   importer,
   income,
   nav,
+  onboarding,
   people,
+  plan,
+  planCards,
   review,
   settings,
   transactions,
