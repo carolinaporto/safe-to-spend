@@ -67,7 +67,7 @@ export interface HeroFigureProps {
 export function HeroFigure({
   label,
   value,
-  currency = "USD",
+  currency,
   tone,
   status,
   delta,

@@ -16,6 +16,7 @@ import { useCallback, useMemo, useState } from "react";
 import styled from "styled-components";
 
 import { DecimalInput } from "../components/DecimalInput";
+import { PotToggle } from "../components/plan/PotToggle";
 import {
   Badge,
   Button,
@@ -39,13 +40,14 @@ import {
 import { useT, type TKey } from "../i18n";
 import { errorMessage } from "../i18n/errors";
 import { getToken } from "../lib/api";
-import { formatDate, formatMoney } from "../lib/format";
+import { formatDate, formatMoney, getBaseCurrency } from "../lib/format";
 import { useMeta } from "../lib/meta";
 import {
   filtersToParams,
   suggestRule,
   useAccounts,
   useBulkCategorize,
+  useCanAddToPot,
   useCategories,
   useDeleteTransaction,
   useSaveMerchantRule,
@@ -312,6 +314,7 @@ export function Transactions() {
   const saveRule = useSaveMerchantRule();
   const meta = useMeta();
   const t = useT();
+  const canAddToPot = useCanAddToPot();
 
   const [rulePrompt, setRulePrompt] = useState<{
     merchantRaw: string;
@@ -453,10 +456,10 @@ export function Transactions() {
         },
       }),
       column.accessor("amount_usd", {
-        header: () => t("transactions.col.usd"),
+        header: getBaseCurrency(),
         cell: ({ row }) => (
           <Amount $in={row.original.direction === "in"}>
-            {formatMoney(row.original.amount_usd, "USD")}
+            {formatMoney(row.original.amount_usd)}
           </Amount>
         ),
       }),
@@ -473,7 +476,7 @@ export function Transactions() {
               </Muted>
             );
           }
-          return (
+          const edit = (
             <GhostButton
               type="button"
               aria-label={t("transactions.editRow", { id: tx.id })}
@@ -482,10 +485,32 @@ export function Transactions() {
               <PencilSimple size={14} />
             </GhostButton>
           );
+          if (tx.kind !== "income" || !canAddToPot) return edit;
+          return (
+            <Row $gap="xs">
+              <PotToggle
+                inPot={tx.adds_to_pot}
+                disabled={update.isPending}
+                onToggle={() =>
+                  update.mutate({ id: tx.id, adds_to_pot: !tx.adds_to_pot })
+                }
+              />
+              {edit}
+            </Row>
+          );
         },
       }),
     ],
-    [accountName, categoriesById, categoryOptions, categorize, meta.demo_mode, t],
+    [
+      accountName,
+      categoriesById,
+      categoryOptions,
+      categorize,
+      meta.demo_mode,
+      canAddToPot,
+      update,
+      t,
+    ],
   );
 
   const rows = page.data?.items ?? [];

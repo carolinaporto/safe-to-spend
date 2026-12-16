@@ -2,7 +2,7 @@
 
     effective_rate  = amount_in / amount_out
     market_rate     = fx_rates[date] for currency_out -> currency_in
-    fx_cost_usd     = (amount_out * market_rate − amount_in) → USD
+    fx_cost_usd     = (amount_out * market_rate − amount_in) → base currency
 
 No expense row is created for the cost; the two legs already leave both
 balances correct.
@@ -26,7 +26,7 @@ from backend.models.enums import (
 from backend.models.transaction import Transaction
 from backend.models.transfer import Transfer
 from backend.money import ONE, ZERO, money, rate, to_decimal
-from backend.services.fx import convert_to_usd, get_rate
+from backend.services.fx import base_currency, convert_to_base, get_rate
 
 
 @dataclass
@@ -76,8 +76,8 @@ def build_transfer(db: Session, data: TransferInput) -> Transfer:
         )
 
     group = uuid.uuid4()
-    out_conv = convert_to_usd(db, amount_out, currency_out, data.date)
-    in_conv = convert_to_usd(db, amount_in, currency_in, data.date)
+    out_conv = convert_to_base(db, amount_out, currency_out, data.date)
+    in_conv = convert_to_base(db, amount_in, currency_in, data.date)
 
     out_leg = Transaction(
         date=data.date,
@@ -121,8 +121,8 @@ def build_transfer(db: Session, data: TransferInput) -> Transfer:
     fx_cost_native = theoretical_in - amount_in  # in currency_in units
     fx_cost_usd = (
         money(fx_cost_native)
-        if currency_in == "USD"
-        else convert_to_usd(db, fx_cost_native, currency_in, data.date).amount_usd
+        if currency_in == base_currency(db)
+        else convert_to_base(db, fx_cost_native, currency_in, data.date).amount_base
     )
 
     transfer = Transfer(

@@ -284,7 +284,7 @@ export function Budget() {
                   <Muted as="span">
                     {" "}
                     {t("budget.rolledOver", {
-                      amount: formatMoney(line.rollover_in_usd, "USD"),
+                      amount: formatMoney(line.rollover_in_usd),
                     })}
                   </Muted>
                 )}
@@ -322,10 +322,10 @@ export function Budget() {
                 <Num>
                   {hasBudget
                     ? t("budget.spentOf", {
-                        spent: formatMoney(line.spent_usd, "USD"),
-                        budget: formatMoney(d.amount, "USD"),
+                        spent: formatMoney(line.spent_usd),
+                        budget: formatMoney(d.amount),
                       })
-                    : formatMoney(line.spent_usd, "USD")}
+                    : formatMoney(line.spent_usd)}
                 </Num>
               </Remaining>
             </Line>

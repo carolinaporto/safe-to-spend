@@ -130,7 +130,7 @@ export function CategoryBars({
               {r.name}
             </CatName>
             <span>
-              <Num>{formatMoney(r.amount_usd, "USD")}</Num>{" "}
+              <Num>{formatMoney(r.amount_usd)}</Num>{" "}
               <Faint>{pct(v, total).toFixed(0)}%</Faint>
             </span>
             <CatBar>
@@ -230,7 +230,7 @@ export function SplitBar({
               key={p.key}
               $pct={pct(plotted[i], whole)}
               $color={p.color}
-              title={`${p.label}: ${formatMoney(p.value, p.currency ?? "USD")}`}
+              title={`${p.label}: ${formatMoney(p.value, p.currency)}`}
             />
           ) : null,
         )}
@@ -243,7 +243,7 @@ export function SplitBar({
               {p.label}
             </LegendLabel>
             <LegendValue $negative={p.value.startsWith("-")}>
-              {formatMoney(p.value, p.currency ?? "USD")}
+              {formatMoney(p.value, p.currency)}
             </LegendValue>
           </LegendItem>
         ))}
@@ -328,8 +328,8 @@ function BudgetMeter({ line }: { line: BudgetLine }) {
       <BudgetTop>
         <span>{line.name}</span>
         <span>
-          <Num>{formatMoney(line.spent_usd, "USD")}</Num>{" "}
-          <Faint>/ {formatMoney(line.amount_usd, "USD")}</Faint>
+          <Num>{formatMoney(line.spent_usd)}</Num>{" "}
+          <Faint>/ {formatMoney(line.amount_usd)}</Faint>
         </span>
       </BudgetTop>
       <Track>

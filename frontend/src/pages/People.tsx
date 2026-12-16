@@ -152,18 +152,18 @@ export function People() {
                 <strong>{nameById.get(b.person_id) ?? b.name}</strong>
                 <NetValue $tone={tn}>
                   {tn === "warning"
-                    ? t("people.youOwe", { amount: formatMoney(b.i_owe_usd, "USD") })
+                    ? t("people.youOwe", { amount: formatMoney(b.i_owe_usd) })
                     : tn === "success"
                       ? t("people.owesYou", {
-                          amount: formatMoney(b.owed_to_me_usd, "USD"),
+                          amount: formatMoney(b.owed_to_me_usd),
                         })
                       : t("people.settled")}
                 </NetValue>
                 {tn !== "neutral" && (
                   <Muted>
                     {t("people.breakdown", {
-                      owed: formatMoney(b.owed_to_me_usd, "USD"),
-                      owe: formatMoney(b.i_owe_usd, "USD"),
+                      owed: formatMoney(b.owed_to_me_usd),
+                      owe: formatMoney(b.i_owe_usd),
                     })}
                   </Muted>
                 )}

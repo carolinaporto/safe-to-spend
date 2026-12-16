@@ -7,7 +7,8 @@ export type AccountKind =
   | "savings"
   | "credit_card"
   | "cash"
-  | "external";
+  | "external"
+  | "investment";
 
 export type Currency = "USD" | "BRL";
 
@@ -16,7 +17,8 @@ export type CategoryNature =
   | "discretionary"
   | "setup"
   | "fee"
-  | "income";
+  | "income"
+  | "fixed";
 
 export type TransactionKind = "expense" | "income" | "transfer" | "adjustment";
 export type TransactionDirection = "in" | "out";
@@ -72,6 +74,8 @@ export interface Transaction {
   is_shared: boolean;
   is_reimbursable: boolean;
   excluded_from_my_budget: boolean;
+  /** Income explicitly added to a stated-amount pot (pot mode). */
+  adds_to_pot: boolean;
   source: string;
   needs_review: boolean;
   tags: string[];
@@ -116,7 +120,17 @@ export interface DashboardBalances {
 
 export type TrafficLight = "green" | "warning" | "danger";
 
+/** Money fields are in the user's base currency (`base_currency`); the
+ *  `_usd` names are historical. */
 export interface DashboardOverview {
+  mode: BudgetMode;
+  base_currency: Currency;
+  pot_source: PotSource | null;
+  pot_usd: string | null;
+  pot_amount_usd: string | null;
+  pot_added_usd: string | null;
+  pot_spent_usd: string | null;
+  weekly_rate_usd: string;
   as_of: string;
   academic_year_end: string;
   net_worth_usd: string;
@@ -167,6 +181,7 @@ export interface CashflowMonth {
   essential: string;
   discretionary: string;
   setup: string;
+  fixed: string;
   fee: string;
   uncategorized: string;
   total_spend: string;
@@ -365,19 +380,38 @@ export interface IncomeEntry {
   id: number;
   date: string;
   account_id: number;
+  category: string | null;
+  description: string | null;
   amount: string;
   currency: string;
-  amount_usd: string;
+  amount_base: string;
+  adds_to_pot: boolean;
 }
 
+/** In `currency`, and its value in the base currency. */
+export interface CurrencyAmount {
+  currency: string;
+  amount: string;
+  amount_base: string;
+}
+
+export interface CurrencyConversion {
+  from_currency: string;
+  to_currency: string;
+  amount_out: string;
+  amount_in: string;
+  fx_cost: string;
+  count: number;
+}
+
+/** Currency-neutral: base-currency amounts unless a field says otherwise. */
 export interface IncomeSummary {
-  total_funding_brl: string;
-  total_funding_usd: string;
-  converted_brl: string;
-  converted_usd: string;
-  still_in_brl: string;
-  still_in_brl_usd: string;
-  cumulative_fx_cost_usd: string;
+  base_currency: Currency;
+  total_income: string;
+  income_by_currency: CurrencyAmount[];
+  held: CurrencyAmount[];
+  conversions: CurrencyConversion[];
+  cumulative_fx_cost: string;
   entries: IncomeEntry[];
 }
 
@@ -391,4 +425,106 @@ export interface CardPanel {
   due_date: string | null;
   days_until_due: number | null;
   alert: boolean;
+}
+
+// ------------------------------------------------------------ budget plan
+// Every amount is in the plan's base currency.
+
+export type BudgetMode = "pot" | "monthly";
+export type PotSource = "balances" | "amount";
+export type LeftoverRule = "rollover" | "sweep";
+
+export interface DatedCost {
+  label: string;
+  amount: string;
+  due_date: string;
+}
+
+export interface MonthlyCost {
+  label: string;
+  amount: string;
+}
+
+export interface Plan {
+  configured: boolean;
+  mode: BudgetMode | null;
+  base_currency: Currency;
+  base_currency_locked: boolean;
+  base_currency_lock_reason: string | null;
+  pot: {
+    source: PotSource;
+    amount: string | null;
+    start_date: string;
+    end_date: string;
+    emergency_reserve: string;
+    committed_costs: DatedCost[];
+  };
+  monthly: {
+    income: string | null;
+    fixed_costs: MonthlyCost[];
+    savings_amount: string;
+    savings_account_id: number | null;
+    leftover_rule: LeftoverRule;
+    start_month: string | null;
+    started_on: string | null;
+  };
+}
+
+export interface PlanUpdate {
+  base_currency?: Currency;
+  mode?: BudgetMode;
+  pot?: Partial<{
+    source: PotSource;
+    amount: string | null;
+    start_date: string;
+    end_date: string;
+    emergency_reserve: string;
+    committed_costs: DatedCost[];
+  }>;
+  monthly?: Partial<{
+    income: string;
+    fixed_costs: MonthlyCost[];
+    savings_amount: string;
+    savings_account_id: number | null;
+    new_savings_account: { name: string; institution?: string; currency?: Currency };
+    leftover_rule: LeftoverRule;
+  }>;
+}
+
+export interface BudgetMonth {
+  month: string;
+  is_current: boolean;
+  income: string;
+  fixed_costs: string;
+  savings: string;
+  base_spendable: string;
+  carry_in: string;
+  spendable: string;
+  spent: string;
+  leftover: string;
+  leftover_rule: LeftoverRule;
+  carry_out: string;
+  savings_recorded: boolean;
+  swept: string | null;
+  sweep_pending: string;
+  /** The plan's first month, when it started after the 1st. */
+  started_mid_month_on: string | null;
+}
+
+export interface MonthlySummary {
+  base_currency: Currency;
+  current: BudgetMonth;
+  months: BudgetMonth[];
+  savings_account_id: number | null;
+  savings_account_ids: number[];
+  total_saved: string;
+  savings_history: { month: string; balance: string }[];
+}
+
+export interface MovedToSavings {
+  transfer_id: number;
+  amount_out: string;
+  currency_out: string;
+  amount_in: string;
+  currency_in: string;
 }

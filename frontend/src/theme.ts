@@ -66,6 +66,8 @@ interface Palette {
     setup: string;
     fee: string;
     income: string;
+    /** Bills taken off the top in the monthly budget mode. */
+    fixed: string;
   };
   allocation: {
     reserve: string;
@@ -118,6 +120,7 @@ const dark: Palette = {
     setup: "#E0AE62",
     fee: "#D9C26A",
     income: "#B9D46A",
+    fixed: "#7FC8C0",
   },
   allocation: {
     reserve: "#7FC8C0",
@@ -190,6 +193,7 @@ const light: Palette = {
     setup: "#8A5A00",
     fee: "#6E6400",
     income: "#46600E",
+    fixed: "#2E7A72",
   },
   allocation: {
     reserve: "#2E7A72",

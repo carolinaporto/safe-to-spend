@@ -17,10 +17,13 @@ import {
 } from "../components/ui";
 import { useT } from "../i18n";
 import { formatDate, formatMoney } from "../lib/format";
+import { PotToggle } from "../components/plan/PotToggle";
 import {
   useAccounts,
+  useCanAddToPot,
   useIncomeSummary,
   useTransfers,
+  useUpdateTransaction,
 } from "../lib/queries";
 
 const Halves = styled.div`
@@ -39,15 +42,21 @@ export function Income() {
   const summary = useIncomeSummary();
   const accounts = useAccounts();
   const transfers = useTransfers();
+  const canAddToPot = useCanAddToPot();
+  const update = useUpdateTransaction();
 
   if (summary.isLoading) return <Muted>{t("common.loading")}</Muted>;
   if (summary.isError || !summary.data)
     return <Muted>{t("income.couldNotLoad")}</Muted>;
 
   const s = summary.data;
+  const base = s.base_currency;
   const accountName = new Map(
     (accounts.data ?? []).map((a) => [a.id, a.name] as const),
   );
+  const foreignIncome = s.income_by_currency.filter((c) => c.currency !== base);
+  const converted = s.conversions.filter((c) => c.to_currency === base);
+  const palette = theme.chartPalette;
 
   return (
     <Stack $gap="xl">
@@ -57,69 +66,72 @@ export function Income() {
         min="12rem"
         tiles={[
           {
-            label: t("income.fundingReceived"),
-            value: formatMoney(s.total_funding_usd, "USD"),
-            note: t("income.inBrlTerms", {
-              amount: formatMoney(s.total_funding_brl, "BRL"),
-            }),
+            label: t("income.received"),
+            value: formatMoney(s.total_income),
+            note:
+              foreignIncome.length > 0
+                ? foreignIncome
+                    .map((c) =>
+                      t("income.arrivedIn", {
+                        amount: formatMoney(c.amount, c.currency),
+                        currency: c.currency,
+                      }),
+                    )
+                    .join(" · ")
+                : t("income.allIn", { currency: base }),
           },
-          {
-            label: t("income.convertedToUsd"),
-            value: formatMoney(s.converted_usd, "USD"),
+          ...s.held.map((h) => ({
+            label: t("income.heldIn", { currency: h.currency }),
+            value: formatMoney(h.amount, h.currency),
+            note: t("income.approxToday", { amount: formatMoney(h.amount_base) }),
+          })),
+          ...converted.map((c) => ({
+            label: t("income.convertedTo", { currency: base }),
+            value: formatMoney(c.amount_in, c.to_currency),
             note: t("income.fromAmount", {
-              amount: formatMoney(s.converted_brl, "BRL"),
+              amount: formatMoney(c.amount_out, c.from_currency),
             }),
-          },
-          {
-            label: t("income.stillInBrl"),
-            value: formatMoney(s.still_in_brl, "BRL"),
-            note: t("income.approx", {
-              amount: formatMoney(s.still_in_brl_usd, "USD"),
-            }),
-          },
+          })),
           {
             label: t("income.fxCost"),
-            value: formatMoney(s.cumulative_fx_cost_usd, "USD"),
+            value: formatMoney(s.cumulative_fx_cost),
             note: t("income.fxCostNote"),
-            tone: "warning",
+            tone: "warning" as const,
           },
         ]}
       />
 
-      <Halves>
-        <Card>
-          <SectionTitle>{t("income.convertedVsStill")}</SectionTitle>
-          <SplitBar
-            parts={[
-              {
-                key: "converted",
-                label: t("income.convertedToUsd"),
-                value: s.converted_brl,
-                currency: "BRL",
-                color: theme.color.primary,
-              },
-              {
-                key: "still",
-                label: t("income.stillInBrl"),
-                value: s.still_in_brl,
-                currency: "BRL",
-                color: theme.allocation.reserve,
-              },
-            ]}
-          />
-        </Card>
-        <Card>
-          <SectionTitle>{t("income.fxOverTime")}</SectionTitle>
-          {transfers.data && transfers.data.length > 0 ? (
-            <TransferCostChart transfers={transfers.data} />
-          ) : (
-            <Muted>{t("income.noConversions")}</Muted>
+      {(s.held.length > 0 || s.conversions.length > 0) && (
+        <Halves>
+          {s.held.length > 0 && (
+            <Card>
+              <SectionTitle>{t("income.byCurrency", { currency: base })}</SectionTitle>
+              <SplitBar
+                parts={s.held.map((h, i) => ({
+                  key: h.currency,
+                  label: t("income.heldIn", { currency: h.currency }),
+                  value: h.amount_base,
+                  color: palette[i % palette.length],
+                }))}
+              />
+            </Card>
           )}
-        </Card>
-      </Halves>
+          <Card>
+            <SectionTitle>{t("income.fxOverTime")}</SectionTitle>
+            {transfers.data && transfers.data.length > 0 ? (
+              <TransferCostChart transfers={transfers.data} />
+            ) : (
+              <Muted>{t("income.noConversions")}</Muted>
+            )}
+          </Card>
+        </Halves>
+      )}
 
       <Card>
         <SectionTitle>{t("income.entries")}</SectionTitle>
+        {canAddToPot && (
+          <Muted>{t("income.potNote")}</Muted>
+        )}
         {s.entries.length === 0 ? (
           <Muted>{t("income.noEntries")}</Muted>
         ) : (
@@ -128,9 +140,11 @@ export function Income() {
               <thead>
                 <tr>
                   <Th>{t("income.date")}</Th>
+                  <Th>{t("income.what")}</Th>
                   <Th>{t("income.account")}</Th>
                   <Th $align="right">{t("income.amount")}</Th>
-                  <Th $align="right">{t("income.usd")}</Th>
+                  <Th $align="right">{base}</Th>
+                  {canAddToPot && <Th>{t("income.pot")}</Th>}
                 </tr>
               </thead>
               <tbody>
@@ -139,13 +153,25 @@ export function Income() {
                     <Td>
                       <Num>{formatDate(e.date)}</Num>
                     </Td>
+                    <Td>{e.description || e.category || "—"}</Td>
                     <Td>{accountName.get(e.account_id) ?? "—"}</Td>
                     <Td $align="right">
                       <Num>{formatMoney(e.amount, e.currency)}</Num>
                     </Td>
                     <Td $align="right">
-                      <Num>{formatMoney(e.amount_usd, "USD")}</Num>
+                      <Num>{formatMoney(e.amount_base)}</Num>
                     </Td>
+                    {canAddToPot && (
+                      <Td>
+                        <PotToggle
+                          inPot={e.adds_to_pot}
+                          disabled={update.isPending}
+                          onToggle={() =>
+                            update.mutate({ id: e.id, adds_to_pot: !e.adds_to_pot })
+                          }
+                        />
+                      </Td>
+                    )}
                   </tr>
                 ))}
               </tbody>

@@ -67,7 +67,7 @@ export function EquationList({ lines }: { lines: EquationLine[] }) {
           >
             <Op aria-hidden>{l.op}</Op>
             <Label>{l.label}</Label>
-            <Value>{formatMoney(l.value, l.currency ?? "USD")}</Value>
+            <Value>{formatMoney(l.value, l.currency)}</Value>
           </Line>
         );
       })}

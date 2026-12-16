@@ -23,6 +23,7 @@ from backend.routers import (
     merchant_rules,
     meta,
     people,
+    plan,
     plan_config,
     recurring_rules,
     transactions,
@@ -77,6 +78,7 @@ app.include_router(transactions.router)
 app.include_router(dashboard.router)
 app.include_router(budgets.router)
 app.include_router(plan_config.router)
+app.include_router(plan.router)
 app.include_router(merchant_rules.router)
 app.include_router(imports.router)
 app.include_router(transfers.router)

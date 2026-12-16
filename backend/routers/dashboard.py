@@ -14,7 +14,8 @@ from backend.schemas.common import ApiModel, MoneyStr
 from backend.services.balances import account_balances, net_worth
 from backend.services.cards import card_panels
 from backend.services.dates import add_months, month_end, month_start
-from backend.services.fx import convert_to_usd
+from backend.services.fx import convert_to_base
+from backend.services.monthly import pace_filters
 from backend.services.recurring import upcoming_occurrences
 from backend.services.runway import (
     compute_overview,
@@ -86,6 +87,18 @@ class MonthProgress(ApiModel):
 
 
 class OverviewOut(ApiModel):
+    """Money is in ``base_currency`` (the ``_usd`` field names are
+    historical). In the monthly mode the ceiling is the month's spendable
+    amount and the pot fields are null."""
+
+    mode: str
+    base_currency: str
+    pot_source: str | None
+    pot_usd: MoneyStr | None
+    pot_amount_usd: MoneyStr | None
+    pot_added_usd: MoneyStr | None
+    pot_spent_usd: MoneyStr | None
+    weekly_rate_usd: MoneyStr
     as_of: dt.date
     academic_year_end: dt.date
     net_worth_usd: MoneyStr
@@ -116,6 +129,14 @@ def overview(db: Session = Depends(get_db)) -> OverviewOut:
         result.days_remaining_in_month + result.as_of.day - 1
     )
     return OverviewOut(
+        mode=result.mode,
+        base_currency=result.base_currency,
+        pot_source=result.pot_source,
+        pot_usd=result.pot_usd,
+        pot_amount_usd=result.pot_amount_usd,
+        pot_added_usd=result.pot_added_usd,
+        pot_spent_usd=result.pot_spent_usd,
+        weekly_rate_usd=result.weekly_rate_usd,
         as_of=result.as_of,
         academic_year_end=result.academic_year_end,
         net_worth_usd=result.net_worth_usd,
@@ -246,7 +267,7 @@ def month_summary(
         for rule in db.execute(
             select(RecurringRule).where(RecurringRule.is_income.is_(False))
         ).scalars():
-            per = convert_to_usd(db, rule.amount, rule.currency, today).amount_usd
+            per = convert_to_base(db, rule.amount, rule.currency, today).amount_base
             scheduled += per * len(
                 upcoming_occurrences(rule, from_day, last)
             )
@@ -280,17 +301,17 @@ class MonthPaceOut(ApiModel):
 
 @router.get("/month-pace", response_model=MonthPaceOut)
 def month_pace(db: Session = Depends(get_db)) -> MonthPaceOut:
-    """This month's pace spend day by day (same rules as ``mtd_spend``: setup
-    and recurring bills excluded), cumulated, next to the plan's straight
-    line up to the monthly ceiling."""
+    """This month's pace spend day by day (same rules as ``mtd_spend``: in
+    the pot mode setup and recurring bills are excluded, in the monthly mode
+    recurring and fixed bills), cumulated, next to the plan's straight line
+    up to the monthly ceiling."""
     result = compute_overview(db)
+    config = get_plan_config(db)
     db.commit()  # persist a default plan_config if it was just created
     today = result.as_of
     first, last = month_start(today), month_end(today)
     per_day = result.monthly_ceiling_usd / Decimal(last.day)
-    spent = daily_consumption(
-        db, first, today, exclude_setup=True, exclude_recurring=True
-    )
+    spent = daily_consumption(db, first, today, **pace_filters(config))
 
     days: list[PaceDay] = []
     running = ZERO
@@ -321,6 +342,7 @@ class CashflowMonth(ApiModel):
     essential: MoneyStr
     discretionary: MoneyStr
     setup: MoneyStr
+    fixed: MoneyStr
     fee: MoneyStr
     uncategorized: MoneyStr
     total_spend: MoneyStr
@@ -356,6 +378,7 @@ def cashflow(
                 essential=by_nature.get("essential", ZERO),
                 discretionary=by_nature.get("discretionary", ZERO),
                 setup=by_nature.get("setup", ZERO),
+                fixed=by_nature.get("fixed", ZERO),
                 fee=by_nature.get("fee", ZERO),
                 uncategorized=by_nature.get("uncategorized", ZERO),
                 total_spend=money(total),
@@ -417,7 +440,7 @@ def projection(db: Session = Depends(get_db)) -> ProjectionOut:
     for rule in db.execute(
         select(RecurringRule).where(RecurringRule.is_income.is_(False))
     ).scalars():
-        per = convert_to_usd(db, rule.amount, rule.currency, today).amount_usd
+        per = convert_to_base(db, rule.amount, rule.currency, today).amount_base
         for occ in upcoming_occurrences(rule, today, config.academic_year_end):
             costs_by_date[occ] = costs_by_date.get(occ, ZERO) + per
 

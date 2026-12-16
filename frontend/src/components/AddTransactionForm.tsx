@@ -13,7 +13,7 @@ import {
   useCreateTransaction,
   usePeople,
 } from "../lib/queries";
-import { decimalSeparator, formatMoney } from "../lib/format";
+import { decimalSeparator, formatMoney, getBaseCurrency } from "../lib/format";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { DecimalInput, normalizeDecimalInput } from "./DecimalInput";
 import {
@@ -261,7 +261,7 @@ export function AddTransactionForm({
     resolver: zodResolver(schema),
     defaultValues: {
       amount: "",
-      currency: "USD",
+      currency: getBaseCurrency() as "USD" | "BRL",
       account_id: 0,
       kind: "expense",
       merchant: "",
@@ -531,7 +531,7 @@ export function AddTransactionForm({
               <span>
                 {t("add.owe", {
                   person: personName.get(ownerId) ?? t("add.theOwner"),
-                  amount: formatMoney(String(amountNum || 0), "USD"),
+                  amount: formatMoney(String(amountNum || 0)),
                 })}
               </span>
               {Object.keys(splitWith).length > 0 && (
@@ -570,7 +570,7 @@ export function AddTransactionForm({
               );
             })}
             <MyShare $bad={myShare < -0.001}>
-              {t("add.yourShare", { amount: formatMoney(myShare.toFixed(2), "USD") })}
+              {t("add.yourShare", { amount: formatMoney(myShare.toFixed(2)) })}
             </MyShare>
           </SplitBox>
         )}

@@ -34,6 +34,7 @@ export default defineNs({
       kinds: {
         checking: "checking",
         savings: "savings",
+        investment: "Investment",
         credit_card: "credit card",
         cash: "cash",
         external: "someone else's card",
@@ -55,6 +56,8 @@ export default defineNs({
           "Optional — you could skip it. Restaurants, coffee, clothes, streaming, trips. Counts toward your pace; first thing to cut when money is tight.",
         setup:
           "One-time move-in costs — furniture, deposit, electronics. Tracked, but left OUT of the daily allowance so a big week doesn't wreck the number.",
+        fixed:
+          "Bills you pay every month — rent, utilities, subscriptions. In a monthly budget they come off the top, so they never eat into what's left to spend.",
         fee: "Bank and currency costs — card fees, IOF, FX spread.",
         income:
           "Money coming in — funding, salary/stipend, reimbursements, refunds.",
@@ -153,6 +156,7 @@ export default defineNs({
       kinds: {
         checking: "conta corrente",
         savings: "poupança",
+        investment: "Investimento",
         credit_card: "cartão de crédito",
         cash: "dinheiro",
         external: "cartão de outra pessoa",
@@ -174,6 +178,8 @@ export default defineNs({
           "Opcional — dá para cortar. Restaurante, café, roupa, streaming, viagens. Conta no ritmo; é o primeiro corte quando aperta.",
         setup:
           "Gastos únicos de mudança — móveis, caução, eletrônicos. Ficam registrados, mas FORA do valor diário, para uma semana pesada não bagunçar o número.",
+        fixed:
+          "Contas que você paga todo mês — aluguel, luz, assinaturas. No orçamento mensal elas saem antes, então nunca comem o que sobra para gastar.",
         fee: "Custos de banco e câmbio — tarifas do cartão, IOF, spread.",
         income:
           "Dinheiro entrando — bolsa, salário, reembolsos, estornos.",

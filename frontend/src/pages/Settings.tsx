@@ -1,5 +1,5 @@
 import { PencilSimple, Plus, TrashSimple } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import styled from "styled-components";
 
 import { DecimalInput } from "../components/DecimalInput";
@@ -28,8 +28,9 @@ import {
 } from "../components/ui";
 import { useT, type TKey } from "../i18n";
 import { errorMessage } from "../i18n/errors";
-import { formatDate, formatMoney } from "../lib/format";
+import { formatDate, formatMoney, getBaseCurrency } from "../lib/format";
 import { useMeta } from "../lib/meta";
+import { PlanSection } from "./settings/PlanSection";
 import {
   useAccounts,
   useCategories,
@@ -39,19 +40,16 @@ import {
   useDeleteRecurringRule,
   useMerchantRules,
   usePeople,
-  usePlanConfig,
   useRecurringRules,
   useRunRecurringRule,
   useSaveAccount,
   useSaveCategory,
   useSaveMerchantRule,
-  useSavePlanConfig,
   useSaveRecurringRule,
 } from "../lib/queries";
 import type {
   Account,
   CategoryNature,
-  CommittedCost,
   RecurringFrequency,
   RecurringRule,
 } from "../lib/types";
@@ -59,6 +57,7 @@ import type {
 const NATURES: CategoryNature[] = [
   "essential",
   "discretionary",
+  "fixed",
   "setup",
   "fee",
   "income",
@@ -70,6 +69,7 @@ const NATURE_HELP: Record<CategoryNature, TKey> = {
   essential: "settings.categories.help.essential",
   discretionary: "settings.categories.help.discretionary",
   setup: "settings.categories.help.setup",
+  fixed: "settings.categories.help.fixed",
   fee: "settings.categories.help.fee",
   income: "settings.categories.help.income",
 };
@@ -78,15 +78,24 @@ const NATURE_LABEL: Record<CategoryNature, TKey> = {
   essential: "common.nature.essential",
   discretionary: "common.nature.discretionary",
   setup: "common.nature.setup",
+  fixed: "common.nature.fixed",
   fee: "common.nature.fee",
   income: "common.nature.income",
 };
 
-const ACCOUNT_KINDS = ["checking", "savings", "credit_card", "cash", "external"] as const;
+const ACCOUNT_KINDS = [
+  "checking",
+  "savings",
+  "investment",
+  "credit_card",
+  "cash",
+  "external",
+] as const;
 type AccountKindKey = (typeof ACCOUNT_KINDS)[number];
 const KIND_LABEL: Record<AccountKindKey, TKey> = {
   checking: "settings.accounts.kinds.checking",
   savings: "settings.accounts.kinds.savings",
+  investment: "settings.accounts.kinds.investment",
   credit_card: "settings.accounts.kinds.credit_card",
   cash: "settings.accounts.kinds.cash",
   external: "settings.accounts.kinds.external",
@@ -113,17 +122,6 @@ const AddForm = styled.form`
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.75rem), 1fr));
   gap: ${({ theme }) => theme.space.sm};
   align-items: end;
-`;
-
-const CostRow = styled.div`
-  display: grid;
-  grid-template-columns: 1fr 7.5rem 10rem auto;
-  gap: ${({ theme }) => theme.space.sm};
-  align-items: center;
-
-  @media (max-width: ${({ theme }) => theme.bp.sm}) {
-    grid-template-columns: 1fr 1fr;
-  }
 `;
 
 const NatureGroup = styled.div`
@@ -219,19 +217,19 @@ function AppearanceSection() {
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-const BLANK_ACCOUNT = {
+const blankAccount = () => ({
   name: "",
   institution: "",
   kind: "checking",
-  currency: "USD",
+  currency: getBaseCurrency(),
   opening_balance: "0",
   opening_date: today(),
   statement_day: "",
   due_day: "",
   owner_person_id: "",
-};
+});
 
-function AccountsSection() {
+export function AccountsSection() {
   const t = useT();
   const accounts = useAccounts();
   const people = usePeople();
@@ -240,7 +238,7 @@ function AccountsSection() {
   const meta = useMeta();
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [draft, setDraft] = useState(BLANK_ACCOUNT);
+  const [draft, setDraft] = useState(blankAccount);
 
   function startEdit(a: Account) {
     setEditingId(a.id);
@@ -260,7 +258,7 @@ function AccountsSection() {
 
   function cancelEdit() {
     setEditingId(null);
-    setDraft(BLANK_ACCOUNT);
+    setDraft(blankAccount());
     setError(null);
   }
 
@@ -289,7 +287,7 @@ function AccountsSection() {
           kind: draft.kind,
           currency: draft.currency,
         });
-        setDraft(BLANK_ACCOUNT);
+        setDraft(blankAccount());
       }
     } catch (err) {
       setError(err ? errorMessage(err) : t("settings.couldNotSave"));
@@ -616,170 +614,6 @@ function CategoriesSection() {
   );
 }
 
-function PlanSection() {
-  const t = useT();
-  const { data } = usePlanConfig();
-  const save = useSavePlanConfig();
-  const meta = useMeta();
-  const [error, setError] = useState<string | null>(null);
-  const [form, setForm] = useState({
-    academic_year_start: "",
-    academic_year_end: "",
-    emergency_reserve_usd: "",
-  });
-  const [costs, setCosts] = useState<CommittedCost[]>([]);
-
-  useEffect(() => {
-    if (!data) return;
-    setForm({
-      academic_year_start: data.academic_year_start,
-      academic_year_end: data.academic_year_end,
-      emergency_reserve_usd: data.emergency_reserve_usd,
-    });
-    setCosts(data.committed_costs);
-  }, [data]);
-
-  async function persist(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    if (!form.academic_year_start || !form.academic_year_end) {
-      setError(t("settings.plan.bothDates"));
-      return;
-    }
-    try {
-      await save.mutateAsync({
-        academic_year_start: form.academic_year_start,
-        academic_year_end: form.academic_year_end,
-        emergency_reserve_usd: form.emergency_reserve_usd.trim() || "0",
-        committed_costs: costs.filter(
-          (c) => c.label.trim() && c.amount_usd.trim() && c.due_date,
-        ),
-      });
-    } catch (err) {
-      setError(err ? errorMessage(err) : t("settings.couldNotSave"));
-    }
-  }
-
-  if (!data) return null;
-
-  return (
-    <Section as="form" onSubmit={persist}>
-      <SectionTitle>{t("settings.plan.title")}</SectionTitle>
-      <AddForm as="div">
-        <Field>
-          <FieldLabel>{t("settings.plan.yearStart")}</FieldLabel>
-          <Input
-            type="date"
-            disabled={meta.demo_mode}
-            value={form.academic_year_start}
-            onChange={(e) =>
-              setForm({ ...form, academic_year_start: e.target.value })
-            }
-          />
-        </Field>
-        <Field>
-          <FieldLabel>{t("settings.plan.yearEnd")}</FieldLabel>
-          <Input
-            type="date"
-            disabled={meta.demo_mode}
-            value={form.academic_year_end}
-            onChange={(e) =>
-              setForm({ ...form, academic_year_end: e.target.value })
-            }
-          />
-        </Field>
-        <Field>
-          <FieldLabel>{t("settings.plan.reserve")}</FieldLabel>
-          <DecimalInput
-            disabled={meta.demo_mode}
-            value={form.emergency_reserve_usd}
-            onChange={(e) =>
-              setForm({ ...form, emergency_reserve_usd: e.target.value })
-            }
-          />
-        </Field>
-      </AddForm>
-
-      <div>
-        <FieldLabel as="span">{t("settings.plan.committed")}</FieldLabel>
-        <Stack $gap="sm">
-          {costs.map((cost, i) => (
-            <CostRow key={i}>
-              <Input
-                placeholder={t("settings.plan.label")}
-                disabled={meta.demo_mode}
-                value={cost.label}
-                onChange={(e) =>
-                  setCosts(
-                    costs.map((c, j) =>
-                      j === i ? { ...c, label: e.target.value } : c,
-                    ),
-                  )
-                }
-              />
-              <DecimalInput
-                placeholder={t("settings.plan.amountUsd")}
-                disabled={meta.demo_mode}
-                value={cost.amount_usd}
-                onChange={(e) =>
-                  setCosts(
-                    costs.map((c, j) =>
-                      j === i ? { ...c, amount_usd: e.target.value } : c,
-                    ),
-                  )
-                }
-              />
-              <Input
-                type="date"
-                disabled={meta.demo_mode}
-                value={cost.due_date}
-                onChange={(e) =>
-                  setCosts(
-                    costs.map((c, j) =>
-                      j === i ? { ...c, due_date: e.target.value } : c,
-                    ),
-                  )
-                }
-              />
-              {!meta.demo_mode && (
-                <GhostButton
-                  type="button"
-                  aria-label={t("settings.plan.removeCost")}
-                  onClick={() => setCosts(costs.filter((_, j) => j !== i))}
-                >
-                  <TrashSimple size={14} />
-                </GhostButton>
-              )}
-            </CostRow>
-          ))}
-          {!meta.demo_mode && (
-            <GhostButton
-              type="button"
-              onClick={() =>
-                setCosts([
-                  ...costs,
-                  { label: "", amount_usd: "", due_date: form.academic_year_end },
-                ])
-              }
-            >
-              <Plus size={14} /> {t("settings.plan.addCost")}
-            </GhostButton>
-          )}
-        </Stack>
-      </div>
-
-      {error && <ErrorText>{error}</ErrorText>}
-      {!meta.demo_mode && (
-        <Row>
-          <Button type="submit" disabled={save.isPending}>
-            {t("settings.plan.save")}
-          </Button>
-        </Row>
-      )}
-    </Section>
-  );
-}
-
 function MerchantRulesSection() {
   const t = useT();
   const rules = useMerchantRules();
@@ -955,7 +789,7 @@ function RecurringRulesSection() {
     account_id: "",
     category_id: "",
     amount: "",
-    currency: "USD",
+    currency: getBaseCurrency(),
     frequency: "monthly",
     day_of_month: "1",
     start_date: today(),
@@ -992,7 +826,7 @@ function RecurringRulesSection() {
       account_id: "",
       category_id: "",
       amount: "",
-      currency: "USD",
+      currency: getBaseCurrency(),
       frequency: "monthly",
       day_of_month: "1",
       start_date: today(),

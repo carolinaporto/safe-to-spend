@@ -15,6 +15,19 @@ interface MoneyPattern {
 
 const patterns = new Map<string, MoneyPattern>();
 
+// The signed-in user's base currency: every amount the API reports in the
+// base currency (the `_usd` fields) is formatted with it. Set once the plan
+// has loaded (see app/PlanGate).
+let baseCurrency = "USD";
+
+export function setBaseCurrency(currency: string): void {
+  baseCurrency = currency;
+}
+
+export function getBaseCurrency(): string {
+  return baseCurrency;
+}
+
 function moneyPattern(currency: string): MoneyPattern {
   const locale = getLocale();
   const key = `${locale}|${currency}`;
@@ -51,7 +64,7 @@ function groupDigits(whole: string, sep: string): string {
 
 /** Format an API money string ("-1234.5") for display in the UI locale:
  *  pt-BR "−R$ 1.234,50", en "−R$1,234.50" / "$1,234.50". */
-export function formatMoney(value: string, currency: string = "USD"): string {
+export function formatMoney(value: string, currency: string = baseCurrency): string {
   const negative = value.trim().startsWith("-");
   const [whole = "0", cents = "00"] = value.trim().replace(/^[-+]/, "").split(".");
   const p = moneyPattern(currency);
@@ -61,7 +74,7 @@ export function formatMoney(value: string, currency: string = "USD"): string {
 
 /** The pieces of a formatted amount, for typographic treatment
  *  (small symbol and cents, big whole units). */
-export function moneyParts(value: string, currency: string = "USD") {
+export function moneyParts(value: string, currency: string = baseCurrency) {
   const negative = value.trim().startsWith("-");
   const [whole = "0", cents = "00"] = value.trim().replace(/^[-+]/, "").split(".");
   const p = moneyPattern(currency);
@@ -75,7 +88,7 @@ export function moneyParts(value: string, currency: string = "USD") {
 }
 
 /** Money without the cents, for big headline figures. */
-export function formatMoneyWhole(value: string, currency: string = "USD"): string {
+export function formatMoneyWhole(value: string, currency: string = baseCurrency): string {
   const negative = value.trim().startsWith("-");
   const [whole = "0"] = value.trim().replace(/^[-+]/, "").split(".");
   const p = moneyPattern(currency);
@@ -158,7 +171,7 @@ export function toPlotNumber(value: string): number {
 }
 
 /** Short axis label for charts ("US$ 1,2 mil", "$1.2K"). Display only. */
-export function compactMoney(value: number, currency: string = "USD"): string {
+export function compactMoney(value: number, currency: string = baseCurrency): string {
   try {
     return new Intl.NumberFormat(getLocale(), {
       style: "currency",
@@ -172,4 +185,4 @@ export function compactMoney(value: number, currency: string = "USD"): string {
 }
 
 /** @deprecated name kept for existing callers; use compactMoney. */
-export const compactUsd = (value: number) => compactMoney(value, "USD");
+export const compactUsd = (value: number) => compactMoney(value);

@@ -10,6 +10,7 @@ from backend.schemas.transfer import (
     TransferOut,
     TransferSummary,
 )
+from backend.services.monthly import savings_move_of
 from backend.services.transfers import (
     TransferInput,
     create_transfer,
@@ -74,6 +75,15 @@ def update(
     transfer = db.get(Transfer, transfer_id)
     if transfer is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "transfer not found")
+    recorded = savings_move_of(db, transfer.id)
+    if recorded:
+        # Editing rebuilds the transfer under a new id, which would lose the
+        # month's "already moved" mark and let it be recorded twice.
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"This transfer records {recorded}. To change it, delete it and "
+            "move the money again from Home.",
+        )
     return update_transfer(db, transfer, _to_input(body))
 
 

@@ -49,6 +49,7 @@ import {
   formatMonth,
   formatShortDate,
   toPlotNumber,
+  getBaseCurrency,
 } from "../lib/format";
 import {
   useBudget,
@@ -63,6 +64,7 @@ import {
   useTransactions,
 } from "../lib/queries";
 import type { MonthPace, TrafficLight } from "../lib/types";
+import { MonthlyCards, PotCard } from "./home/PlanCards";
 
 const currentMonth = () => new Date().toISOString().slice(0, 7);
 
@@ -96,7 +98,7 @@ function monthSquares(pace: MonthPace, today: string) {
   let over = 0;
   let past = 0;
   const days: DaySquare[] = pace.days.map((d) => {
-    const label = d.spent_usd != null ? `${formatShortDate(d.date)} · ${formatMoney(d.spent_usd, "USD")}` : formatShortDate(d.date);
+    const label = d.spent_usd != null ? `${formatShortDate(d.date)} · ${formatMoney(d.spent_usd)}` : formatShortDate(d.date);
     if (d.date === today) return { status: "today", label };
     if (d.spent_usd == null || d.date > today) return { status: "future", label };
     past += 1;
@@ -192,7 +194,7 @@ const Eyebrow = styled.span`
 
 const Facts = styled.dl`
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
   gap: ${({ theme }) => theme.space.md};
   margin-top: auto;
   padding-top: ${({ theme }) => theme.space.lg};
@@ -461,6 +463,7 @@ export function Home() {
     return <Muted>{t("home.error")}</Muted>;
 
   const o = overview.data;
+  const monthly = o.mode === "monthly";
   const overPace = neg(o.daily_allowance_usd);
   const tone: Tone = overPace ? "danger" : LIGHT_TOKEN[o.traffic_light];
   const squares = pace.data ? monthSquares(pace.data, o.as_of.slice(0, 10)) : null;
@@ -530,7 +533,7 @@ export function Home() {
                 summary={t("home.squaresSummary", {
                   over: squares.over,
                   past: squares.past,
-                  target: formatMoney(squares.target, "USD"),
+                  target: formatMoney(squares.target),
                 })}
                 legend={[
                   <span key="d">
@@ -539,7 +542,7 @@ export function Home() {
                   </span>,
                   <span key="o">
                     <LegendSwatch $status="over" />
-                    {t("home.overTarget", { target: formatMoney(squares.target, "USD") })}
+                    {t("home.overTarget", { target: formatMoney(squares.target) })}
                   </span>,
                 ]}
               />
@@ -548,18 +551,22 @@ export function Home() {
           <Facts>
             <Fact>
               <dt>{t("home.dailyPace")}</dt>
-              <dd>{formatMoney(o.daily_rate_usd, "USD")}</dd>
+              <dd>{formatMoney(o.daily_rate_usd)}</dd>
+            </Fact>
+            <Fact>
+              <dt>{t("home.perWeek")}</dt>
+              <dd>{formatMoney(o.weekly_rate_usd)}</dd>
             </Fact>
             <Fact>
               <dt>{t("home.leftThisMonth")}</dt>
               <FactValue $negative={neg(o.remaining_month_usd)}>
-                {formatMoney(o.remaining_month_usd, "USD")}
+                {formatMoney(o.remaining_month_usd)}
               </FactValue>
             </Fact>
             <Fact>
               <dt>{t("home.projection")}</dt>
               <FactValue $negative={tone !== "success"}>
-                {formatMoney(o.projected_month_end_spend_usd, "USD")}
+                {formatMoney(o.projected_month_end_spend_usd)}
               </FactValue>
             </Fact>
           </Facts>
@@ -594,42 +601,115 @@ export function Home() {
       <Split>
         <Column>
           <StatTiles
-            tiles={[
-              {
-                label: t("home.netWorth"),
-                value: formatMoney(o.net_worth_usd, "USD"),
-                note: t("home.allAccounts"),
-                tone: neg(o.net_worth_usd) ? "danger" : undefined,
-              },
-              {
-                label: t("home.freeToSpend"),
-                value: formatMoney(o.available_usd, "USD"),
-                note: t("home.until", { date: formatDate(o.academic_year_end) }),
-                tone: neg(o.available_usd) ? "danger" : undefined,
-              },
-              {
-                label: t("home.monthlyCeiling"),
-                value: formatMoney(o.monthly_ceiling_usd, "USD"),
-                note: t("home.monthsLeft", { months: formatDecimal(o.months_remaining) }),
-                tone: neg(o.monthly_ceiling_usd) ? "danger" : undefined,
-              },
-              {
-                label: t("home.spentThisMonth"),
-                value: formatMoney(o.mtd_spend_usd, "USD"),
-                note: t("home.exclSetup"),
-              },
-            ]}
+            tiles={
+              monthly
+                ? [
+                    {
+                      label: t("home.toSpendThisMonth"),
+                      value: formatMoney(o.monthly_ceiling_usd),
+                      note: t("home.afterFixed"),
+                      tone: neg(o.monthly_ceiling_usd) ? "danger" : undefined,
+                    },
+                    {
+                      label: t("home.spentThisMonth"),
+                      value: formatMoney(o.mtd_spend_usd),
+                      note: t("home.exclFixed"),
+                    },
+                    {
+                      label: t("home.leftThisMonth"),
+                      value: formatMoney(o.remaining_month_usd),
+                      note: t("home.toGo", { count: o.days_remaining_in_month }),
+                      tone: neg(o.remaining_month_usd) ? "danger" : undefined,
+                    },
+                    {
+                      label: t("home.netWorth"),
+                      value: formatMoney(o.net_worth_usd),
+                      note: t("home.allAccounts", { currency: getBaseCurrency() }),
+                      tone: neg(o.net_worth_usd) ? "danger" : undefined,
+                    },
+                  ]
+                : [
+                    ...(o.pot_source === "amount" && o.pot_usd
+                      ? [
+                          {
+                            label: t("home.inThePot"),
+                            value: formatMoney(o.pot_usd),
+                            note: t("home.startedWith", {
+                              amount: formatMoney(o.pot_amount_usd ?? "0.00"),
+                            }),
+                            tone: neg(o.pot_usd) ? ("danger" as const) : undefined,
+                          },
+                        ]
+                      : []),
+                    {
+                      label: t("home.netWorth"),
+                      value: formatMoney(o.net_worth_usd),
+                      note: t("home.allAccounts", { currency: getBaseCurrency() }),
+                      tone: neg(o.net_worth_usd) ? "danger" : undefined,
+                    },
+                    {
+                      label: t("home.freeToSpend"),
+                      value: formatMoney(o.available_usd),
+                      note: t("home.until", { date: formatDate(o.academic_year_end) }),
+                      tone: neg(o.available_usd) ? "danger" : undefined,
+                    },
+                    {
+                      label: t("home.monthlyCeiling"),
+                      value: formatMoney(o.monthly_ceiling_usd),
+                      note: t("home.monthsLeft", {
+                        months: formatDecimal(o.months_remaining),
+                      }),
+                      tone: neg(o.monthly_ceiling_usd) ? "danger" : undefined,
+                    },
+                    {
+                      label: t("home.spentThisMonth"),
+                      value: formatMoney(o.mtd_spend_usd),
+                      note: t("home.exclSetup"),
+                    },
+                  ]
+            }
           />
 
-          <Card>
-            <CardHead>
-              <CardTitle>{t("home.whereNetWorth")}</CardTitle>
-              <HeadRight>{formatMoney(o.net_worth_usd, "USD")}</HeadRight>
-            </CardHead>
-            <AllocationBar o={o} />
-          </Card>
-
-          <TwoOne>
+          {monthly ? (
+            <>
+              <Halves>
+                <MonthlyCards />
+              </Halves>
+            <Card>
+              <CardHead>
+                <CardTitle>{t("home.budgetMonth", { month: monthLabel(currentMonth(), "short") })}</CardTitle>
+                <MoreLink to="/budget">
+                  {t("home.editLink")} <ArrowRight size={12} />
+                </MoreLink>
+              </CardHead>
+              {ceilingLine && ceilingLine.amount_usd !== "0.00" && (
+                <BigLine>
+                  <BigNum>{formatMoney(ceilingLine.spent_usd)}</BigNum>
+                  <Muted as="span">
+                    {t("home.of", { amount: formatMoney(ceilingLine.amount_usd) })}
+                  </Muted>
+                </BigLine>
+              )}
+              {budgetLines.some(
+                (l) => l.category_id !== null && l.amount_usd !== "0.00",
+              ) ? (
+                <BudgetStatus lines={budgetLines} />
+              ) : (
+                <Muted>{t("home.noCategoryBudgets")}</Muted>
+              )}
+            </Card>
+            </>
+          ) : (
+            <>
+              <PotCard o={o} />
+              <Card>
+                <CardHead>
+                  <CardTitle>{t("home.whereNetWorth")}</CardTitle>
+                  <HeadRight>{formatMoney(o.net_worth_usd)}</HeadRight>
+                </CardHead>
+                <AllocationBar o={o} />
+              </Card>
+              <TwoOne>
             <Card>
               <CardHead>
                 <CardTitle>{t("home.balanceToYearEnd")}</CardTitle>
@@ -645,14 +725,13 @@ export function Home() {
                   )}
                   {projection.data && (
                     <span>
-                      {t("home.burn", { amount: formatMoney(projection.data.daily_burn_usd, "USD") })}
+                      {t("home.burn", { amount: formatMoney(projection.data.daily_burn_usd) })}
                     </span>
                   )}
                 </HeadRight>
               </CardHead>
               {projection.data && <ProjectionChart data={projection.data} />}
             </Card>
-
             <Card>
               <CardHead>
                 <CardTitle>{t("home.budgetMonth", { month: monthLabel(currentMonth(), "short") })}</CardTitle>
@@ -662,9 +741,9 @@ export function Home() {
               </CardHead>
               {ceilingLine && ceilingLine.amount_usd !== "0.00" && (
                 <BigLine>
-                  <BigNum>{formatMoney(ceilingLine.spent_usd, "USD")}</BigNum>
+                  <BigNum>{formatMoney(ceilingLine.spent_usd)}</BigNum>
                   <Muted as="span">
-                    {t("home.of", { amount: formatMoney(ceilingLine.amount_usd, "USD") })}
+                    {t("home.of", { amount: formatMoney(ceilingLine.amount_usd) })}
                   </Muted>
                 </BigLine>
               )}
@@ -676,7 +755,9 @@ export function Home() {
                 <Muted>{t("home.noCategoryBudgets")}</Muted>
               )}
             </Card>
-          </TwoOne>
+              </TwoOne>
+            </>
+          )}
 
           <Halves>
             <Card>
@@ -709,12 +790,12 @@ export function Home() {
               </CardHead>
               <BigLine>
                 <BigNum>
-                  {formatMoney(monthView.data?.spent_usd ?? "0.00", "USD")}
+                  {formatMoney(monthView.data?.spent_usd ?? "0.00")}
                 </BigNum>
                 <Muted as="span">{t("home.spent")}</Muted>
                 {monthView.data && monthView.data.scheduled_usd !== "0.00" && (
                   <Muted as="span">
-                    {t("home.scheduled", { amount: formatMoney(monthView.data.scheduled_usd, "USD") })}
+                    {t("home.scheduled", { amount: formatMoney(monthView.data.scheduled_usd) })}
                   </Muted>
                 )}
               </BigLine>
@@ -767,13 +848,13 @@ export function Home() {
                       <AcctBalance $negative={neg(a.balance)}>
                         {formatMoney(a.balance, a.currency)}
                       </AcctBalance>
-                      {a.currency !== "USD" && (
-                        <ItemSub>≈ {formatMoney(a.balance_usd, "USD")}</ItemSub>
+                      {a.currency !== getBaseCurrency() && (
+                        <ItemSub>≈ {formatMoney(a.balance_usd)}</ItemSub>
                       )}
                       {card?.due_date && (
                         <ItemSub>
                           {t("home.statement", {
-                            amount: formatMoney(card.statement_balance_usd, "USD"),
+                            amount: formatMoney(card.statement_balance_usd),
                             date: formatShortDate(card.due_date),
                           })}
                         </ItemSub>
@@ -810,10 +891,10 @@ export function Home() {
                     tone="danger"
                     title={t("home.overBudget", { name: l.name })}
                     sub={t("home.spentOf", {
-                      spent: formatMoney(l.spent_usd, "USD"),
-                      amount: formatMoney(l.amount_usd, "USD"),
+                      spent: formatMoney(l.spent_usd),
+                      amount: formatMoney(l.amount_usd),
                     })}
-                    amount={`+${formatMoney(abs(l.remaining_usd), "USD")}`}
+                    amount={`+${formatMoney(abs(l.remaining_usd))}`}
                     to="/budget"
                   />
                 ))}
@@ -827,7 +908,7 @@ export function Home() {
                       date: formatShortDate(c.due_date!),
                       count: c.days_until_due ?? 0,
                     })}
-                    amount={formatMoney(c.statement_balance_usd, "USD")}
+                    amount={formatMoney(c.statement_balance_usd)}
                   />
                 ))}
                 {upcomingCosts.map((c) => (
@@ -836,7 +917,7 @@ export function Home() {
                     icon={CalendarBlank}
                     title={c.label || t("home.committedCost")}
                     sub={t("home.due", { date: formatDate(c.due_date) })}
-                    amount={formatMoney(c.amount_usd, "USD")}
+                    amount={formatMoney(c.amount_usd)}
                   />
                 ))}
                 {owedToMe.map((b) => (
@@ -846,7 +927,7 @@ export function Home() {
                     tone="success"
                     title={t("home.owesYou", { name: b.name })}
                     sub={t("home.settleInPeople")}
-                    amount={formatMoney(b.net_usd, "USD")}
+                    amount={formatMoney(b.net_usd)}
                     to="/people"
                   />
                 ))}
@@ -857,7 +938,7 @@ export function Home() {
                     tone="warning"
                     title={t("home.youOwe", { name: b.name })}
                     sub={t("home.settleInPeople")}
-                    amount={formatMoney(abs(b.net_usd), "USD")}
+                    amount={formatMoney(abs(b.net_usd))}
                     to="/people"
                   />
                 ))}

@@ -24,7 +24,7 @@ const Cents = styled.span`
 
 export function MoneyParts({
   value,
-  currency = "USD",
+  currency,
   hideCents = false,
   className,
 }: {

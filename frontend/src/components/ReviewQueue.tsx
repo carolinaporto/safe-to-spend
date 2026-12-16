@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import styled from "styled-components";
 
 import { useT } from "../i18n";
-import { formatDate, formatMoney } from "../lib/format";
+import { formatDate, formatMoney, getBaseCurrency } from "../lib/format";
 import {
   useAccounts,
   useCategories,
@@ -97,8 +97,8 @@ export function ReviewQueue() {
                     {tx.direction === "in" ? "+" : "−"}
                     {formatMoney(tx.amount, tx.currency)}
                   </Amount>
-                  {tx.currency !== "USD" && (
-                    <> (≈ {formatMoney(tx.amount_usd, "USD")})</>
+                  {tx.currency !== getBaseCurrency() && (
+                    <> (≈ {formatMoney(tx.amount_usd)})</>
                   )}
                 </Muted>
               </Meta>

@@ -24,7 +24,7 @@ import {
 import { ReviewQueue } from "../components/ReviewQueue";
 import { useT, type TKey } from "../i18n";
 import { errorMessage } from "../i18n/errors";
-import { formatDate, formatMoney } from "../lib/format";
+import { formatDate, formatMoney, getBaseCurrency } from "../lib/format";
 import {
   useAccounts,
   useCategories,
@@ -247,7 +247,7 @@ export function Import() {
                   <Th>{t("importer.col.merchant")}</Th>
                   <Th>{t("importer.col.category")}</Th>
                   <Th $align="right">{t("importer.col.amount")}</Th>
-                  <Th $align="right">{t("importer.col.usd")}</Th>
+                  <Th $align="right">{getBaseCurrency()}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -315,7 +315,7 @@ export function Import() {
                         </Num>
                       </Td>
                       <Td $align="right">
-                        <Num>{formatMoney(r.amount_usd, "USD")}</Num>
+                        <Num>{formatMoney(r.amount_usd)}</Num>
                       </Td>
                     </tr>
                   );
