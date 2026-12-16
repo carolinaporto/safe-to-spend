@@ -237,6 +237,24 @@ def test_cashflow_returns_a_row_per_month(
     assert len(body["months"]) == 3
 
 
+def test_cashflow_counts_an_expense_with_no_category(
+    api_client: TestClient, auth_headers: dict, db: Session, account: Account
+) -> None:
+    _txn(
+        db,
+        account,
+        kind=TransactionKind.expense,
+        direction=TransactionDirection.out,
+        amount="12.50",
+        on=dt.date.today(),
+    )
+    db.commit()
+    res = api_client.get("/api/dashboard/cashflow?months=1", headers=auth_headers)
+    assert res.status_code == 200
+    month = res.json()["months"][-1]
+    assert Decimal(month["uncategorized"]) == Decimal("12.50")
+
+
 def test_projection_flags_a_zero_crossing_when_broke(
     api_client: TestClient, auth_headers: dict, db: Session
 ) -> None:
