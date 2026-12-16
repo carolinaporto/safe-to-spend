@@ -27,7 +27,7 @@ import {
   Th,
 } from "../components/ui";
 import { useT, type TKey } from "../i18n";
-import { errorMessage } from "../i18n/errors";
+import { errorText, type UiError } from "../i18n/errors";
 import { formatDate, formatMoney, getBaseCurrency } from "../lib/format";
 import { useMeta } from "../lib/meta";
 import { PlanSection } from "./settings/PlanSection";
@@ -236,7 +236,7 @@ export function AccountsSection() {
   const save = useSaveAccount();
   const remove = useDeleteAccount();
   const meta = useMeta();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState(blankAccount);
 
@@ -290,7 +290,7 @@ export function AccountsSection() {
         setDraft(blankAccount());
       }
     } catch (err) {
-      setError(err ? errorMessage(err) : t("settings.couldNotSave"));
+      setError(err ?? "settings.couldNotSave");
     }
   }
 
@@ -299,7 +299,7 @@ export function AccountsSection() {
     try {
       await remove.mutateAsync(id);
     } catch (err) {
-      setError(err ? errorMessage(err) : t("settings.couldNotDelete"));
+      setError(err ?? "settings.couldNotDelete");
     }
   }
 
@@ -495,7 +495,7 @@ export function AccountsSection() {
           </GhostButton>
         )}
       </AddForm>
-      {error && <ErrorText>{error}</ErrorText>}
+      {error != null && <ErrorText>{errorText(error)}</ErrorText>}
     </Section>
   );
 }
@@ -506,7 +506,7 @@ function CategoriesSection() {
   const save = useSaveCategory();
   const remove = useDeleteCategory();
   const meta = useMeta();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
   const [draft, setDraft] = useState({ name: "", nature: "essential" });
 
   async function add(e: React.FormEvent) {
@@ -516,7 +516,7 @@ function CategoriesSection() {
       await save.mutateAsync({ ...draft });
       setDraft({ ...draft, name: "" });
     } catch (err) {
-      setError(err ? errorMessage(err) : t("settings.couldNotSave"));
+      setError(err ?? "settings.couldNotSave");
     }
   }
 
@@ -525,7 +525,7 @@ function CategoriesSection() {
     try {
       await remove.mutateAsync(id);
     } catch (err) {
-      setError(err ? errorMessage(err) : t("settings.couldNotDelete"));
+      setError(err ?? "settings.couldNotDelete");
     }
   }
 
@@ -609,7 +609,7 @@ function CategoriesSection() {
           {t(NATURE_HELP[draft.nature as CategoryNature])}
         </NatureHint>
       </AddForm>
-      {error && <ErrorText>{error}</ErrorText>}
+      {error != null && <ErrorText>{errorText(error)}</ErrorText>}
     </Section>
   );
 }
@@ -621,7 +621,7 @@ function MerchantRulesSection() {
   const save = useSaveMerchantRule();
   const remove = useDeleteMerchantRule();
   const meta = useMeta();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
   const [draft, setDraft] = useState({
     pattern: "",
     match_type: "contains",
@@ -647,7 +647,7 @@ function MerchantRulesSection() {
       });
       setDraft({ ...draft, pattern: "", merchant_clean: "" });
     } catch (err) {
-      setError(err ? errorMessage(err) : t("settings.couldNotSave"));
+      setError(err ?? "settings.couldNotSave");
     }
   }
 
@@ -766,7 +766,7 @@ function MerchantRulesSection() {
           </Button>
         </AddForm>
       )}
-      {error && <ErrorText>{error}</ErrorText>}
+      {error != null && <ErrorText>{errorText(error)}</ErrorText>}
     </Section>
   );
 }
@@ -782,7 +782,7 @@ function RecurringRulesSection() {
   const remove = useDeleteRecurringRule();
   const run = useRunRecurringRule();
   const meta = useMeta();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState({
     name: "",
@@ -858,7 +858,7 @@ function RecurringRulesSection() {
         setDraft({ ...draft, name: "", amount: "" });
       }
     } catch (err) {
-      setError(err ? errorMessage(err) : t("settings.couldNotSave"));
+      setError(err ?? "settings.couldNotSave");
     }
   }
 
@@ -1061,7 +1061,7 @@ function RecurringRulesSection() {
           )}
         </AddForm>
       )}
-      {error && <ErrorText>{error}</ErrorText>}
+      {error != null && <ErrorText>{errorText(error)}</ErrorText>}
     </Section>
   );
 }

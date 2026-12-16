@@ -13,7 +13,7 @@ import {
 import { useToast } from "../components/Toast";
 import { Button, ErrorText, FieldLabel, Input, Muted } from "../components/ui";
 import { useT } from "../i18n";
-import { errorMessage } from "../i18n/errors";
+import {errorMessage, errorText, type UiError } from "../i18n/errors";
 import {
   acceptInvite,
   PASSWORD_MIN_LENGTH,
@@ -34,7 +34,7 @@ export function AcceptInvite() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
   const [busy, setBusy] = useState(false);
 
   // Prefill from the invite once it has loaded.
@@ -48,7 +48,7 @@ export function AcceptInvite() {
     e.preventDefault();
     const problem = passwordProblem(password, confirm);
     if (problem) {
-      setError(t(problem, { min: PASSWORD_MIN_LENGTH }));
+      setError({ key: problem, params: { min: PASSWORD_MIN_LENGTH } });
       return;
     }
     setBusy(true);
@@ -59,7 +59,7 @@ export function AcceptInvite() {
       toast.success(t("auth.welcome"));
       navigate("/", { replace: true });
     } catch (err) {
-      setError(errorMessage(err));
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -148,7 +148,7 @@ export function AcceptInvite() {
           >
             {busy ? t("auth.creatingAccount") : t("auth.createAccountButton")}
           </Button>
-          {error && <ErrorText role="alert">{error}</ErrorText>}
+          {error != null && <ErrorText role="alert">{errorText(error)}</ErrorText>}
         </AuthForm>
       </AuthBox>
     </AuthScreen>

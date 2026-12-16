@@ -840,6 +840,10 @@ export function Home() {
                     {t(`common.nature.${n}`)}
                   </span>
                 ))}
+                <span>
+                  <NatureDot $color={theme.color.textFaint} />
+                  {t("common.nature.uncategorized")}
+                </span>
               </NatureKey>
             </Card>
           </Halves>

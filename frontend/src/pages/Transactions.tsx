@@ -38,7 +38,7 @@ import {
   Th,
 } from "../components/ui";
 import { useT, type TKey } from "../i18n";
-import { errorMessage } from "../i18n/errors";
+import { errorText, type UiError } from "../i18n/errors";
 import { getToken } from "../lib/api";
 import { formatDate, formatMoney, getBaseCurrency } from "../lib/format";
 import { useMeta } from "../lib/meta";
@@ -135,7 +135,7 @@ function EditTransactionPanel({
   const update = useUpdateTransaction();
   const del = useDeleteTransaction();
   const t = useT();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
   const [form, setForm] = useState({
     date: txn.date.slice(0, 10),
     account_id: String(txn.account_id),
@@ -170,7 +170,7 @@ function EditTransactionPanel({
       });
       onClose();
     } catch (err) {
-      setError(errorMessage(err));
+      setError(err);
     }
   }
 
@@ -181,7 +181,7 @@ function EditTransactionPanel({
       await del.mutateAsync(txn.id);
       onClose();
     } catch (err) {
-      setError(errorMessage(err));
+      setError(err);
     }
   }
 
@@ -279,7 +279,7 @@ function EditTransactionPanel({
             />
           </Field>
         </EditGrid>
-        {error && <ErrorText>{error}</ErrorText>}
+        {error != null && <ErrorText>{errorText(error)}</ErrorText>}
         <Row $gap="sm">
           <Button type="submit" disabled={update.isPending}>
             {t("transactions.edit.save")}

@@ -12,7 +12,7 @@ import {
 import { useToast } from "../components/Toast";
 import { Button, ErrorText, FieldLabel, Input } from "../components/ui";
 import { useT } from "../i18n";
-import { errorMessage } from "../i18n/errors";
+import {errorMessage, errorText, type UiError } from "../i18n/errors";
 
 export function Login() {
   const { login } = useAuth();
@@ -20,7 +20,7 @@ export function Login() {
   const t = useT();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(e: FormEvent) {
@@ -31,9 +31,8 @@ export function Login() {
       await login(email, password);
       toast.success(t("auth.signedIn"));
     } catch (err) {
-      const msg = errorMessage(err);
-      setError(msg);
-      toast.error(msg);
+      setError(err);
+      toast.error(errorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -69,7 +68,7 @@ export function Login() {
           <Button type="submit" disabled={busy || !email || !password}>
             {busy ? t("auth.signingIn") : t("auth.signIn")}
           </Button>
-          {error && <ErrorText role="alert">{error}</ErrorText>}
+          {error != null && <ErrorText role="alert">{errorText(error)}</ErrorText>}
         </AuthForm>
         <AuthFootnote>{t("auth.inviteOnly")}</AuthFootnote>
       </AuthBox>

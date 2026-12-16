@@ -34,7 +34,7 @@ import {
   useRevokePasswordReset,
 } from "../lib/access";
 import { useT } from "../i18n";
-import { errorMessage } from "../i18n/errors";
+import { errorText, type UiError } from "../i18n/errors";
 import { formatDate, formatDateTime } from "../lib/format";
 import { useMeta } from "../lib/meta";
 
@@ -79,7 +79,6 @@ const Small = styled.span`
 const EXPIRY_CHOICES = [1, 3, 7, 14, 30];
 
 const when = formatDateTime;
-const errorText = errorMessage;
 
 function UsersSection({ disabled }: { disabled: boolean }) {
   const users = useAdminUsers();
@@ -160,7 +159,7 @@ function InvitesSection({ disabled }: { disabled: boolean }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [days, setDays] = useState(7);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
   const [link, setLink] = useState<{ label: string; url: string } | null>(null);
 
   async function onSubmit(e: FormEvent) {
@@ -180,7 +179,7 @@ function InvitesSection({ disabled }: { disabled: boolean }) {
       setName("");
       setEmail("");
     } catch (err) {
-      setError(errorText(err));
+      setError(err);
     }
   }
 
@@ -236,7 +235,7 @@ function InvitesSection({ disabled }: { disabled: boolean }) {
           {create.isPending ? t("admin.creating") : t("admin.createInvite")}
         </Button>
       </FormGrid>
-      {error && <ErrorText>{error}</ErrorText>}
+      {error != null && <ErrorText>{errorText(error)}</ErrorText>}
       {link && <CopyLink label={link.label} url={link.url} />}
 
       {invites.isError ? (

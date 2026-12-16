@@ -265,6 +265,7 @@ export function CashflowChart({
     discretionary: toPlotNumber(m.discretionary),
     setup: toPlotNumber(m.setup),
     fixed: toPlotNumber(m.fixed),
+    uncategorized: toPlotNumber(m.uncategorized ?? "0"),
     fee: toPlotNumber(m.fee),
   }));
 
@@ -287,16 +288,23 @@ export function CashflowChart({
           formatter={(v, name) => [usd(v as number), name]}
           labelFormatter={(l) => shortMonth(String(l))}
         />
-        {NATURE_ORDER.map((nature, i) => (
+        {NATURE_ORDER.map((nature) => (
           <Bar
             key={nature}
             dataKey={nature}
             name={t(`common.nature.${nature}`)}
             stackId="spend"
             fill={theme.nature[nature]}
-            radius={i === NATURE_ORDER.length - 1 ? [2, 2, 0, 0] : 0}
+            radius={0}
           />
         ))}
+        <Bar
+          dataKey="uncategorized"
+          name={t("common.nature.uncategorized")}
+          stackId="spend"
+          fill={theme.color.textFaint}
+          radius={[2, 2, 0, 0]}
+        />
       </BarChart>
     </ResponsiveContainer>
   );

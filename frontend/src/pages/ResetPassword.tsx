@@ -13,7 +13,7 @@ import {
 import { useToast } from "../components/Toast";
 import { Button, ErrorText, FieldLabel, Input, Muted } from "../components/ui";
 import { useT } from "../i18n";
-import { errorMessage } from "../i18n/errors";
+import {errorMessage, errorText, type UiError } from "../i18n/errors";
 import {
   completeReset,
   PASSWORD_MIN_LENGTH,
@@ -31,14 +31,14 @@ export function ResetPassword() {
 
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     const problem = passwordProblem(password, confirm);
     if (problem) {
-      setError(t(problem, { min: PASSWORD_MIN_LENGTH }));
+      setError({ key: problem, params: { min: PASSWORD_MIN_LENGTH } });
       return;
     }
     setBusy(true);
@@ -49,7 +49,7 @@ export function ResetPassword() {
       toast.success(t("auth.passwordChanged"));
       navigate("/", { replace: true });
     } catch (err) {
-      setError(errorMessage(err));
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -117,7 +117,7 @@ export function ResetPassword() {
           <Button type="submit" disabled={busy || !password || !confirm}>
             {busy ? t("common.saving") : t("auth.setNewPassword")}
           </Button>
-          {error && <ErrorText role="alert">{error}</ErrorText>}
+          {error != null && <ErrorText role="alert">{errorText(error)}</ErrorText>}
         </AuthForm>
       </AuthBox>
     </AuthScreen>

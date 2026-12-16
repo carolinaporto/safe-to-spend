@@ -14,7 +14,7 @@ import {
   Stack,
 } from "../components/ui";
 import { useT } from "../i18n";
-import { errorMessage } from "../i18n/errors";
+import { errorText, type UiError } from "../i18n/errors";
 import { formatMonth, formatMoney, toPlotNumber } from "../lib/format";
 import { useMeta } from "../lib/meta";
 import { useBudget, useCopyBudget, useSaveBudget } from "../lib/queries";
@@ -162,7 +162,7 @@ export function Budget() {
   const copy = useCopyBudget(month);
   const meta = useMeta();
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
   const [showUnused, setShowUnused] = useState(false);
 
   useEffect(() => {
@@ -213,7 +213,7 @@ export function Budget() {
         })),
       );
     } catch (err) {
-      setError(err ? errorMessage(err) : t("budget.couldNotSave"));
+      setError(err ?? "budget.couldNotSave");
     }
   }
 
@@ -222,7 +222,7 @@ export function Budget() {
     try {
       await copy.mutateAsync();
     } catch (err) {
-      setError(err ? errorMessage(err) : t("budget.nothingToCopy"));
+      setError(err ?? "budget.nothingToCopy");
     }
   }
 
@@ -340,7 +340,7 @@ export function Budget() {
         )}
       </Card>
 
-      {error && <ErrorText>{error}</ErrorText>}
+      {error != null && <ErrorText>{errorText(error)}</ErrorText>}
     </Stack>
   );
 }

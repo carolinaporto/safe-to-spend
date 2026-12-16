@@ -2,7 +2,13 @@ import { CheckCircle } from "@phosphor-icons/react";
 import { useMemo } from "react";
 import styled from "styled-components";
 
-import { useT } from "../i18n";
+import { useT, type TKey } from "../i18n";
+
+const SOURCE: Record<string, TKey> = {
+  manual: "review.source.manual",
+  csv: "review.source.csv",
+  api: "review.source.api",
+};
 import { formatDate, formatMoney, getBaseCurrency } from "../lib/format";
 import {
   useAccounts,
@@ -89,7 +95,9 @@ export function ReviewQueue() {
                   <strong>
                     {tx.merchant_clean || tx.merchant_raw || tx.description || "—"}
                   </strong>
-                  <Badge>{tx.source}</Badge>
+                  <Badge>
+                    {tx.source in SOURCE ? t(SOURCE[tx.source]) : tx.source}
+                  </Badge>
                 </Row>
                 <Muted as="span">
                   {formatDate(tx.date)} · {accountName.get(tx.account_id) ?? "—"} ·{" "}

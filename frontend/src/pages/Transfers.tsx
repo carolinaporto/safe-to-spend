@@ -30,7 +30,7 @@ import {
   Th,
 } from "../components/ui";
 import { useT } from "../i18n";
-import { errorMessage } from "../i18n/errors";
+import { errorText, type UiError } from "../i18n/errors";
 import { ApiError } from "../lib/api";
 import { formatDate, formatDecimal, formatMoney } from "../lib/format";
 import { useMeta } from "../lib/meta";
@@ -110,7 +110,7 @@ export function Transfers() {
   const t = useT();
   const [draft, setDraft] = useState(emptyDraft);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
 
   function editTransfer(tr: Transfer) {
     setEditingId(tr.id);
@@ -166,9 +166,7 @@ export function Transfers() {
         setDraft({ ...emptyDraft, date: draft.date, provider: draft.provider });
       }
     } catch (err) {
-      setError(
-        err instanceof ApiError ? errorMessage(err) : t("transfers.couldNotSave"),
-      );
+      setError(err instanceof ApiError ? err : "transfers.couldNotSave");
     }
   }
 
@@ -345,7 +343,7 @@ export function Transfers() {
               {t("transfers.effectivePreview", { rate: formatDecimal(preview) })}
             </Muted>
           )}
-          {error && <ErrorText>{error}</ErrorText>}
+          {error != null && <ErrorText>{errorText(error)}</ErrorText>}
         </Card>
       )}
 

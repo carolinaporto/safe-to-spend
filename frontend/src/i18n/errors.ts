@@ -2,7 +2,7 @@
 // messages; anything else falls back to a translated message by HTTP status.
 import { ApiError } from "../lib/api";
 import { formatMonth } from "../lib/format";
-import { t, type TKey } from ".";
+import { t, tMaybe, type TKey } from ".";
 
 const EXACT: Record<string, TKey> = {
   "incorrect email or password": "errors.wrongLogin",
@@ -118,4 +118,23 @@ export function errorMessage(err: unknown): string {
     return byStatus(err.status);
   }
   return t("errors.generic");
+}
+
+/** An error kept in component state: the raw thrown value (translated when
+ *  shown), a message key, or a key with params. Storing these instead of a
+ *  finished sentence lets the message follow a language switch. */
+export type UiError =
+  | unknown
+  | TKey
+  | { key: TKey; params?: Record<string, string | number> };
+
+/** The text for a UiError in the current language ("" for none). */
+export function errorText(e: UiError): string {
+  if (e == null || e === false) return "";
+  if (typeof e === "string") return tMaybe(e);
+  if (typeof e === "object" && e !== null && "key" in e && !(e instanceof Error)) {
+    const { key, params } = e as { key: TKey; params?: Record<string, string | number> };
+    return t(key, params);
+  }
+  return errorMessage(e);
 }

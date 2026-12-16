@@ -20,8 +20,9 @@ import {
   Muted,
   Stack,
 } from "../components/ui";
-import { tMaybe, useT } from "../i18n";
+import { useT } from "../i18n";
 import { AccountsSection } from "./Settings";
+import { errorText } from "../i18n/errors";
 import { STEPS, useOnboarding } from "./onboarding/useOnboarding";
 
 const Screen = styled.div`
@@ -283,7 +284,7 @@ export function Onboarding() {
           </Stack>
         )}
 
-        {w.error && <ErrorText role="alert">{tMaybe(w.error)}</ErrorText>}
+        {w.error != null && <ErrorText role="alert">{errorText(w.error)}</ErrorText>}
 
         {w.step < 4 && (
           <Nav>

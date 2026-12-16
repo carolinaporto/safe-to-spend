@@ -23,7 +23,7 @@ import {
 } from "../components/ui";
 import { ReviewQueue } from "../components/ReviewQueue";
 import { useT, type TKey } from "../i18n";
-import { errorMessage } from "../i18n/errors";
+import { errorText, type UiError } from "../i18n/errors";
 import { formatDate, formatMoney, getBaseCurrency } from "../lib/format";
 import {
   useAccounts,
@@ -87,7 +87,7 @@ export function Import() {
   const [file, setFile] = useState<File | null>(null);
   const [overrides, setOverrides] = useState<Record<string, number | null>>({});
   const [skip, setSkip] = useState<Set<string>>(new Set());
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
   const [result, setResult] = useState<string | null>(null);
 
   const rows = preview.data?.rows ?? [];
@@ -119,7 +119,7 @@ export function Import() {
       setOverrides({});
       setSkip(new Set());
     } catch (err) {
-      setError(errorMessage(err));
+      setError(err);
     }
   }
 
@@ -143,7 +143,7 @@ export function Import() {
       reset();
       setFile(null);
     } catch (err) {
-      setError(errorMessage(err));
+      setError(err);
     }
   }
 
@@ -213,7 +213,7 @@ export function Import() {
           {result}
         </Done>
       )}
-      {error && <ErrorText>{error}</ErrorText>}
+      {error != null && <ErrorText>{errorText(error)}</ErrorText>}
 
       {preview.data && (
         <>

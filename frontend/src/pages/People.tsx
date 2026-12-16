@@ -23,7 +23,7 @@ import {
 } from "../components/ui";
 import { toneFill, toneText, type Tone } from "../components/placar";
 import { useT } from "../i18n";
-import { errorMessage } from "../i18n/errors";
+import { errorText, type UiError } from "../i18n/errors";
 import { ApiError } from "../lib/api";
 import { formatMoney } from "../lib/format";
 import { useMeta } from "../lib/meta";
@@ -97,7 +97,7 @@ export function People() {
   const settle = useSettlePerson();
   const meta = useMeta();
   const t = useT();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
   const [draft, setDraft] = useState({ name: "", role: "roommate", notes: "" });
   const ownAccounts = (accounts.data ?? []).filter(
     (a) => a.is_owned && a.is_active,
@@ -116,9 +116,7 @@ export function People() {
       await save.mutateAsync({ ...draft });
       setDraft({ ...draft, name: "", notes: "" });
     } catch (err) {
-      setError(
-        err instanceof ApiError ? errorMessage(err) : t("people.couldNotSave"),
-      );
+      setError(err instanceof ApiError ? err : "people.couldNotSave");
     }
   }
 
@@ -129,9 +127,7 @@ export function People() {
     try {
       await settle.mutateAsync({ id: personId, account_id: accountId });
     } catch (err) {
-      setError(
-        err instanceof ApiError ? errorMessage(err) : t("people.couldNotSettle"),
-      );
+      setError(err instanceof ApiError ? err : "people.couldNotSettle");
     }
   }
 
@@ -201,7 +197,7 @@ export function People() {
             );
           })}
         </BalanceGrid>
-        {error && <ErrorText role="alert">{error}</ErrorText>}
+        {error != null && <ErrorText role="alert">{errorText(error)}</ErrorText>}
       </div>
 
       <Card>

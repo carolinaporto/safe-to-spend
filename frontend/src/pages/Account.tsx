@@ -19,7 +19,7 @@ import {
   Stack,
 } from "../components/ui";
 import { useT } from "../i18n";
-import { errorMessage } from "../i18n/errors";
+import { errorText, type UiError } from "../i18n/errors";
 import {
   PASSWORD_MIN_LENGTH,
   passwordProblem,
@@ -56,7 +56,6 @@ const Detail = styled.p`
   overflow-wrap: anywhere;
 `;
 
-const errorText = errorMessage;
 
 const SubLabel = styled.span`
   display: block;
@@ -116,13 +115,13 @@ function PasswordSection({ disabled }: { disabled: boolean }) {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     const problem = passwordProblem(next, confirm);
     if (problem) {
-      setError(t(problem, { min: PASSWORD_MIN_LENGTH }));
+      setError({ key: problem, params: { min: PASSWORD_MIN_LENGTH } });
       return;
     }
     setError(null);
@@ -138,7 +137,7 @@ function PasswordSection({ disabled }: { disabled: boolean }) {
       setConfirm("");
       toast.success(t("account.passwordChanged"));
     } catch (err) {
-      setError(errorText(err));
+      setError(err);
     }
   }
 
@@ -186,7 +185,7 @@ function PasswordSection({ disabled }: { disabled: boolean }) {
             {change.isPending ? t("common.saving") : t("account.changePassword")}
           </Button>
         </Actions>
-        {error && <ErrorText>{error}</ErrorText>}
+        {error != null && <ErrorText>{errorText(error)}</ErrorText>}
       </PasswordForm>
     </Section>
   );

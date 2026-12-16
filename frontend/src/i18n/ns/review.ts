@@ -2,6 +2,7 @@ import { defineNs } from "../types";
 
 export default defineNs({
   en: {
+    source: { manual: "manual", csv: "imported", api: "synced" },
     heading: "Needs review",
     empty: "Nothing to review — every transaction has a category and a rate.",
     summary: {
@@ -13,6 +14,7 @@ export default defineNs({
     looksFine: "Looks fine",
   },
   "pt-BR": {
+    source: { manual: "manual", csv: "importado", api: "sincronizado" },
     heading: "Para revisar",
     empty: "Nada para revisar — todo lançamento tem categoria e cotação.",
     summary: {
