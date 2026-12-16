@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>safe to spend · 3 direções visuais</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#EDEBE7;color:#1C1B18;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1400px;margin:0 auto;padding:56px 40px 96px}
+h1{font-size:40px;letter-spacing:-.02em;line-height:1.1}
+.sub{font-size:17px;line-height:1.6;color:#4A4740;max-width:820px;margin:14px 0 40px}
+.sub b{color:#1C1B18}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.d{background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.05),0 12px 30px -18px rgba(0,0,0,.3);display:flex;flex-direction:column}
+.d a.shot{display:block;height:340px;overflow:hidden;border-bottom:1px solid #eee}
+.d a.shot img{width:100%;display:block}
+.d .body{padding:22px 24px 26px;display:flex;flex-direction:column;gap:10px;flex:1}
+.d .letter{font:700 12px/1 ui-monospace,Menlo,monospace;letter-spacing:.1em;color:#6A6558}
+.d h2{font-size:26px;letter-spacing:-.01em}
+.d p{font-size:15px;line-height:1.55;color:#3E3B34}
+.d .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.d .tags span{font-size:12px;padding:5px 9px;border-radius:999px;background:#F2F0EC;color:#4A4740}
+.d .open{margin-top:auto;padding-top:12px;font-weight:600;font-size:14px;color:#1E5B43;text-decoration:none}
+.a h2{font-family:"Charter","Iowan Old Style",Georgia,serif;font-weight:400;font-size:30px}
+.b h2{font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif;font-weight:800;color:#C8432B}
+.c h2{font-weight:900;text-transform:uppercase;letter-spacing:-.04em}
+.c .shot{background:#0B0B0C}
+.common{margin-top:40px;background:#fff;border-radius:16px;padding:24px 28px;font-size:14.5px;line-height:1.65;color:#3E3B34}
+.common h3{font-size:16px;margin-bottom:8px;color:#1C1B18}
+.common ul{padding-left:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>safe to spend: três direções visuais</h1>
+  <p class="sub">Cada arquivo mostra, em tamanho real, o <b>Início no modo Mensal</b> (celular 390px e desktop 1280px), o <b>Início no modo Pote</b> (celular), a <b>folha rápida de novo gasto</b> e a <b>tela de entrar</b>, com notas de paleta, contraste e modo escuro. Os dados são de mentira, mas as contas fecham. Clique numa direção para abrir.</p>
+
+  <div class="grid">
+    <article class="d a">
+      <a class="shot" href="a-caderno.html"><img src="a-caderno.png" alt="Prévia da direção Caderno"></a>
+      <div class="body">
+        <span class="letter">DIREÇÃO A</span>
+        <h2>Caderno</h2>
+        <p>Calmo e editorial, como um livro-caixa bem impresso. Papel creme, tinta escura, números grandes em serifa e uma frase que explica o número. O Mensal aparece como uma conta de somar; o Pote como uma corrida entre tempo e dinheiro.</p>
+        <div class="tags"><span>serifa + Inter</span><span>claro primeiro</span><span>poucos gráficos</span></div>
+        <a class="open" href="a-caderno.html">Abrir Caderno →</a>
+      </div>
+    </article>
+
+    <article class="d b">
+      <a class="shot" href="b-pitanga.html"><img src="b-pitanga.png" alt="Prévia da direção Pitanga"></a>
+      <div class="body">
+        <span class="letter">DIREÇÃO B</span>
+        <h2>Pitanga</h2>
+        <p>Quente e amigável, fala como uma amiga ("Hoje dá pra gastar…"). Cartão pêssego, bolhas coloridas por categoria, letras arredondadas e um teclado próprio para lançar gastos com o polegar. O Pote vira um potinho que esvazia.</p>
+        <div class="tags"><span>arredondada</span><span>cartões macios</span><span>focado no celular</span></div>
+        <a class="open" href="b-pitanga.html">Abrir Pitanga →</a>
+      </div>
+    </article>
+
+    <article class="d c">
+      <a class="shot" href="c-placar.html"><img src="c-placar.png" alt="Prévia da direção Placar"></a>
+      <div class="body">
+        <span class="letter">DIREÇÃO C</span>
+        <h2>Placar</h2>
+        <p>Ousado e cheio de dados, como um placar de estádio. Quase preto, um verde-limão elétrico, algarismos mono enormes e um quadradinho por dia, para ver de longe se o mês está ganhando. É a mais densa no desktop.</p>
+        <div class="tags"><span>mono + grotesca</span><span>escuro primeiro</span><span>denso em dados</span></div>
+        <a class="open" href="c-placar.html">Abrir Placar →</a>
+      </div>
+    </article>
+  </div>
+
+  <section class="common">
+    <h3>Igual nas três</h3>
+    <ul>
+      <li>Um número domina cada tela: no Mensal, quanto dá pra gastar <b>hoje</b>; no Pote, quanto dá <b>por dia</b> até a data final (com o valor por semana logo abaixo).</li>
+      <li>Algarismos tabulares, formato brasileiro (R$ 2.809,60), centavos menores. Gastos em dólar mostram o valor em reais e o original (US$ 34,99) embaixo.</li>
+      <li>Navegação: barra inferior no celular com o botão de novo gasto no centro; navegação superior ou lateral no desktop.</li>
+      <li>Texto com contraste WCAG AA (verificado; as razões estão em cada arquivo). Fontes em pilhas do sistema nos mockups; no app, auto-hospedadas via @fontsource, respeitando a CSP (<code>font-src 'self'</code>).</li>
+    </ul>
+  </section>
+</div>
+</body>
+</html>
