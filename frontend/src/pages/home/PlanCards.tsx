@@ -9,7 +9,8 @@ import {
   SavingsCard,
 } from "../../components/plan/PlanCards";
 import { useToast } from "../../components/Toast";
-import { ApiError } from "../../lib/api";
+import { t } from "../../i18n";
+import { errorText, type UiError } from "../../i18n/errors";
 import { formatMoney } from "../../lib/format";
 import {
   useAccounts,
@@ -20,16 +21,13 @@ import {
 } from "../../lib/queries";
 import type { DashboardOverview } from "../../lib/types";
 
-const message = (err: unknown) =>
-  err instanceof ApiError ? err.message : "Something went wrong";
-
 export function MonthlyCards() {
   const summary = useMonthlySummary(true);
   const accounts = useAccounts();
   const record = useRecordSavings();
   const sweep = useSweepLeftover();
   const toast = useToast();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
 
   if (!summary.data) return null;
   const all = accounts.data ?? [];
@@ -47,9 +45,13 @@ export function MonthlyCards() {
     setError(null);
     try {
       const moved = await action();
-      toast.success(`Moved ${formatMoney(moved.amount_in, moved.currency_in)} to savings`);
+      toast.success(
+        t("planCards.savings.moved", {
+          amount: formatMoney(moved.amount_in, moved.currency_in),
+        }),
+      );
     } catch (err) {
-      setError(message(err));
+      setError(err);
     }
   }
 
@@ -61,7 +63,7 @@ export function MonthlyCards() {
         sourceAccounts={sources}
         savingsAccountName={destination?.name ?? null}
         busy={record.isPending || sweep.isPending}
-        error={error}
+        error={errorText(error)}
         onRecord={(from) => run(() => record.mutateAsync({ from_account_id: from }))}
         onSweep={(month, from) =>
           run(() => sweep.mutateAsync({ from_account_id: from, month }))
@@ -75,7 +77,7 @@ export function PotCard({ o }: { o: DashboardOverview }) {
   const accounts = useAccounts();
   const add = useAddToPot();
   const toast = useToast();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
   if (o.pot_source !== "amount" || !o.pot_usd) return null;
   const own = (accounts.data ?? []).filter((a) => a.is_owned && a.is_active);
 
@@ -83,7 +85,7 @@ export function PotCard({ o }: { o: DashboardOverview }) {
     <AddToPotCard
       accounts={own}
       busy={add.isPending}
-      error={error}
+      error={errorText(error)}
       pot={o.pot_usd}
       amount={o.pot_amount_usd ?? "0.00"}
       added={o.pot_added_usd ?? "0.00"}
@@ -92,10 +94,10 @@ export function PotCard({ o }: { o: DashboardOverview }) {
         setError(null);
         try {
           await add.mutateAsync(body);
-          toast.success("Added to the pot");
+          toast.success(t("planCards.pot.added_toast"));
           return true;
         } catch (err) {
-          setError(message(err));
+          setError(err);
           return false;
         }
       }}

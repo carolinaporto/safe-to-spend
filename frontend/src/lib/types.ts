@@ -472,6 +472,8 @@ export interface Plan {
 
 export interface PlanUpdate {
   base_currency?: Currency;
+  /** UI language, so a new user's starter categories get named in it. */
+  locale?: "pt-BR" | "en";
   mode?: BudgetMode;
   pot?: Partial<{
     source: PotSource;

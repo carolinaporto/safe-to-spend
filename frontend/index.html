@@ -2,13 +2,21 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ECE9E3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1E2227" media="(prefers-color-scheme: dark)" />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%234f8cff'/%3E%3Ctext x='16' y='23' font-size='20' text-anchor='middle' fill='white' font-family='sans-serif'%3E%24%3C/text%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231E2227'/%3E%3Crect x='6' y='18' width='5' height='8' rx='1' fill='%234A5636'/%3E%3Crect x='13.5' y='12' width='5' height='14' rx='1' fill='%234A5636'/%3E%3Crect x='21' y='6' width='5' height='20' rx='1' fill='%23B9D46A'/%3E%3C/svg%3E"
     />
     <title>safe-to-spend</title>
+    <!-- First paint before any JS: follow the system theme. main.tsx then
+         applies a stored per-device choice before React renders. -->
+    <style>
+      :root { color-scheme: light dark; background: #ECE9E3; }
+      @media (prefers-color-scheme: dark) { :root { background: #1E2227; } }
+    </style>
   </head>
   <body>
     <div id="root"></div>

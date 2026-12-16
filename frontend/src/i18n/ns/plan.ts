@@ -1,0 +1,176 @@
+import { defineNs } from "../types";
+
+export default defineNs({
+  en: {
+    title: "Plan",
+    baseCurrency: "Base currency",
+    howYouBudget: "How you budget",
+    yourPot: "Your pot",
+    yourMonth: "Your month",
+    save: "Save plan",
+    saved: "Saved.",
+    currency: {
+      BRL: { label: "Brazilian real (R$)", hint: "Your budget and totals in reais." },
+      USD: { label: "US dollar (US$)", hint: "Your budget and totals in dollars." },
+    },
+    currencyNote:
+      "You can still spend in other currencies: each purchase is converted at that day's exchange rate. Once you start recording transactions, the base currency can't change.",
+    currencyLocked:
+      "Your base currency can't change once you've recorded transactions or budgets: their amounts were already converted on their own dates.",
+    mode: {
+      pot: {
+        name: "Pot",
+        title: "A pot until a date",
+        text: "You have a sum of money that has to last until a set date — a year abroad, a sabbatical, a grant. The app spreads it over the time left.",
+        example: "Example: {amount} to last until June 30 → about {month} a month, {day} a day.",
+      },
+      monthly: {
+        name: "Monthly",
+        title: "A monthly budget",
+        text: "You get paid every month. Fixed bills and savings come off the top; what's left is yours to spend that month.",
+        example:
+          "Example: {income} income − {bills} bills − {savings} savings = {left} to spend this month, about {day} a day.",
+      },
+    },
+    pot: {
+      where: "Where is the money?",
+      sourceAmount: "I'll enter the amount",
+      sourceBalances: "It's what's in my accounts",
+      amountNote: "Money you receive later only joins the pot when you add it.",
+      balancesNote: "Your account balances are the pot: money arriving in them counts right away.",
+      amount: "Amount ({currency})",
+      from: "From",
+      until: "Has to last until",
+      reserve: "Emergency reserve (optional)",
+      costs: "Fixed costs still to pay (set aside before anything else)",
+      costWhat: "What (e.g. rent, tuition)",
+      dueDate: "Due date",
+    },
+    monthly: {
+      income: "Income per month ({currency})",
+      savings: "Savings / investment per month",
+      savingsTo: "Savings go to",
+      newAccount: "A new savings account…",
+      newAccountName: "New account's name",
+      costs: "Fixed costs every month (rent, bills, subscriptions)",
+      costsNote:
+        "Spending in categories marked “fixed” (like Rent) and bills from recurring rules don't count against what's left to spend — they're already taken off the top.",
+      leftover: "What's left at the end of a month",
+      rollover: "Roll it over into next month",
+      sweep: "Move it to savings and start fresh",
+      rolloverNote:
+        "Money left over is added to next month. Overspending is taken from next month too.",
+      sweepNote:
+        "Money left over goes to your savings account (one tap on Home) and next month starts from zero.",
+      eqIncome: "Income",
+      eqFixed: "fixed",
+      eqSavings: "Savings",
+      eqResult: "= what's left to spend each month",
+    },
+    what: "What",
+    amount: "Amount",
+    removeCost: "Remove cost",
+    addCost: "Add a fixed cost",
+    potToggle: {
+      in: "In the pot",
+      add: "Count in pot",
+      inTitle: "Counted in the pot — click to take it out",
+      addTitle: "Add this income to the pot",
+    },
+    problem: {
+      chooseMode: "Choose how you want to budget.",
+      potAmount: "How much money is in the pot?",
+      endDate: "When does the money need to last until?",
+      endAfterStart: "The end date must be after the start date.",
+      income: "How much do you receive per month?",
+      savingsTarget: "Choose where your savings go.",
+      savingsName: "Name the savings account.",
+    },
+  },
+  "pt-BR": {
+    title: "Plano",
+    baseCurrency: "Moeda base",
+    howYouBudget: "Como você se organiza",
+    yourPot: "Seu pote",
+    yourMonth: "Seu mês",
+    save: "Salvar plano",
+    saved: "Salvo.",
+    currency: {
+      BRL: { label: "Real (R$)", hint: "Orçamento e totais em reais." },
+      USD: { label: "Dólar americano (US$)", hint: "Orçamento e totais em dólares." },
+    },
+    currencyNote:
+      "Você ainda pode gastar em outras moedas: cada compra é convertida pela cotação do dia. Depois do primeiro lançamento, a moeda base não muda mais.",
+    currencyLocked:
+      "A moeda base não muda depois que há lançamentos ou orçamentos: os valores já foram convertidos nas datas deles.",
+    mode: {
+      pot: {
+        name: "Pote",
+        title: "Um pote até uma data",
+        text: "Você tem um valor que precisa durar até uma data — um ano fora, um período sabático, uma bolsa. O app divide pelo tempo que falta.",
+        example: "Exemplo: {amount} para durar até 30 de junho → cerca de {month} por mês, {day} por dia.",
+      },
+      monthly: {
+        name: "Mensal",
+        title: "Orçamento mensal",
+        text: "Você recebe todo mês. Custos fixos e poupança saem antes; o que sobra é seu para gastar no mês.",
+        example:
+          "Exemplo: {income} de renda − {bills} de contas − {savings} de poupança = {left} para gastar no mês, cerca de {day} por dia.",
+      },
+    },
+    pot: {
+      where: "Onde está o dinheiro?",
+      sourceAmount: "Vou informar o valor",
+      sourceBalances: "É o que tenho nas contas",
+      amountNote: "Dinheiro que chegar depois só entra no pote quando você adicionar.",
+      balancesNote: "Os saldos das suas contas são o pote: o que entra nelas conta na hora.",
+      amount: "Valor ({currency})",
+      from: "A partir de",
+      until: "Precisa durar até",
+      reserve: "Reserva de emergência (opcional)",
+      costs: "Custos fixos ainda a pagar (separados antes de tudo)",
+      costWhat: "O quê (ex.: aluguel, mensalidade)",
+      dueDate: "Vencimento",
+    },
+    monthly: {
+      income: "Renda por mês ({currency})",
+      savings: "Poupança / investimento por mês",
+      savingsTo: "A poupança vai para",
+      newAccount: "Uma conta de poupança nova…",
+      newAccountName: "Nome da conta nova",
+      costs: "Custos fixos todo mês (aluguel, contas, assinaturas)",
+      costsNote:
+        "Gastos em categorias “fixas” (como Aluguel) e contas das regras recorrentes não contam no que sobra para gastar — já saíram antes.",
+      leftover: "O que sobrar no fim do mês",
+      rollover: "Passa para o mês seguinte",
+      sweep: "Vai para a poupança e o mês começa do zero",
+      rolloverNote:
+        "A sobra entra no mês seguinte. Se passar do limite, a diferença também sai do mês seguinte.",
+      sweepNote:
+        "A sobra vai para a sua poupança (um toque no Início) e o mês seguinte começa do zero.",
+      eqIncome: "Renda",
+      eqFixed: "fixo",
+      eqSavings: "Poupança",
+      eqResult: "= o que sobra para gastar por mês",
+    },
+    what: "O quê",
+    amount: "Valor",
+    removeCost: "Remover custo",
+    addCost: "Adicionar custo fixo",
+    potToggle: {
+      in: "No pote",
+      add: "Contar no pote",
+      inTitle: "Conta no pote — clique para tirar",
+      addTitle: "Adicionar esta entrada ao pote",
+    },
+    problem: {
+      chooseMode: "Escolha como você quer se organizar.",
+      potAmount: "Quanto dinheiro tem no pote?",
+      endDate: "Até quando o dinheiro precisa durar?",
+      endAfterStart: "A data de fim precisa ser depois da de início.",
+      income: "Quanto você recebe por mês?",
+      savingsTarget: "Escolha para onde vai a poupança.",
+      savingsName: "Dê um nome à conta de poupança.",
+    },
+  },
+});

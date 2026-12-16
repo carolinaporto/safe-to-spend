@@ -18,30 +18,80 @@ import {
   ErrorText,
   GhostButton,
   Muted,
-  PageTitle,
-  Row,
   Stack,
 } from "../components/ui";
+import { useT } from "../i18n";
 import { AccountsSection } from "./Settings";
+import { errorText } from "../i18n/errors";
 import { STEPS, useOnboarding } from "./onboarding/useOnboarding";
 
 const Screen = styled.div`
-  min-height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   justify-content: center;
-  padding: ${({ theme }) => theme.space.xl};
+  background: ${({ theme }) => theme.color.bg};
+  padding: ${({ theme }) => `${theme.space.xxl} ${theme.space.xl}`};
 
   @media (max-width: ${({ theme }) => theme.bp.sm}) {
-    padding: ${({ theme }) => theme.space.md};
+    padding: ${({ theme }) => `${theme.space.lg} ${theme.space.md} 0`};
   }
 `;
 
 const Column = styled.div`
   width: 100%;
-  max-width: 56rem;
+  max-width: 44rem;
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.space.lg};
+`;
+
+const Top = styled.div`
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.md};
+`;
+
+const Kicker = styled.div`
+  font-family: ${({ theme }) => theme.font.mono};
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  font-weight: ${({ theme }) => theme.fontWeight.bold};
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: ${({ theme }) => theme.color.primary};
+`;
+
+const Title = styled.h1`
+  font-size: clamp(2rem, 9vw, 3rem);
+  font-weight: ${({ theme }) => theme.fontWeight.black};
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+`;
+
+const Progress = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.space.sm};
+`;
+
+const Bar = styled.div`
+  display: grid;
+  grid-template-columns: repeat(${STEPS.length}, minmax(0, 1fr));
+  gap: 3px;
+`;
+
+const Square = styled.i<{ $state: "done" | "current" | "todo" }>`
+  display: block;
+  height: 0.5rem;
+  border-radius: 2px;
+  background: ${({ theme, $state }) =>
+    $state === "done"
+      ? theme.color.dayDone
+      : $state === "current"
+        ? theme.color.primary
+        : theme.color.dayFuture};
 `;
 
 const Steps = styled.ol`
@@ -49,7 +99,23 @@ const Steps = styled.ol`
   flex-wrap: wrap;
   gap: ${({ theme }) => `${theme.space.xs} ${theme.space.md}`};
   list-style: none;
+  font-family: ${({ theme }) => theme.font.mono};
   font-size: ${({ theme }) => theme.fontSize.xs};
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  @media (max-width: ${({ theme }) => theme.bp.sm}) {
+    /* On a phone only the current step's name is shown; the squares carry
+       the rest. */
+    li:not([aria-current]) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+  }
 `;
 
 const StepItem = styled.li<{ $state: "done" | "current" | "todo" }>`
@@ -60,82 +126,121 @@ const StepItem = styled.li<{ $state: "done" | "current" | "todo" }>`
         ? theme.color.textMuted
         : theme.color.textFaint};
   font-weight: ${({ theme, $state }) =>
-    $state === "current" ? theme.fontWeight.semibold : theme.fontWeight.medium};
+    $state === "current" ? theme.fontWeight.bold : theme.fontWeight.medium};
 `;
 
 const Heading = styled.h2`
-  font-size: ${({ theme }) => theme.fontSize.lg};
+  font-size: ${({ theme }) => theme.fontSize.xl};
+  font-weight: ${({ theme }) => theme.fontWeight.black};
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
   margin-bottom: ${({ theme }) => theme.space.xs};
 `;
 
-const Spread = styled(Row)`
+const Nav = styled.div`
+  display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.md};
+  padding: ${({ theme }) => `${theme.space.md} 0 ${theme.space.xl}`};
+
+  @media (max-width: ${({ theme }) => theme.bp.sm}) {
+    /* Keep the main action within thumb reach while the step scrolls. */
+    position: sticky;
+    bottom: 0;
+    margin: 0 ${({ theme }) => `-${theme.space.md}`};
+    padding: ${({ theme }) =>
+      `${theme.space.md} ${theme.space.md} calc(${theme.space.md} + env(safe-area-inset-bottom))`};
+    background: ${({ theme }) => theme.color.bg};
+    border-top: 1px solid ${({ theme }) => theme.color.borderSoft};
+    flex-direction: column-reverse;
+    align-items: stretch;
+
+    button {
+      width: 100%;
+    }
+  }
+`;
+
+const Primary = styled(Button)`
+  min-width: 12rem;
 `;
 
 export function Onboarding() {
+  const t = useT();
   const { logout } = useAuth();
   const navigate = useNavigate();
   const w = useOnboarding();
 
-  if (w.failed) return <Muted>Could not load your plan.</Muted>;
-  if (w.loading || !w.draft) return <Muted>Loading…</Muted>;
+  if (w.failed) return <Muted>{t("onboarding.couldNotLoad")}</Muted>;
+  if (w.loading || !w.draft) return <Muted>{t("common.loading")}</Muted>;
   const draft = w.draft;
+  const state = (i: number) =>
+    i < w.step ? "done" : i === w.step ? "current" : "todo";
 
   return (
     <Screen>
       <Column>
-        <Spread>
-          <PageTitle as="h1">Set up your budget</PageTitle>
+        <Top>
+          <Kicker>{t("common.appName")}</Kicker>
           <GhostButton type="button" onClick={logout}>
-            Sign out
+            {t("nav.signOut")}
           </GhostButton>
-        </Spread>
-        <Steps aria-label="Steps">
-          {STEPS.map((label, i) => (
-            <StepItem
-              key={label}
-              $state={i < w.step ? "done" : i === w.step ? "current" : "todo"}
-              aria-current={i === w.step ? "step" : undefined}
-            >
-              {i + 1}. {label}
-            </StepItem>
-          ))}
-        </Steps>
+        </Top>
+        <Title>{t("onboarding.title")}</Title>
+
+        <Progress>
+          <Bar aria-hidden>
+            {STEPS.map((key, i) => (
+              <Square key={key} $state={state(i)} />
+            ))}
+          </Bar>
+          <Steps aria-label={t("onboarding.steps")}>
+            {STEPS.map((key, i) => (
+              <StepItem
+                key={key}
+                $state={state(i)}
+                aria-current={i === w.step ? "step" : undefined}
+              >
+                {i + 1}. {t(key)}
+              </StepItem>
+            ))}
+          </Steps>
+        </Progress>
 
         {w.step === 0 && (
-          <Card>
-            <Stack>
-              <div>
-                <Heading>Which currency do you think in?</Heading>
-                <Muted>Your budget, totals and charts will be in this currency.</Muted>
-              </div>
-              <CurrencyPicker
-                draft={draft}
-                onChange={w.setDraft}
-                lockedReason={w.plan?.base_currency_lock_reason}
-              />
-            </Stack>
-          </Card>
+          <Stack>
+            <div>
+              <Heading>{t("onboarding.currencyHeading")}</Heading>
+              <Muted>{t("onboarding.currencySub")}</Muted>
+            </div>
+            <CurrencyPicker
+              draft={draft}
+              onChange={w.setDraft}
+              lockedReason={w.plan?.base_currency_lock_reason}
+            />
+          </Stack>
         )}
 
         {w.step === 1 && (
-          <Card>
-            <Stack>
-              <div>
-                <Heading>How do you think about your money?</Heading>
-                <Muted>Pick the one that sounds like you. You can switch later in Settings.</Muted>
-              </div>
-              <ModePicker draft={draft} onChange={w.setDraft} />
-            </Stack>
-          </Card>
+          <Stack>
+            <div>
+              <Heading>{t("onboarding.modeHeading")}</Heading>
+              <Muted>{t("onboarding.modeSub")}</Muted>
+            </div>
+            <ModePicker draft={draft} onChange={w.setDraft} />
+          </Stack>
         )}
 
         {w.step === 2 && (
-          <Card>
-            <Stack>
-              <Heading>
-                {draft.mode === "pot" ? "Your pot" : "Your month"}
-              </Heading>
+          <Stack>
+            <Heading>
+              {draft.mode === "pot"
+                ? t("onboarding.yourPot")
+                : t("onboarding.yourMonth")}
+            </Heading>
+            <Card>
               {draft.mode === "pot" ? (
                 <PotFields draft={draft} onChange={w.setDraft} />
               ) : (
@@ -148,52 +253,52 @@ export function Onboarding() {
                   <MonthlyEquation draft={draft} />
                 </>
               )}
-            </Stack>
-          </Card>
+            </Card>
+          </Stack>
         )}
 
         {w.step === 3 && (
           <Stack>
             <div>
-              <Heading>Your accounts and cards</Heading>
-              <Muted>
-                Add the bank accounts, cash and credit cards you spend from, with
-                today's balance. You can add more any time in Settings.
-              </Muted>
+              <Heading>{t("onboarding.accountsHeading")}</Heading>
+              <Muted>{t("onboarding.accountsSub")}</Muted>
             </div>
             <AccountsSection />
           </Stack>
         )}
 
         {w.step === 4 && (
-          <Card>
-            <Stack>
-              <Heading>You're all set</Heading>
-              <Muted>
-                {draft.mode === "pot"
-                  ? "Home shows what you can spend per day and per week until your end date, and whether you're on track."
-                  : "Home shows what's left to spend this month, what you've spent so far and your daily pace. Record your savings there each month."}
-              </Muted>
-              <Row>
-                <Button type="button" onClick={() => navigate("/")}>
-                  Go to Home
-                </Button>
-              </Row>
-            </Stack>
-          </Card>
+          <Stack>
+            <Heading>{t("onboarding.doneHeading")}</Heading>
+            <Muted>
+              {draft.mode === "pot"
+                ? t("onboarding.donePot")
+                : t("onboarding.doneMonthly")}
+            </Muted>
+            <Nav>
+              <span />
+              <Primary type="button" onClick={() => navigate("/")}>
+                {t("onboarding.goHome")}
+              </Primary>
+            </Nav>
+          </Stack>
         )}
 
-        {w.error && <ErrorText role="alert">{w.error}</ErrorText>}
+        {w.error != null && <ErrorText role="alert">{errorText(w.error)}</ErrorText>}
 
         {w.step < 4 && (
-          <Spread>
+          <Nav>
             <GhostButton type="button" onClick={w.back} disabled={w.step === 0}>
-              Back
+              {t("onboarding.back")}
             </GhostButton>
-            <Button type="button" onClick={w.next} disabled={w.saving}>
-              {w.step === 2 ? "Save and continue" : "Continue"}
-            </Button>
-          </Spread>
+            <Primary type="button" onClick={w.next} disabled={w.saving}>
+              {w.saving
+                ? t("common.saving")
+                : w.step === 2
+                  ? t("onboarding.saveContinue")
+                  : t("onboarding.continue")}
+            </Primary>
+          </Nav>
         )}
       </Column>
     </Screen>

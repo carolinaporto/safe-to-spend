@@ -1,46 +1,26 @@
 import { useState, type FormEvent } from "react";
-import styled from "styled-components";
 
 import { useAuth } from "../auth/AuthContext";
-import { Button, Card, ErrorText, FieldLabel, Input } from "../components/ui";
+import {
+  AuthBox,
+  AuthFootnote,
+  AuthForm,
+  AuthMasthead,
+  AuthScreen,
+  AuthSub,
+} from "../components/AuthCard";
 import { useToast } from "../components/Toast";
-import { ApiError } from "../lib/api";
-
-const Screen = styled.div`
-  min-height: 100%;
-  display: grid;
-  place-items: center;
-  padding: ${({ theme }) => theme.space.xl};
-`;
-
-const Box = styled(Card)`
-  width: 100%;
-  max-width: 22.5rem;
-`;
-
-const Heading = styled.h1`
-  font-size: ${({ theme }) => theme.fontSize.lg};
-  margin-bottom: ${({ theme }) => theme.space.xs};
-`;
-
-const Sub = styled.p`
-  color: ${({ theme }) => theme.color.textMuted};
-  font-size: ${({ theme }) => theme.fontSize.sm};
-  margin-bottom: ${({ theme }) => theme.space.xl};
-`;
-
-const Form = styled.form`
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.space.lg};
-`;
+import { Button, ErrorText, FieldLabel, Input } from "../components/ui";
+import { useT } from "../i18n";
+import {errorMessage, errorText, type UiError } from "../i18n/errors";
 
 export function Login() {
   const { login } = useAuth();
   const toast = useToast();
+  const t = useT();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(e: FormEvent) {
@@ -49,31 +29,23 @@ export function Login() {
     setError(null);
     try {
       await login(email, password);
-      toast.success("Signed in");
+      toast.success(t("auth.signedIn"));
     } catch (err) {
-      const msg =
-        err instanceof ApiError && err.status === 401
-          ? "Wrong email or password"
-          : err instanceof ApiError && err.status === 0
-            ? "Could not reach the server"
-            : err instanceof ApiError
-              ? err.message
-              : "Could not reach the server";
-      setError(msg);
-      toast.error(msg);
+      setError(err);
+      toast.error(errorMessage(err));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Screen>
-      <Box>
-        <Heading>safe-to-spend</Heading>
-        <Sub>Sign in to continue.</Sub>
-        <Form onSubmit={onSubmit}>
+    <AuthScreen>
+      <AuthBox>
+        <AuthMasthead headline />
+        <AuthSub>{t("auth.signInSub")}</AuthSub>
+        <AuthForm onSubmit={onSubmit}>
           <div>
-            <FieldLabel htmlFor="email">Email</FieldLabel>
+            <FieldLabel htmlFor="email">{t("auth.email")}</FieldLabel>
             <Input
               id="email"
               type="email"
@@ -84,7 +56,7 @@ export function Login() {
             />
           </div>
           <div>
-            <FieldLabel htmlFor="password">Password</FieldLabel>
+            <FieldLabel htmlFor="password">{t("auth.password")}</FieldLabel>
             <Input
               id="password"
               type="password"
@@ -94,11 +66,12 @@ export function Login() {
             />
           </div>
           <Button type="submit" disabled={busy || !email || !password}>
-            {busy ? "Signing in…" : "Sign in"}
+            {busy ? t("auth.signingIn") : t("auth.signIn")}
           </Button>
-          {error && <ErrorText>{error}</ErrorText>}
-        </Form>
-      </Box>
-    </Screen>
+          {error != null && <ErrorText role="alert">{errorText(error)}</ErrorText>}
+        </AuthForm>
+        <AuthFootnote>{t("auth.inviteOnly")}</AuthFootnote>
+      </AuthBox>
+    </AuthScreen>
   );
 }

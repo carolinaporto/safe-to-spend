@@ -16,13 +16,14 @@ import {
 import { useTheme } from "styled-components";
 
 import {
-  compactUsd,
+  compactNumber,
   formatDate,
   formatMoney,
   formatShortDate,
   shortMonth,
   toPlotNumber,
 } from "../lib/format";
+import { t } from "../i18n";
 import type { Theme } from "../theme";
 import type {
   CashflowMonth,
@@ -46,9 +47,10 @@ const tooltip = (theme: Theme) => ({
   contentStyle: {
     background: theme.color.surfaceRaised,
     border: `1px solid ${theme.color.border}`,
-    borderRadius: 8,
+    borderRadius: 6,
     color: theme.color.text,
     fontSize: 12,
+    fontFamily: theme.font.mono,
     padding: "6px 10px",
   },
   itemStyle: { color: theme.color.text, padding: 0 },
@@ -60,6 +62,7 @@ const tooltip = (theme: Theme) => ({
 const axis = (theme: Theme) => ({
   stroke: theme.color.textFaint,
   fontSize: theme.chart.axisFont,
+  fontFamily: theme.font.mono,
   tickLine: false,
   axisLine: false,
 });
@@ -117,7 +120,7 @@ export function MonthPaceChart({
         <YAxis
           {...axis(theme)}
           width={theme.chart.axisWidth}
-          tickFormatter={compactUsd}
+          tickFormatter={compactNumber}
         />
         <Tooltip
           {...tooltip(theme)}
@@ -129,7 +132,7 @@ export function MonthPaceChart({
           stroke={theme.color.textFaint}
           strokeDasharray="2 4"
           label={{
-            value: "ceiling",
+            value: t("charts.ceiling"),
             position: "insideTopLeft",
             fill: theme.color.textFaint,
             fontSize: 10,
@@ -138,7 +141,7 @@ export function MonthPaceChart({
         <Line
           type="linear"
           dataKey="plan"
-          name="Plan"
+          name={t("charts.plan")}
           stroke={theme.color.textFaint}
           strokeDasharray="4 4"
           strokeWidth={1.5}
@@ -148,7 +151,7 @@ export function MonthPaceChart({
         <Area
           type="stepAfter"
           dataKey="spent"
-          name="Spent"
+          name={t("charts.spent")}
           stroke={line}
           strokeWidth={2}
           fill="url(#pace)"
@@ -206,11 +209,11 @@ export function ProjectionChart({
         <YAxis
           {...axis(theme)}
           width={theme.chart.axisWidth}
-          tickFormatter={compactUsd}
+          tickFormatter={compactNumber}
         />
         <Tooltip
           {...tooltip(theme)}
-          formatter={(v) => [usd(v as number), "Balance"]}
+          formatter={(v) => [usd(v as number), t("charts.balance")]}
           labelFormatter={(l) => formatDate(String(l))}
         />
         <ReferenceLine y={0} stroke={theme.color.border} />
@@ -262,6 +265,7 @@ export function CashflowChart({
     discretionary: toPlotNumber(m.discretionary),
     setup: toPlotNumber(m.setup),
     fixed: toPlotNumber(m.fixed),
+    uncategorized: toPlotNumber(m.uncategorized ?? "0"),
     fee: toPlotNumber(m.fee),
   }));
 
@@ -277,22 +281,30 @@ export function CashflowChart({
         <YAxis
           {...axis(theme)}
           width={theme.chart.axisWidth}
-          tickFormatter={compactUsd}
+          tickFormatter={compactNumber}
         />
         <Tooltip
           {...tooltip(theme)}
           formatter={(v, name) => [usd(v as number), name]}
           labelFormatter={(l) => shortMonth(String(l))}
         />
-        {NATURE_ORDER.map((nature, i) => (
+        {NATURE_ORDER.map((nature) => (
           <Bar
             key={nature}
             dataKey={nature}
+            name={t(`common.nature.${nature}`)}
             stackId="spend"
             fill={theme.nature[nature]}
-            radius={i === NATURE_ORDER.length - 1 ? [3, 3, 0, 0] : 0}
+            radius={0}
           />
         ))}
+        <Bar
+          dataKey="uncategorized"
+          name={t("common.nature.uncategorized")}
+          stackId="spend"
+          fill={theme.color.textFaint}
+          radius={[2, 2, 0, 0]}
+        />
       </BarChart>
     </ResponsiveContainer>
   );
@@ -330,11 +342,11 @@ export function TransferCostChart({ transfers }: { transfers: Transfer[] }) {
         <YAxis
           {...axis(theme)}
           width={theme.chart.axisWidth}
-          tickFormatter={compactUsd}
+          tickFormatter={compactNumber}
         />
         <Tooltip
           {...tooltip(theme)}
-          formatter={(v) => [usd(v as number), "Cumulative FX cost"]}
+          formatter={(v) => [usd(v as number), t("charts.cumulativeFx")]}
           labelFormatter={(l) => formatDate(String(l))}
         />
         <Area
@@ -375,13 +387,13 @@ export function ConversionCostChart({ transfers }: { transfers: Transfer[] }) {
         <YAxis
           {...axis(theme)}
           width={theme.chart.axisWidth}
-          tickFormatter={compactUsd}
+          tickFormatter={compactNumber}
         />
         <Tooltip
           {...tooltip(theme)}
-          formatter={(v) => [usd(v as number), "FX cost"]}
+          formatter={(v) => [usd(v as number), t("charts.fxCost")]}
         />
-        <Bar dataKey="cost" fill={theme.color.warning} radius={[3, 3, 0, 0]} />
+        <Bar dataKey="cost" fill={theme.color.warningFill} radius={[2, 2, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
   );

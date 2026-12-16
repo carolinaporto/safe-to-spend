@@ -2,13 +2,15 @@
 // wizard and by Settings. They render a `PlanDraft` and report edits through
 // `onChange`; no fetching or saving happens here.
 
-import { Plus, TrashSimple } from "@phosphor-icons/react";
+import { Check, Plus, TrashSimple } from "@phosphor-icons/react";
 import styled from "styled-components";
 
-import { formatMoney } from "../../lib/format";
+import { useT, type TKey } from "../../i18n";
+import { decimalSeparator, formatMoneyWhole } from "../../lib/format";
 import type { PlanDraft } from "../../lib/planDraft";
 import type { Account, BudgetMode, Currency } from "../../lib/types";
 import { DecimalInput } from "../DecimalInput";
+import { EquationList, type EquationLine } from "../placar";
 import {
   Field,
   FieldLabel,
@@ -29,28 +31,66 @@ const Choices = styled.div`
 `;
 
 const Choice = styled.button<{ $selected: boolean }>`
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.space.sm};
   text-align: left;
   padding: ${({ theme }) => theme.space.lg};
+  padding-right: ${({ theme }) => theme.space.xxl};
   border-radius: ${({ theme }) => theme.radius.lg};
-  background: ${({ theme }) => theme.color.bg};
+  background: ${({ theme, $selected }) =>
+    $selected ? theme.color.surfaceRaised : theme.color.surface};
   color: ${({ theme }) => theme.color.text};
   border: 2px solid
     ${({ theme, $selected }) =>
-      $selected ? theme.color.primary : theme.color.border};
+      $selected ? theme.color.primary : theme.color.borderSoft};
+  font: inherit;
   cursor: pointer;
+  transition: border-color ${({ theme }) => theme.transition.base},
+    background ${({ theme }) => theme.transition.base};
+
+  &:hover:not(:disabled) {
+    border-color: ${({ theme, $selected }) =>
+      $selected ? theme.color.primary : theme.color.border};
+  }
 
   &:disabled {
     opacity: 0.55;
     cursor: not-allowed;
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+`;
+
+const Tick = styled.span`
+  position: absolute;
+  top: ${({ theme }) => theme.space.md};
+  right: ${({ theme }) => theme.space.md};
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: ${({ theme }) => theme.radius.pill};
+  background: ${({ theme }) => theme.color.primary};
+  color: ${({ theme }) => theme.color.primaryText};
+`;
+
+const ChoiceKicker = styled.span`
+  font-family: ${({ theme }) => theme.font.mono};
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  font-weight: ${({ theme }) => theme.fontWeight.bold};
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: ${({ theme }) => theme.color.textMuted};
 `;
 
 const ChoiceTitle = styled.span`
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
+  font-weight: ${({ theme }) => theme.fontWeight.black};
   font-size: ${({ theme }) => theme.fontSize.lg};
+  line-height: 1.15;
 `;
 
 const ChoiceText = styled.span`
@@ -60,7 +100,8 @@ const ChoiceText = styled.span`
 
 const Example = styled.span`
   color: ${({ theme }) => theme.color.textFaint};
-  font-size: ${({ theme }) => theme.fontSize.sm};
+  font-family: ${({ theme }) => theme.font.mono};
+  font-size: ${({ theme }) => theme.fontSize.xs};
   font-variant-numeric: tabular-nums;
 `;
 
@@ -86,10 +127,24 @@ const DatedRow = styled.div`
   }
 `;
 
-const Total = styled.p`
-  font-variant-numeric: tabular-nums;
-  color: ${({ theme }) => theme.color.textMuted};
+const Total = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.space.xs};
+  margin-top: ${({ theme }) => theme.space.md};
+  padding: ${({ theme }) => theme.space.md};
+  border-radius: ${({ theme }) => theme.radius.md};
+  background: ${({ theme }) => theme.color.surfaceRaised};
 `;
+
+const TotalNote = styled.p`
+  font-family: ${({ theme }) => theme.font.mono};
+  font-size: ${({ theme }) => theme.fontSize.sm};
+  font-weight: ${({ theme }) => theme.fontWeight.bold};
+  color: ${({ theme }) => theme.color.success};
+`;
+
+const zero = () => `0${decimalSeparator()}00`;
 
 interface Props {
   draft: PlanDraft;
@@ -99,9 +154,9 @@ interface Props {
 
 /* --------------------------------------------------------------- currency */
 
-const CURRENCIES: { code: Currency; label: string; hint: string }[] = [
-  { code: "BRL", label: "Brazilian real (R$)", hint: "Your budget and totals in reais." },
-  { code: "USD", label: "US dollar ($)", hint: "Your budget and totals in dollars." },
+const CURRENCIES: { code: Currency; label: TKey; hint: TKey }[] = [
+  { code: "BRL", label: "plan.currency.BRL.label", hint: "plan.currency.BRL.hint" },
+  { code: "USD", label: "plan.currency.USD.label", hint: "plan.currency.USD.hint" },
 ];
 
 export function CurrencyPicker({
@@ -110,6 +165,7 @@ export function CurrencyPicker({
   disabled,
   lockedReason,
 }: Props & { lockedReason?: string | null }) {
+  const t = useT();
   return (
     <Stack $gap="md">
       <Choices>
@@ -122,19 +178,22 @@ export function CurrencyPicker({
             aria-pressed={draft.baseCurrency === c.code}
             onClick={() => onChange({ ...draft, baseCurrency: c.code })}
           >
-            <ChoiceTitle>{c.label}</ChoiceTitle>
-            <ChoiceText>{c.hint}</ChoiceText>
+            {draft.baseCurrency === c.code && (
+              <Tick aria-hidden>
+                <Check size={14} weight="bold" />
+              </Tick>
+            )}
+            <ChoiceKicker>{c.code}</ChoiceKicker>
+            <ChoiceTitle>{t(c.label)}</ChoiceTitle>
+            <ChoiceText>{t(c.hint)}</ChoiceText>
           </Choice>
         ))}
       </Choices>
       {lockedReason ? (
-        <Muted>{lockedReason}</Muted>
+        // The API's reason is a fixed English sentence; show ours.
+        <Muted>{t("plan.currencyLocked")}</Muted>
       ) : (
-        <Muted>
-          You can still spend in other currencies: each purchase is converted at
-          that day's exchange rate. Once you start recording transactions, the
-          base currency can't change.
-        </Muted>
+        <Muted>{t("plan.currencyNote")}</Muted>
       )}
     </Stack>
   );
@@ -142,33 +201,47 @@ export function CurrencyPicker({
 
 /* ------------------------------------------------------------------- mode */
 
-const MODES: {
-  mode: BudgetMode;
-  title: string;
-  text: string;
-  example: (c: Currency) => string;
-}[] = [
+// Example figures per base currency (whole units), as before.
+const EXAMPLES: Record<
+  BudgetMode,
+  Record<Currency, Record<string, string>>
+> = {
+  pot: {
+    BRL: { amount: "30000", month: "5000", day: "165" },
+    USD: { amount: "12000", month: "2000", day: "65" },
+  },
+  monthly: {
+    BRL: { income: "8000", bills: "3000", savings: "1000", left: "4000", day: "130" },
+    USD: { income: "5000", bills: "2000", savings: "500", left: "2500", day: "80" },
+  },
+};
+
+const MODES: { mode: BudgetMode; name: TKey; title: TKey; text: TKey; example: TKey }[] = [
   {
     mode: "pot",
-    title: "A pot until a date",
-    text: "You have a sum of money that has to last until a set date — a year abroad, a sabbatical, a grant. The app spreads it over the time left.",
-    example: (c) =>
-      c === "BRL"
-        ? "Example: R$30,000 to last until June 30 → about R$5,000 a month, R$165 a day."
-        : "Example: $12,000 to last until June 30 → about $2,000 a month, $65 a day.",
+    name: "plan.mode.pot.name",
+    title: "plan.mode.pot.title",
+    text: "plan.mode.pot.text",
+    example: "plan.mode.pot.example",
   },
   {
     mode: "monthly",
-    title: "A monthly budget",
-    text: "You get paid every month. Fixed bills and savings come off the top; what's left is yours to spend that month.",
-    example: (c) =>
-      c === "BRL"
-        ? "Example: R$8,000 income − R$3,000 bills − R$1,000 savings = R$4,000 to spend this month, about R$130 a day."
-        : "Example: $5,000 income − $2,000 bills − $500 savings = $2,500 to spend this month, about $80 a day.",
+    name: "plan.mode.monthly.name",
+    title: "plan.mode.monthly.title",
+    text: "plan.mode.monthly.text",
+    example: "plan.mode.monthly.example",
   },
 ];
 
+function exampleParams(mode: BudgetMode, currency: Currency) {
+  const raw = EXAMPLES[mode][currency] ?? EXAMPLES[mode].USD;
+  return Object.fromEntries(
+    Object.entries(raw).map(([k, v]) => [k, formatMoneyWhole(v, currency)]),
+  );
+}
+
 export function ModePicker({ draft, onChange, disabled }: Props) {
+  const t = useT();
   return (
     <Choices>
       {MODES.map((m) => (
@@ -180,9 +253,15 @@ export function ModePicker({ draft, onChange, disabled }: Props) {
           disabled={disabled}
           onClick={() => onChange({ ...draft, mode: m.mode })}
         >
-          <ChoiceTitle>{m.title}</ChoiceTitle>
-          <ChoiceText>{m.text}</ChoiceText>
-          <Example>{m.example(draft.baseCurrency)}</Example>
+          {draft.mode === m.mode && (
+            <Tick aria-hidden>
+              <Check size={14} weight="bold" />
+            </Tick>
+          )}
+          <ChoiceKicker>{t(m.name)}</ChoiceKicker>
+          <ChoiceTitle>{t(m.title)}</ChoiceTitle>
+          <ChoiceText>{t(m.text)}</ChoiceText>
+          <Example>{t(m.example, exampleParams(m.mode, draft.baseCurrency))}</Example>
         </Choice>
       ))}
     </Choices>
@@ -192,6 +271,7 @@ export function ModePicker({ draft, onChange, disabled }: Props) {
 /* -------------------------------------------------------------------- pot */
 
 export function PotFields({ draft, onChange, disabled }: Props) {
+  const t = useT();
   const pot = draft.pot;
   const set = (patch: Partial<PlanDraft["pot"]>) =>
     onChange({ ...draft, pot: { ...pot, ...patch } });
@@ -202,35 +282,35 @@ export function PotFields({ draft, onChange, disabled }: Props) {
   return (
     <Stack>
       <Field>
-        <FieldLabel>Where is the money?</FieldLabel>
+        <FieldLabel>{t("plan.pot.where")}</FieldLabel>
         <Select
           value={pot.source}
           disabled={disabled}
           onChange={(e) => set({ source: e.target.value as typeof pot.source })}
         >
-          <option value="amount">I'll enter the amount</option>
-          <option value="balances">It's what's in my accounts</option>
+          <option value="amount">{t("plan.pot.sourceAmount")}</option>
+          <option value="balances">{t("plan.pot.sourceBalances")}</option>
         </Select>
         <Muted as="span">
           {pot.source === "amount"
-            ? "Money you receive later only joins the pot when you add it."
-            : "Your account balances are the pot: money arriving in them counts right away."}
+            ? t("plan.pot.amountNote")
+            : t("plan.pot.balancesNote")}
         </Muted>
       </Field>
       <FormGrid>
         {pot.source === "amount" && (
           <Field>
-            <FieldLabel>Amount ({draft.baseCurrency})</FieldLabel>
+            <FieldLabel>{t("plan.pot.amount", { currency: draft.baseCurrency })}</FieldLabel>
             <DecimalInput
               disabled={disabled}
               value={pot.amount}
-              placeholder="0.00"
+              placeholder={zero()}
               onChange={(e) => set({ amount: e.target.value })}
             />
           </Field>
         )}
         <Field>
-          <FieldLabel>From</FieldLabel>
+          <FieldLabel>{t("plan.pot.from")}</FieldLabel>
           <Input
             type="date"
             disabled={disabled}
@@ -239,7 +319,7 @@ export function PotFields({ draft, onChange, disabled }: Props) {
           />
         </Field>
         <Field>
-          <FieldLabel>Has to last until</FieldLabel>
+          <FieldLabel>{t("plan.pot.until")}</FieldLabel>
           <Input
             type="date"
             disabled={disabled}
@@ -248,36 +328,36 @@ export function PotFields({ draft, onChange, disabled }: Props) {
           />
         </Field>
         <Field>
-          <FieldLabel>Emergency reserve (optional)</FieldLabel>
+          <FieldLabel>{t("plan.pot.reserve")}</FieldLabel>
           <DecimalInput
             disabled={disabled}
             value={pot.reserve}
-            placeholder="0.00"
+            placeholder={zero()}
             onChange={(e) => set({ reserve: e.target.value })}
           />
         </Field>
       </FormGrid>
 
       <Field>
-        <FieldLabel>Fixed costs still to pay (set aside before anything else)</FieldLabel>
+        <FieldLabel>{t("plan.pot.costs")}</FieldLabel>
         <Stack $gap="sm">
           {costs.map((c, i) => (
             <DatedRow key={i}>
               <Input
-                placeholder="What (e.g. rent, tuition)"
+                placeholder={t("plan.pot.costWhat")}
                 disabled={disabled}
                 value={c.label}
                 onChange={(e) => setCost(i, { label: e.target.value })}
               />
               <DecimalInput
-                placeholder="Amount"
+                placeholder={t("plan.amount")}
                 disabled={disabled}
                 value={c.amount}
                 onChange={(e) => setCost(i, { amount: e.target.value })}
               />
               <Input
                 type="date"
-                aria-label="Due date"
+                aria-label={t("plan.pot.dueDate")}
                 disabled={disabled}
                 value={c.due_date}
                 onChange={(e) => setCost(i, { due_date: e.target.value })}
@@ -285,7 +365,7 @@ export function PotFields({ draft, onChange, disabled }: Props) {
               {!disabled && (
                 <GhostButton
                   type="button"
-                  aria-label="Remove cost"
+                  aria-label={t("plan.removeCost")}
                   onClick={() => set({ committedCosts: costs.filter((_, j) => j !== i) })}
                 >
                   <TrashSimple size={14} />
@@ -305,7 +385,7 @@ export function PotFields({ draft, onChange, disabled }: Props) {
                 })
               }
             >
-              <Plus size={14} /> Add a fixed cost
+              <Plus size={14} /> {t("plan.addCost")}
             </GhostButton>
           )}
         </Stack>
@@ -322,6 +402,7 @@ export function MonthlyFields({
   disabled,
   accounts,
 }: Props & { accounts: Account[] }) {
+  const t = useT();
   const m = draft.monthly;
   const set = (patch: Partial<PlanDraft["monthly"]>) =>
     onChange({ ...draft, monthly: { ...m, ...patch } });
@@ -336,25 +417,25 @@ export function MonthlyFields({
     <Stack>
       <FormGrid>
         <Field>
-          <FieldLabel>Income per month ({draft.baseCurrency})</FieldLabel>
+          <FieldLabel>{t("plan.monthly.income", { currency: draft.baseCurrency })}</FieldLabel>
           <DecimalInput
             disabled={disabled}
             value={m.income}
-            placeholder="0.00"
+            placeholder={zero()}
             onChange={(e) => set({ income: e.target.value })}
           />
         </Field>
         <Field>
-          <FieldLabel>Savings / investment per month</FieldLabel>
+          <FieldLabel>{t("plan.monthly.savings")}</FieldLabel>
           <DecimalInput
             disabled={disabled}
             value={m.savingsAmount}
-            placeholder="0.00"
+            placeholder={zero()}
             onChange={(e) => set({ savingsAmount: e.target.value })}
           />
         </Field>
         <Field>
-          <FieldLabel>Savings go to</FieldLabel>
+          <FieldLabel>{t("plan.monthly.savingsTo")}</FieldLabel>
           <Select
             disabled={disabled}
             value={m.savingsTarget}
@@ -362,7 +443,7 @@ export function MonthlyFields({
               set({ savingsTarget: e.target.value as PlanDraft["monthly"]["savingsTarget"] })
             }
           >
-            <option value="new">A new savings account…</option>
+            <option value="new">{t("plan.monthly.newAccount")}</option>
             {savingsTargets.map((a) => (
               <option key={a.id} value={String(a.id)}>
                 {a.name} ({a.currency})
@@ -372,7 +453,7 @@ export function MonthlyFields({
         </Field>
         {m.savingsTarget === "new" && (
           <Field>
-            <FieldLabel>New account's name</FieldLabel>
+            <FieldLabel>{t("plan.monthly.newAccountName")}</FieldLabel>
             <Input
               disabled={disabled}
               value={m.newAccountName}
@@ -383,18 +464,18 @@ export function MonthlyFields({
       </FormGrid>
 
       <Field>
-        <FieldLabel>Fixed costs every month (rent, bills, subscriptions)</FieldLabel>
+        <FieldLabel>{t("plan.monthly.costs")}</FieldLabel>
         <Stack $gap="sm">
           {costs.map((c, i) => (
             <ListRow key={i}>
               <Input
-                placeholder="What"
+                placeholder={t("plan.what")}
                 disabled={disabled}
                 value={c.label}
                 onChange={(e) => setCost(i, { label: e.target.value })}
               />
               <DecimalInput
-                placeholder="Amount"
+                placeholder={t("plan.amount")}
                 disabled={disabled}
                 value={c.amount}
                 onChange={(e) => setCost(i, { amount: e.target.value })}
@@ -402,7 +483,7 @@ export function MonthlyFields({
               {!disabled && (
                 <GhostButton
                   type="button"
-                  aria-label="Remove cost"
+                  aria-label={t("plan.removeCost")}
                   onClick={() => set({ fixedCosts: costs.filter((_, j) => j !== i) })}
                 >
                   <TrashSimple size={14} />
@@ -415,19 +496,17 @@ export function MonthlyFields({
               type="button"
               onClick={() => set({ fixedCosts: [...costs, { label: "", amount: "" }] })}
             >
-              <Plus size={14} /> Add a fixed cost
+              <Plus size={14} /> {t("plan.addCost")}
             </GhostButton>
           )}
         </Stack>
         <Muted as="span">
-          Spending in categories marked “fixed” (like Rent) and bills from
-          recurring rules don't count against what's left to spend — they're
-          already taken off the top.
+          {t("plan.monthly.costsNote")}
         </Muted>
       </Field>
 
       <Field>
-        <FieldLabel>What's left at the end of a month</FieldLabel>
+        <FieldLabel>{t("plan.monthly.leftover")}</FieldLabel>
         <Select
           disabled={disabled}
           value={m.leftoverRule}
@@ -435,13 +514,13 @@ export function MonthlyFields({
             set({ leftoverRule: e.target.value as PlanDraft["monthly"]["leftoverRule"] })
           }
         >
-          <option value="rollover">Roll it over into next month</option>
-          <option value="sweep">Move it to savings and start fresh</option>
+          <option value="rollover">{t("plan.monthly.rollover")}</option>
+          <option value="sweep">{t("plan.monthly.sweep")}</option>
         </Select>
         <Muted as="span">
           {m.leftoverRule === "rollover"
-            ? "Money left over is added to next month. Overspending is taken from next month too."
-            : "Money left over goes to your savings account (one tap on Home) and next month starts from zero."}
+            ? t("plan.monthly.rolloverNote")
+            : t("plan.monthly.sweepNote")}
         </Muted>
       </Field>
     </Stack>
@@ -451,15 +530,51 @@ export function MonthlyFields({
 /** A plain-words summary under the monthly fields. The figure itself comes
  *  from the server once saved; this only repeats what was typed. */
 export function MonthlyEquation({ draft }: { draft: PlanDraft }) {
+  const t = useT();
   const m = draft.monthly;
   if (!m.income.trim()) return null;
-  const parts = [
-    `${formatMoney(m.income || "0", draft.baseCurrency)} income`,
+  const currency = draft.baseCurrency;
+  const lines: EquationLine[] = [
+    { op: "", label: t("plan.monthly.eqIncome"), value: m.income || "0", currency },
     ...m.fixedCosts
       .filter((c) => c.amount.trim())
-      .map((c) => `− ${formatMoney(c.amount, draft.baseCurrency)} ${c.label || "fixed"}`),
+      .map((c) => ({
+        op: "−" as const,
+        label: c.label || t("plan.monthly.eqFixed"),
+        value: c.amount,
+        currency,
+      })),
   ];
   if (m.savingsAmount.trim())
-    parts.push(`− ${formatMoney(m.savingsAmount, draft.baseCurrency)} savings`);
-  return <Total>{parts.join(" ")} = what's left to spend each month.</Total>;
+    lines.push({
+      op: "−",
+      label: t("plan.monthly.eqSavings"),
+      value: m.savingsAmount,
+      currency,
+    });
+  // The total itself comes from the server once saved; no sum here.
+  return (
+    <Total>
+      <EquationList lines={lines} />
+      <TotalNote>{t("plan.monthly.eqResult")}</TotalNote>
+    </Total>
+  );
+}
+
+// lib/planDraft's draftProblem answers in English; map its sentences to keys
+// so callers can store a key and translate at render.
+const PROBLEMS: Record<string, TKey> = {
+  "Choose how you want to budget.": "plan.problem.chooseMode",
+  "How much money is in the pot?": "plan.problem.potAmount",
+  "When does the money need to last until?": "plan.problem.endDate",
+  "The end date must be after the start date.": "plan.problem.endAfterStart",
+  "How much do you receive per month?": "plan.problem.income",
+  "Choose where your savings go.": "plan.problem.savingsTarget",
+  "Name the savings account.": "plan.problem.savingsName",
+};
+
+/** A draftProblem() sentence as a translation key (or the sentence itself
+ *  if it's unknown); render it with tMaybe. */
+export function planProblemKey(problem: string): string {
+  return PROBLEMS[problem] ?? problem;
 }

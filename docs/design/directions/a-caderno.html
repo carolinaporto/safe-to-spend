@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Direção A · Caderno</title>
+<style>
+/* ============================================================
+   Direção A — "Caderno"
+   Calm, editorial, ledger-like. Paper + ink, one green accent.
+   Mockup fonts are system stacks; production would self-host
+   Source Serif 4 + Inter via @fontsource (CSP: font-src 'self').
+   ============================================================ */
+:root{
+  --paper:#F5F1E8;      /* page */
+  --sheet:#FBF9F4;      /* raised surface */
+  --ink:#1C1B18;        /* text 15.3:1 on paper */
+  --ink-2:#6A6558;      /* muted 5.2:1 on paper */
+  --rule:#DCD5C6;       /* hairlines */
+  --rule-2:#E9E3D6;
+  --green:#1E5B43;      /* accent / on-track 7.1:1 */
+  --green-tint:#E3EDE6;
+  --clay:#A4441E;       /* over pace 5.4:1 */
+  --clay-tint:#F4E2D8;
+  --serif:"Charter","Iowan Old Style","Source Serif 4","Georgia",serif;
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --r-sm:6px; --r-md:10px; --r-lg:16px;
+  --shadow:0 1px 0 rgba(28,27,24,.04),0 8px 24px -12px rgba(28,27,24,.18);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);color:var(--ink);background:#D9D6CF;-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:lining-nums tabular-nums}
+/* ---------- canvas (presentation only) ---------- */
+.canvas{padding:56px 64px 96px;min-width:1880px}
+.intro{max-width:880px;margin-bottom:48px}
+.intro .tag{font:600 12px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
+.intro h1{font:400 56px/1.05 var(--serif);margin:12px 0 16px;letter-spacing:-.01em}
+.intro p{font:400 17px/1.6 var(--sans);color:#3E3B34;max-width:720px}
+.row{display:flex;gap:40px;align-items:flex-start;margin-bottom:56px}
+.frame-label{font:600 12px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:#4A4740;margin-bottom:14px}
+.phone{width:390px;height:844px;border-radius:46px;background:var(--paper);overflow:hidden;position:relative;box-shadow:0 0 0 10px #1C1B18,0 30px 60px -20px rgba(0,0,0,.45)}
+.status{height:50px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 30px 8px;font:600 15px/1 var(--sans)}
+.desktop{width:1280px;min-height:820px;background:var(--paper);border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px rgba(0,0,0,.12),0 30px 60px -24px rgba(0,0,0,.4)}
+.chrome{height:36px;background:#E7E2D7;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid var(--rule)}
+.chrome i{width:11px;height:11px;border-radius:50%;background:#CFC8B9;display:block}
+.chrome span{margin-left:16px;font:12px var(--sans);color:var(--ink-2);background:var(--sheet);padding:4px 14px;border-radius:6px}
+
+/* ---------- shared app atoms ---------- */
+.eyebrow{font:600 11px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
+.hero-num{font-family:var(--serif);font-weight:400;letter-spacing:-.03em;line-height:.9;font-variant-numeric:lining-nums tabular-nums}
+.hero-num .cur{font-size:.32em;letter-spacing:0;vertical-align:.95em;margin-right:.12em;color:var(--ink-2)}
+.hero-num .cents{font-size:.42em;vertical-align:.78em;margin-left:.04em;letter-spacing:0}
+.lede{font:400 17px/1.5 var(--serif);color:#34312B}
+.lede b{font-weight:600;color:var(--ink)}
+.pill{display:inline-flex;align-items:center;gap:6px;font:600 12px/1 var(--sans);padding:7px 10px;border-radius:999px}
+.pill.ok{background:var(--green-tint);color:var(--green)}
+.pill.warn{background:var(--clay-tint);color:var(--clay)}
+.pill .dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+hr.rule{border:0;border-top:1px solid var(--rule)}
+.ledger{width:100%;border-collapse:collapse;font-size:15px}
+.ledger td{padding:9px 0;border-bottom:1px solid var(--rule-2)}
+.ledger td:last-child{text-align:right;font-variant-numeric:lining-nums tabular-nums}
+.ledger .op{width:22px;color:var(--ink-2);font-family:var(--serif)}
+.ledger tr.total td{border-bottom:0;border-top:1.5px solid var(--ink);font-weight:600;padding-top:11px}
+.meter{height:6px;background:var(--rule-2);border-radius:99px;position:relative}
+.meter .fill{position:absolute;inset:0 auto 0 0;background:var(--ink);border-radius:99px}
+.meter .tick{position:absolute;top:-5px;width:2px;height:16px;background:var(--green)}
+.tx{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 0;border-bottom:1px solid var(--rule-2)}
+.tx .m{font-size:15px;font-weight:500}
+.tx .c{font-size:12.5px;color:var(--ink-2);grid-column:1}
+.tx .v{font-variant-numeric:lining-nums tabular-nums;font-size:15px;grid-row:1/3;grid-column:2;align-self:center;text-align:right}
+.tx .v small{display:block;font-size:11.5px;color:var(--ink-2)}
+.section-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.section-h h3{font:400 20px/1.2 var(--serif)}
+.section-h a{font-size:13px;color:var(--green);text-decoration:none;font-weight:600}
+
+/* phone tab bar */
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:86px;background:rgba(251,249,244,.94);border-top:1px solid var(--rule);display:grid;grid-template-columns:repeat(5,1fr);padding:8px 8px 0}
+.tabbar div{display:flex;flex-direction:column;align-items:center;gap:5px;font:500 10.5px/1 var(--sans);color:var(--ink-2)}
+.tabbar div.on{color:var(--ink)}
+.tabbar svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6}
+.tabbar .add{width:52px;height:52px;border-radius:50%;background:var(--ink);color:var(--sheet);display:grid;place-items:center;margin-top:-18px;box-shadow:0 6px 16px -6px rgba(28,27,24,.5)}
+.tabbar .add svg{stroke:var(--sheet);stroke-width:2}
+.homebar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:var(--ink)}
+
+.scr{padding:8px 24px 0}
+.topline{display:flex;justify-content:space-between;align-items:center;padding:8px 0 22px}
+.topline .date{font:400 15px/1 var(--serif);color:var(--ink-2)}
+.topline .date b{color:var(--ink);font-weight:600}
+.avatar{width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--paper);display:grid;place-items:center;font:600 13px var(--sans)}
+
+/* sheet */
+.scrim{position:absolute;inset:0;background:rgba(28,27,24,.42)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--sheet);border-radius:22px 22px 0 0;padding:10px 24px 40px;box-shadow:0 -10px 40px rgba(0,0,0,.2)}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--rule);margin:0 auto 18px}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:999px;padding:3px}
+.seg span{font:600 13px/1 var(--sans);padding:7px 14px;border-radius:999px;color:var(--ink-2)}
+.seg span.on{background:var(--ink);color:var(--sheet)}
+.field{border-bottom:1px solid var(--rule);padding:12px 0 10px}
+.field label{display:block;font:600 11px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);margin-bottom:8px}
+.field .val{font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:500 14px/1 var(--sans);padding:10px 13px;border-radius:999px;border:1px solid var(--rule);color:#34312B;background:var(--paper)}
+.chip.on{background:var(--green);border-color:var(--green);color:#F5F1E8}
+.btn{display:flex;justify-content:center;align-items:center;height:54px;border-radius:14px;background:var(--ink);color:var(--sheet);font:600 16px/1 var(--sans);letter-spacing:.01em}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--rule)}
+
+/* notes */
+.notes{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:32px;max-width:1280px;background:var(--sheet);padding:32px;border-radius:12px}
+.notes h4{font:400 22px/1.2 var(--serif);margin-bottom:12px}
+.notes p,.notes li{font-size:14px;line-height:1.6;color:#3E3B34}
+.notes ul{padding-left:18px}
+.sw{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.sw div{width:96px;font-size:11.5px;color:var(--ink-2)}
+.sw div i{display:block;height:44px;border-radius:8px;margin-bottom:6px;border:1px solid rgba(0,0,0,.08)}
+.dark-prev{margin-top:14px;background:#171612;color:#EDE7DA;border-radius:12px;padding:18px 20px}
+.dark-prev .eyebrow{color:#A9A393}
+.dark-prev .hero-num{font-size:52px;margin:8px 0 6px}
+.dark-prev .hero-num .cur{color:#A9A393}
+.dark-prev .pill{background:#1F3A2E;color:#7FC4A2}
+</style>
+</head>
+<body>
+<div class="canvas">
+
+<header class="intro">
+  <div class="tag">Direção A</div>
+  <h1>Caderno</h1>
+  <p>Um livro-caixa bonito. Papel e tinta, uma tipografia serifada com números grandes e calmos, e frases curtas que explicam o número em vez de cercá-lo de gráficos. Nada pisca e nada grita: quando algo sai do ritmo aparece em terracota, com uma frase dizendo o que fazer.</p>
+</header>
+
+<!-- ======================= PHONES ======================= -->
+<div class="row">
+
+<!-- ---------- 1. Mensal phone ---------- -->
+<div>
+<div class="frame-label">1 · Início — modo Mensal · 390px</div>
+<div class="phone">
+  <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+  <div class="scr">
+    <div class="topline">
+      <div class="date"><b>Terça, 16</b> de dezembro</div>
+      <div class="avatar">C</div>
+    </div>
+
+    <div class="eyebrow">Pode gastar hoje</div>
+    <div class="hero-num" style="font-size:88px;margin:14px 0 16px"><span class="cur">R$</span>175<span class="cents">,60</span></div>
+    <p class="lede">Você está <b>no ritmo</b>. Restam <b class="num">R$ 2.809,60</b> para os 16 dias até o fim do mês.</p>
+
+    <div style="margin:22px 0 8px;display:flex;justify-content:space-between;font-size:13px;color:var(--ink-2)" class="num">
+      <span>Gasto <b style="color:var(--ink);font-weight:600">2.410,40</b> de 5.220,00</span><span>46%</span>
+    </div>
+    <div class="meter"><div class="fill" style="width:46.2%"></div><div class="tick" style="left:48.4%"></div></div>
+    <div style="font-size:12px;color:var(--ink-2);margin-top:8px">A marca verde é onde você "deveria" estar hoje.</div>
+
+    <hr class="rule" style="margin:24px 0 8px">
+    <div class="section-h"><h3>O mês em uma conta</h3></div>
+    <table class="ledger">
+      <tr><td class="op"></td><td>Renda</td><td>12.400,00</td></tr>
+      <tr><td class="op">−</td><td>Custos fixos</td><td>5.180,00</td></tr>
+      <tr><td class="op">−</td><td>Poupança</td><td>2.000,00</td></tr>
+      <tr class="total"><td class="op">=</td><td>Livre para gastar</td><td>R$ 5.220,00</td></tr>
+    </table>
+
+    <div style="margin-top:22px;padding:16px;border:1px solid var(--rule);border-radius:var(--r-md);display:flex;justify-content:space-between;align-items:center">
+      <div><div class="eyebrow">Poupado em 2026</div><div class="num" style="font:400 22px var(--serif);margin-top:6px">R$ 18.400 <span style="font-size:14px;color:var(--ink-2)">de 30.000</span></div></div>
+      <svg width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" fill="none" stroke="#E9E3D6" stroke-width="4"/><circle cx="22" cy="22" r="18" fill="none" stroke="#1E5B43" stroke-width="4" stroke-dasharray="69 113" stroke-linecap="round" transform="rotate(-90 22 22)"/></svg>
+    </div>
+  </div>
+  <nav class="tabbar">
+    <div class="on"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Início</div>
+    <div><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Gastos</div>
+    <div><span class="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></div>
+    <div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v8l6 4"/></svg>Orçamento</div>
+    <div><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/></svg>Mais</div>
+  </nav>
+  <div class="homebar"></div>
+</div>
+</div>
+
+<!-- ---------- 2. Pote phone ---------- -->
+<div>
+<div class="frame-label">2 · Início — modo Pote · 390px</div>
+<div class="phone">
+  <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+  <div class="scr">
+    <div class="topline">
+      <div class="date"><b>Pote</b> · até 28 de fevereiro</div>
+      <div class="avatar">C</div>
+    </div>
+
+    <div class="eyebrow">Por dia, daqui até lá</div>
+    <div class="hero-num" style="font-size:88px;margin:14px 0 10px"><span class="cur">R$</span>96<span class="cents">,27</span></div>
+    <div class="num" style="font:400 19px var(--serif);color:var(--ink-2);margin-bottom:16px">ou R$ 673,87 por semana</div>
+    <span class="pill warn"><span class="dot"></span>Um pouco acima do ritmo</span>
+    <p class="lede" style="margin-top:14px">Até hoje você usou <b class="num">R$ 280</b> a mais do que o previsto. Mantendo <b class="num">R$ 96</b> por dia, o pote chega inteiro em 28/02.</p>
+
+    <hr class="rule" style="margin:24px 0 18px">
+    <!-- time vs money: the Pote signature -->
+    <div style="display:grid;grid-template-columns:auto 1fr auto;gap:12px 12px;align-items:center;font-size:13px" class="num">
+      <span style="color:var(--ink-2);width:58px">Tempo</span><div class="meter"><div class="fill" style="width:16.7%;background:var(--ink-2)"></div></div><span>17%</span>
+      <span style="color:var(--ink-2)">Dinheiro</span><div class="meter"><div class="fill" style="width:19.8%;background:var(--clay)"></div></div><span style="color:var(--clay);font-weight:600">20%</span>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;margin-top:22px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)">
+      <div style="padding:14px 0;border-right:1px solid var(--rule)"><div class="eyebrow">No pote</div><div class="num" style="font:400 24px var(--serif);margin-top:6px">7.220,00</div><div style="font-size:12px;color:var(--ink-2)" class="num">de R$ 9.000,00</div></div>
+      <div style="padding:14px 0 14px 16px"><div class="eyebrow">Faltam</div><div class="num" style="font:400 24px var(--serif);margin-top:6px">75 dias</div><div style="font-size:12px;color:var(--ink-2)">10 semanas e 5 dias</div></div>
+    </div>
+
+    <div class="section-h" style="margin-top:22px"><h3>Esta semana</h3><span class="num" style="font-size:13px;color:var(--ink-2)">R$ 318 de 674</span></div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:10px;text-align:center;font-size:11px;color:var(--ink-2)" class="num">
+      <div><div style="height:56px;display:flex;align-items:flex-end;justify-content:center"><i style="width:18px;height:40px;background:var(--ink);border-radius:3px;display:block"></i></div>seg</div>
+      <div><div style="height:56px;display:flex;align-items:flex-end;justify-content:center"><i style="width:18px;height:56px;background:var(--clay);border-radius:3px;display:block"></i></div>ter</div>
+      <div><div style="height:56px;display:flex;align-items:flex-end;justify-content:center"><i style="width:18px;height:22px;background:var(--ink);border-radius:3px;display:block"></i></div>qua</div>
+      <div><div style="height:56px;display:flex;align-items:flex-end;justify-content:center"><i style="width:18px;height:4px;background:var(--rule);border-radius:3px;display:block"></i></div>qui</div>
+      <div><div style="height:56px;display:flex;align-items:flex-end;justify-content:center"><i style="width:18px;height:4px;background:var(--rule);border-radius:3px;display:block"></i></div>sex</div>
+      <div><div style="height:56px;display:flex;align-items:flex-end;justify-content:center"><i style="width:18px;height:4px;background:var(--rule);border-radius:3px;display:block"></i></div>sáb</div>
+      <div><div style="height:56px;display:flex;align-items:flex-end;justify-content:center"><i style="width:18px;height:4px;background:var(--rule);border-radius:3px;display:block"></i></div>dom</div>
+    </div>
+  </div>
+  <nav class="tabbar">
+    <div class="on"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Início</div>
+    <div><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Gastos</div>
+    <div><span class="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></div>
+    <div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v8l6 4"/></svg>Pote</div>
+    <div><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/></svg>Mais</div>
+  </nav>
+  <div class="homebar"></div>
+</div>
+</div>
+
+<!-- ---------- 3. Add sheet ---------- -->
+<div>
+<div class="frame-label">3 · Novo gasto (folha rápida) · 390px</div>
+<div class="phone">
+  <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+  <div class="scr" style="opacity:.9">
+    <div class="topline"><div class="date"><b>Terça, 16</b> de dezembro</div><div class="avatar">C</div></div>
+    <div class="eyebrow">Pode gastar hoje</div>
+    <div class="hero-num" style="font-size:88px;margin-top:14px"><span class="cur">R$</span>175<span class="cents">,60</span></div>
+  </div>
+  <div class="scrim"></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div style="font:400 22px var(--serif)">Novo gasto</div>
+      <div class="seg"><span class="on">R$</span><span>US$</span></div>
+    </div>
+    <div class="hero-num" style="font-size:72px;margin:22px 0 4px;display:flex;align-items:baseline"><span class="cur" style="vertical-align:0;font-size:24px">R$</span>42<span class="cents" style="vertical-align:0;font-size:44px">,90</span><span style="width:2px;height:58px;background:var(--green);margin-left:6px;align-self:center"></span></div>
+    <div style="font-size:13px;color:var(--ink-2);margin-bottom:6px">Depois disso, hoje ainda dá <b class="num" style="color:var(--green)">R$ 132,70</b>.</div>
+
+    <div class="field"><label>Onde</label><div class="val">Padaria Real</div></div>
+    <div style="padding:16px 0 6px"><div class="eyebrow" style="margin-bottom:12px">Categoria</div>
+      <div class="chips">
+        <span class="chip on">Mercado</span><span class="chip">Restaurante</span><span class="chip">Transporte</span><span class="chip">Casa</span><span class="chip">Saúde</span><span class="chip">Lazer</span><span class="chip">+</span>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+      <div class="field"><label>Quando</label><div class="val">Hoje</div></div>
+      <div class="field"><label>Conta</label><div class="val">Nubank</div></div>
+    </div>
+    <div class="field" style="display:flex;justify-content:space-between;align-items:center"><div><label style="margin-bottom:4px">Dividir</label><div class="val" style="color:var(--ink-2)">Ninguém</div></div><span style="font-size:13px;font-weight:600;color:var(--green)">Com a Ana ou a Bia</span></div>
+    <div class="btn" style="margin-top:22px">Salvar gasto</div>
+  </div>
+  <div class="homebar"></div>
+</div>
+</div>
+
+<!-- ---------- 4. Login ---------- -->
+<div>
+<div class="frame-label">4 · Entrar · 390px</div>
+<div class="phone">
+  <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+  <div style="padding:96px 32px 0;height:794px;display:flex;flex-direction:column">
+    <div style="font:italic 400 20px var(--serif);color:var(--ink-2)">safe to spend</div>
+    <h1 style="font:400 46px/1.05 var(--serif);letter-spacing:-.02em;margin:18px 0 14px">Quanto dá pra gastar, sem susto.</h1>
+    <p style="font-size:15px;line-height:1.55;color:var(--ink-2)">Entre com o e-mail do seu convite.</p>
+    <div style="margin-top:40px">
+      <div class="field"><label>E-mail</label><div class="val">carol@exemplo.com</div></div>
+      <div class="field" style="margin-top:8px;display:flex;justify-content:space-between;align-items:flex-end"><div><label>Senha</label><div class="val" style="letter-spacing:.3em">••••••••••</div></div><span style="font-size:13px;color:var(--ink-2)">mostrar</span></div>
+    </div>
+    <div class="btn" style="margin-top:32px">Entrar</div>
+    <div style="margin-top:auto;padding-bottom:48px;font-size:12.5px;color:var(--ink-2);text-align:center;line-height:1.6">Acesso só por convite.<br>Seus números ficam só com você.</div>
+  </div>
+  <div class="homebar"></div>
+</div>
+</div>
+
+</div>
+
+<!-- ======================= DESKTOP ======================= -->
+<div class="frame-label">1b · Início — modo Mensal · desktop 1280px</div>
+<div class="desktop">
+  <div class="chrome"><i></i><i></i><i></i><span>safetospend.app</span></div>
+  <header style="display:flex;align-items:center;justify-content:space-between;padding:20px 48px;border-bottom:1px solid var(--rule)">
+    <div style="font:italic 400 22px var(--serif)">safe to spend</div>
+    <nav style="display:flex;gap:28px;font-size:14px;color:var(--ink-2)">
+      <span style="color:var(--ink);font-weight:600;border-bottom:1.5px solid var(--ink);padding-bottom:4px">Início</span><span>Gastos</span><span>Orçamento</span><span>Renda</span><span>Transferências</span><span>Pessoas</span><span>Importar</span>
+    </nav>
+    <div style="display:flex;gap:14px;align-items:center"><span class="btn" style="height:38px;padding:0 16px;font-size:14px;border-radius:10px">+ Novo gasto</span><div class="avatar">C</div></div>
+  </header>
+
+  <main style="padding:36px 48px;display:grid;grid-template-columns:1fr 360px;gap:56px">
+    <section>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <div class="eyebrow">Terça, 16 de dezembro · pode gastar hoje</div>
+          <div class="hero-num" style="font-size:132px;margin:18px 0 18px"><span class="cur">R$</span>175<span class="cents">,60</span></div>
+        </div>
+        <span class="pill ok" style="margin-top:4px"><span class="dot"></span>No ritmo · R$ 115 abaixo</span>
+      </div>
+      <p class="lede" style="font-size:20px;max-width:640px">Restam <b class="num">R$ 2.809,60</b> de R$ 5.220,00 livres em dezembro. Se segurar esse valor por dia, o mês fecha certinho em 31/12.</p>
+
+      <div style="margin-top:34px">
+        <div class="section-h"><h3>Gasto acumulado</h3><span style="font-size:12.5px;color:var(--ink-2)"><span style="display:inline-block;width:18px;border-top:2px solid var(--ink);vertical-align:middle;margin-right:6px"></span>você&nbsp;&nbsp;&nbsp;<span style="display:inline-block;width:18px;border-top:2px dashed var(--green);vertical-align:middle;margin-right:6px"></span>ritmo ideal</span></div>
+        <svg width="760" height="210" viewBox="0 0 720 200" style="display:block;margin-top:8px">
+          <g stroke="#E9E3D6" stroke-width="1"><line x1="8" x2="712" y1="192" y2="192"/><line x1="8" x2="712" y1="100" y2="100"/><line x1="8" x2="712" y1="8" y2="8"/></g>
+          <path d="M8.0,192.0 L712.0,8.0" stroke="#1E5B43" stroke-width="1.5" stroke-dasharray="5 5" fill="none"/>
+          <polygon points="8.0,192.0 30.7,184.5 53.4,181.1 76.1,179.8 98.8,173.3 121.5,162.3 144.3,157.3 167.0,157.3 189.7,155.0 212.4,150.8 235.1,142.5 257.8,139.4 280.5,125.2 303.2,119.0 325.9,116.9 348.6,108.4 371.4,107.0 371.4,192.0" fill="#1C1B18" opacity=".06"/>
+          <polyline points="8.0,192.0 30.7,184.5 53.4,181.1 76.1,179.8 98.8,173.3 121.5,162.3 144.3,157.3 167.0,157.3 189.7,155.0 212.4,150.8 235.1,142.5 257.8,139.4 280.5,125.2 303.2,119.0 325.9,116.9 348.6,108.4 371.4,107.0" fill="none" stroke="#1C1B18" stroke-width="2"/>
+          <circle cx="371.4" cy="107" r="4" fill="#1C1B18"/>
+          <g font-family="Inter,system-ui" font-size="10.5" fill="#6A6558"><text x="8" y="186" dy="-4" text-anchor="start" opacity="0">0</text><text x="16" y="20">5.220</text><text x="16" y="96">2.610</text></g>
+        </svg>
+        <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-2);width:760px" class="num"><span>1 dez</span><span>hoje</span><span>31 dez</span></div>
+      </div>
+
+      <div style="margin-top:30px;display:grid;grid-template-columns:1fr 1fr;gap:48px">
+        <div>
+          <div class="section-h"><h3>Para onde foi</h3></div>
+          <table class="ledger" style="font-size:14px">
+            <tr><td>Mercado</td><td style="width:120px"><div class="meter" style="height:4px"><div class="fill" style="width:100%"></div></div></td><td>812,30</td></tr>
+            <tr><td>Restaurantes</td><td><div class="meter" style="height:4px"><div class="fill" style="width:66%"></div></div></td><td>534,80</td></tr>
+            <tr><td>Transporte</td><td><div class="meter" style="height:4px"><div class="fill" style="width:37%"></div></div></td><td>298,40</td></tr>
+            <tr><td>Casa</td><td><div class="meter" style="height:4px"><div class="fill" style="width:30%"></div></div></td><td>246,10</td></tr>
+            <tr><td>Lazer</td><td><div class="meter" style="height:4px"><div class="fill" style="width:26%"></div></div></td><td>211,30</td></tr>
+          </table>
+        </div>
+        <div>
+          <div class="section-h"><h3>Últimos gastos</h3><a>Ver todos</a></div>
+          <div class="tx"><span class="m">Padaria Real</span><span class="c">Mercado · hoje</span><span class="v">39,90</span></div>
+          <div class="tx"><span class="m">iFood</span><span class="c">Restaurantes · ontem</span><span class="v">62,90</span></div>
+          <div class="tx"><span class="m">Amazon US</span><span class="c">Casa · 14 dez · Wise</span><span class="v">192,45<small>US$ 34,99</small></span></div>
+          <div class="tx" style="border:0"><span class="m">Uber</span><span class="c">Transporte · 14 dez</span><span class="v">24,30</span></div>
+        </div>
+      </div>
+    </section>
+
+    <aside style="border-left:1px solid var(--rule);padding-left:40px">
+      <div class="section-h"><h3>O mês em uma conta</h3></div>
+      <table class="ledger">
+        <tr><td class="op"></td><td>Renda</td><td>12.400,00</td></tr>
+        <tr><td class="op">−</td><td>Custos fixos</td><td>5.180,00</td></tr>
+        <tr><td class="op">−</td><td>Poupança</td><td>2.000,00</td></tr>
+        <tr class="total"><td class="op">=</td><td>Livre</td><td>5.220,00</td></tr>
+        <tr><td class="op">−</td><td style="color:var(--ink-2)">Já gasto</td><td style="color:var(--ink-2)">2.410,40</td></tr>
+        <tr class="total"><td class="op">=</td><td>Resta</td><td>2.809,60</td></tr>
+      </table>
+
+      <div style="margin-top:32px" class="section-h"><h3>Poupado em 2026</h3></div>
+      <div class="num" style="font:400 34px var(--serif);margin:4px 0 10px">R$ 18.400 <span style="font-size:16px;color:var(--ink-2)">de 30.000</span></div>
+      <div class="meter"><div class="fill" style="width:61%;background:var(--green)"></div></div>
+      <div style="font-size:12.5px;color:var(--ink-2);margin-top:8px">61% da meta · +R$ 2.000 este mês</div>
+
+      <div style="margin-top:32px" class="section-h"><h3>Vem aí</h3></div>
+      <div class="tx"><span class="m">Fatura Nubank</span><span class="c">vence sexta, 20/12</span><span class="v">1.842,17</span></div>
+      <div class="tx" style="border:0"><span class="m">Condomínio</span><span class="c">já descontado nos fixos</span><span class="v">780,00</span></div>
+    </aside>
+  </main>
+</div>
+
+<!-- ======================= NOTES ======================= -->
+<div style="height:56px"></div>
+<section class="notes">
+  <div>
+    <h4>Sistema</h4>
+    <ul>
+      <li><b>Tipo:</b> serifada de texto para números e títulos (produção: Source Serif 4 via @fontsource, que tem algarismos tabulares), Inter para interface. Números sempre <code>lining-nums tabular-nums</code>; centavos menores e elevados no número principal.</li>
+      <li><b>Hierarquia:</b> um número por tela, em 88px no celular e 132px no desktop. Todo o resto em 13 a 20px.</li>
+      <li><b>Forma:</b> quase sem cartões. Separação por filetes de 1px; raio 10px em campos e 14px em botões; uma única sombra, só em folhas.</li>
+      <li><b>Mensal x Pote:</b> o Mensal é uma <i>conta</i> (renda − fixos − poupança = livre). O Pote é uma <i>corrida</i> (tempo decorrido x dinheiro usado).</li>
+    </ul>
+  </div>
+  <div>
+    <h4>Paleta (contraste AA)</h4>
+    <div class="sw">
+      <div><i style="background:#F5F1E8"></i>Papel #F5F1E8</div>
+      <div><i style="background:#1C1B18"></i>Tinta 15.3:1</div>
+      <div><i style="background:#6A6558"></i>Tinta 2 · 5.2:1</div>
+      <div><i style="background:#1E5B43"></i>Verde · 7.1:1</div>
+      <div><i style="background:#A4441E"></i>Terracota · 5.4:1</div>
+      <div><i style="background:#DCD5C6"></i>Filete</div>
+    </div>
+  </div>
+  <div>
+    <h4>Modo escuro</h4>
+    <p>"Papel à noite": fundo #171612 quente (nunca preto puro), tinta #EDE7DA (14.7:1), texto secundário #A9A393 (7.2:1), verde clareado para #7FC4A2 (8.9:1). Filetes ficam em #2C2A24. Segue a preferência do sistema.</p>
+    <div class="dark-prev">
+      <div class="eyebrow">Pode gastar hoje</div>
+      <div class="hero-num"><span class="cur">R$</span>175<span class="cents">,60</span></div>
+      <span class="pill"><span class="dot"></span>No ritmo</span>
+    </div>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

@@ -2,14 +2,16 @@ import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 
 import { Muted } from "../components/ui";
+import { useT } from "../i18n";
 import { setBaseCurrency } from "../lib/format";
 import { usePlan } from "../lib/queries";
 
 export const ONBOARDING_PATH = "/welcome";
 
 // Reachable without a plan: the wizard itself, and the account pages (an
-// invite or reset link opened while signed in, password changes).
-const UNGATED = [ONBOARDING_PATH, "/invite/", "/reset/", "/account"];
+// invite or reset link opened while signed in, password changes, which now
+// live in Ajustes → Meu acesso).
+const UNGATED = [ONBOARDING_PATH, "/invite/", "/reset/", "/account", "/settings"];
 
 const ungated = (path: string) =>
   UNGATED.some((p) => path === p || path.startsWith(p.endsWith("/") ? p : `${p}/`));
@@ -20,8 +22,9 @@ const ungated = (path: string) =>
 export function PlanGate({ children }: { children: ReactNode }) {
   const plan = usePlan();
   const location = useLocation();
+  const t = useT();
 
-  if (plan.isLoading && !ungated(location.pathname)) return <Muted>Loading…</Muted>;
+  if (plan.isLoading && !ungated(location.pathname)) return <Muted>{t("common.loading")}</Muted>;
   if (plan.data) {
     setBaseCurrency(plan.data.base_currency);
     if (!plan.data.configured && !ungated(location.pathname)) {

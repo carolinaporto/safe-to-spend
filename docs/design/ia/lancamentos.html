@@ -1,0 +1,127 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lançamentos</title><style>
+:root{
+  --bg:#ECE9E3;--s1:#F6F4F0;--s2:#E4E0D8;--line:#D5D0C6;--border:#8C867B;
+  --tx:#2A2B2E;--tx-3:#4A4945;--tx-2:#5C5B55;
+  --lime:#4F6B12;--on-lime:#F6F4F0;--done:#B7C38E;--future:#DDD8CE;
+  --amber:#7E5200;--amber-fill:#E3B15A;--red:#A03C30;--red-fill:#B34B3B;
+  --bar:#55544E;--n1:#2F5E8C;--n2:#6A4A9C;--n3:#8A5A00;--n4:#2E7A72;--n5:#6E6400;
+  --mono:"JetBrains Mono","SF Mono",ui-monospace,Menlo,monospace;
+  --sans:"Inter Tight","Inter",system-ui,-apple-system,"Helvetica Neue",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);color:var(--tx);background:var(--bg);-webkit-font-smoothing:antialiased;font-size:14px}
+.mono,.num{font-family:var(--mono);font-variant-numeric:tabular-nums slashed-zero}
+.k{font:600 11px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--tx-2)}
+.muted{color:var(--tx-2)} .faint{color:var(--tx-2);font-size:12px}
+.pos{color:var(--lime)} .neg{color:var(--red)} .warn{color:var(--amber)}
+/* top bar */
+.top{height:60px;display:flex;align-items:center;gap:28px;padding:0 32px;border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0}
+.brand{display:flex;align-items:center;gap:8px;font:700 12px var(--mono);letter-spacing:.12em;color:var(--lime)}
+.brand i{display:inline-block;width:4px;background:var(--lime);border-radius:1px}
+.brand i:nth-child(1){height:6px;opacity:.45}.brand i:nth-child(2){height:10px;opacity:.7}.brand i:nth-child(3){height:14px}
+.nav{display:flex;gap:4px}
+.nav a{font:500 14px var(--sans);padding:8px 14px;border-radius:6px;color:var(--tx-3);text-decoration:none}
+.nav a.on{background:var(--s2);color:var(--tx);font-weight:700}
+.top .sp{flex:1}
+.btn{font:700 14px var(--sans);border-radius:6px;padding:9px 16px;border:1px solid var(--border);background:transparent;color:var(--tx)}
+.btn.pri{background:var(--lime);color:var(--on-lime);border-color:var(--lime)}
+.btn.sm{padding:6px 10px;font-size:12px}
+.avatar{width:32px;height:32px;border-radius:6px;background:var(--s2);display:grid;place-items:center;font:700 12px var(--mono)}
+/* page */
+.page{padding:28px 32px 48px}
+h1.pt{font:900 26px/1 var(--sans);text-transform:uppercase;letter-spacing:-.02em}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:20px 22px;min-width:0}
+.ct{font:800 13px/1.2 var(--sans);text-transform:uppercase;letter-spacing:.01em;margin-bottom:14px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ct a{font:500 12px var(--sans);text-transform:none;color:var(--tx-2);text-decoration:none}
+.g{display:grid;gap:16px}
+/* hero */
+.score{font-family:var(--mono);font-weight:700;letter-spacing:-.06em;line-height:.9;font-size:96px;white-space:nowrap}
+.score .cur{font-size:.26em;letter-spacing:0;color:var(--tx-2);margin-right:.25em;vertical-align:1.6em}
+.score .c{font-size:.34em;color:var(--tx-2);letter-spacing:-.02em}
+.tag{display:inline-block;font:700 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:4px 8px;border-radius:3px}
+.tag.ok{background:var(--lime);color:var(--on-lime)} .tag.w{background:var(--amber-fill);color:var(--tx)} .tag.r{background:var(--red-fill);color:var(--on-lime)}
+.sq{display:grid;grid-template-columns:repeat(31,1fr);gap:3px;margin:8px 0 6px}
+.sq b{aspect-ratio:1;border-radius:2px;background:var(--future)}
+.sq b.d{background:var(--done)} .sq b.o{background:var(--red-fill)} .sq b.t{background:var(--lime);outline:2px solid var(--lime);outline-offset:1px}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}
+.facts dt{font-size:12px;color:var(--tx-2)} .facts dd{font:600 15px var(--mono);margin-top:4px}
+/* tiles */
+.tiles{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tile{background:var(--s1);padding:14px 18px}
+.tile .v{font:700 22px/1.15 var(--mono);letter-spacing:-.03em;margin:6px 0 4px;white-space:nowrap}
+.tile .n{font:12px var(--mono);color:var(--tx-2)}
+/* equation */
+.eq{font-size:14px}
+.eq .r{display:grid;grid-template-columns:18px 1fr auto;padding:7px 0;border-bottom:1px dashed var(--line)}
+.eq .r.tot{border-bottom:1px solid var(--tx);font-weight:700}
+.eq .r .op{font-family:var(--mono);color:var(--tx-2)} .eq .r .v{font-family:var(--mono)}
+/* bars */
+.bars .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin-bottom:12px;font-size:13px}
+.bars .tr{grid-column:1/-1;height:6px;background:var(--future);border-radius:2px;overflow:hidden}
+.bars .tr i{display:block;height:100%;background:var(--lime)}
+.bars .tr i.w{background:var(--amber-fill)} .bars .tr i.r{background:var(--red-fill)}
+/* chart stub */
+.chart{position:relative;height:200px;border-bottom:1px solid var(--line)}
+.chart svg{width:100%;height:100%}
+.cols{display:flex;align-items:flex-end;gap:14px;height:170px;padding:0 6px;border-bottom:1px solid var(--line)}
+.cols div{flex:1;display:flex;flex-direction:column-reverse;max-width:56px;margin:0 auto}
+.cols span{display:block}
+.xl{display:flex;justify-content:space-around;font:11px var(--mono);color:var(--tx-2);margin-top:6px}
+/* lists */
+.li{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+.li:last-child{border-bottom:0}
+.ico{width:28px;height:28px;border-radius:6px;background:var(--s2);display:grid;place-items:center;font:700 11px var(--mono);color:var(--tx-3)}
+.li .s{font-size:12px;color:var(--tx-2);margin-top:2px}
+.amt{font:600 13px var(--mono);white-space:nowrap}
+/* table */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--tx-2);text-align:left;padding:8px 10px;border-bottom:1px solid var(--tx);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.r,th.r{text-align:right} td.num{font-family:var(--mono)}
+tr.sel td{background:var(--s2)}
+.chip{display:inline-block;font:600 11px var(--mono);padding:3px 7px;border-radius:3px;background:var(--s2);color:var(--tx-3)}
+.chip.c1{box-shadow:inset 3px 0 0 var(--n1)} .chip.c2{box-shadow:inset 3px 0 0 var(--n2)} .chip.c4{box-shadow:inset 3px 0 0 var(--n4)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:18px 0 16px}
+.tabs a{font:600 13px var(--sans);padding:10px 14px;color:var(--tx-2);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs a.on{color:var(--tx);border-color:var(--lime)}
+.tabs a .n{font:600 11px var(--mono);background:var(--amber-fill);color:var(--tx);border-radius:3px;padding:1px 5px;margin-left:6px}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.field label{font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--tx-2)}
+.inp{height:38px;border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:0 12px;display:flex;align-items:center;font-size:14px}
+.inp.big{height:56px;font:700 26px var(--mono);justify-content:flex-end}
+.note{font-size:13px;line-height:1.55;color:var(--tx-3);max-width:68ch}
+.side-nav a{display:block;padding:9px 12px;border-radius:6px;font:500 14px var(--sans);color:var(--tx-3);text-decoration:none}
+.side-nav a.on{background:var(--s1);color:var(--tx);font-weight:700;box-shadow:inset 3px 0 0 var(--lime)}
+.side-nav .grp{font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--tx-2);padding:16px 12px 6px}
+.wide-only{display:none}
+@media (min-width:1800px){.wide-only{display:block}.narrow-only{display:none}}
+.ann{position:fixed;right:16px;bottom:16px;background:var(--tx);color:var(--s1);font:600 12px var(--mono);padding:8px 12px;border-radius:6px;letter-spacing:.04em}
+</style></head><body><header class="top"><div class="brand"><span><i></i> <i></i> <i></i></span>SAFE-TO-SPEND</div>
+<nav class="nav"><a class="">Início</a><a class="on">Lançamentos</a><a class="">Orçamento</a><a class="">Ajustes</a></nav><div class="sp"></div><button class="btn pri">+ Gasto ▾</button><div class="avatar">B</div></header><main class="page">
+<div style="display:flex;align-items:center;gap:12px"><h1 class="pt">Lançamentos</h1><div style="flex:1"></div><button class="btn">⇪ Importar extrato</button><button class="btn">⇄ Nova transferência</button><button class="btn">Exportar CSV</button></div>
+<div class="tabs"><a class="on">Todos</a><a>Gastos</a><a>Entradas</a><a>Transferências</a><a>Para revisar<span class="n">4</span></a><a>Pessoas</a></div>
+<div class="g lay"><div class="card filters"><div class="ct">Filtros</div>
+<div class="field"><label>Período</label><div class="inp">Dezembro de 2026</div></div>
+<div class="field"><label>Conta</label><div class="inp">Todas</div></div>
+<div class="field"><label>Categoria</label><div class="inp">Todas</div></div>
+<div class="field"><label>Moeda</label><div class="inp">Qualquer</div></div>
+<div class="field"><label>Pessoa</label><div class="inp">Qualquer</div></div>
+<div class="k" style="margin:16px 0 8px">No período</div>
+<div class="eq"><div class="r"><span class="op"></span><span>Gastos</span><span class="v">R$ 2.946,70</span></div><div class="r"><span class="op"></span><span>Entradas</span><span class="v pos">R$ 8.500,00</span></div><div class="r"><span class="op"></span><span>Transferências</span><span class="v">R$ 1.200,00</span></div></div></div>
+<div class="card" style="padding:0;overflow:hidden"><div style="display:flex;gap:10px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)"><div class="inp" style="flex:1;max-width:420px;color:var(--tx-2)">Buscar estabelecimento…</div><span class="faint">1 selecionado</span><button class="btn sm">Categorizar…</button></div>
+<table><thead><tr><th></th><th>Data</th><th>Onde</th><th>Conta</th><th>Categoria</th><th class="wide-col">Dividido</th><th class="wide-col">Origem</th><th class="r">Valor</th></tr></thead><tbody><tr class=""><td><input type="checkbox"></td><td class="num">16/12</td><td>Padaria Real</td><td>Nubank</td><td><span class="chip c1">Mercado</span></td><td class="wide-col">—</td><td class="wide-col faint">importado</td><td class="r num ">−R$ 23,40</td></tr><tr class=""><td><input type="checkbox"></td><td class="num">16/12</td><td>Uber</td><td>Nubank</td><td><span class="chip c4">Transporte</span></td><td class="wide-col">—</td><td class="wide-col faint">manual</td><td class="r num ">−R$ 18,90</td></tr><tr class="sel"><td><input type="checkbox"></td><td class="num">15/12</td><td>iFood</td><td>Nubank</td><td><span class="chip c2">Restaurantes</span></td><td class="wide-col">Marina 50%</td><td class="wide-col faint">manual</td><td class="r num ">−R$ 64,50</td></tr><tr class=""><td><input type="checkbox"></td><td class="num">15/12</td><td>Drogasil</td><td>Itaú</td><td><span class="chip c1">Farmácia</span></td><td class="wide-col">—</td><td class="wide-col faint">importado</td><td class="r num ">−R$ 42,10</td></tr><tr class=""><td><input type="checkbox"></td><td class="num">14/12</td><td>Pão de Açúcar</td><td>Nubank</td><td><span class="chip c1">Mercado</span></td><td class="wide-col">—</td><td class="wide-col faint">manual</td><td class="r num ">−R$ 212,30</td></tr><tr class=""><td><input type="checkbox"></td><td class="num">14/12</td><td>Salário</td><td>Itaú</td><td><span class="chip ">Renda</span></td><td class="wide-col">—</td><td class="wide-col faint">manual</td><td class="r num pos">+R$ 8.500,00</td></tr><tr class=""><td><input type="checkbox"></td><td class="num">13/12</td><td>Cinemark</td><td>Nubank</td><td><span class="chip c2">Lazer</span></td><td class="wide-col">—</td><td class="wide-col faint">importado</td><td class="r num ">−R$ 58,00</td></tr><tr class=""><td><input type="checkbox"></td><td class="num">12/12</td><td>Itaú → Reserva</td><td>—</td><td><span class="chip ">Transferência</span></td><td class="wide-col">—</td><td class="wide-col faint">manual</td><td class="r num ">R$ 1.200,00</td></tr><tr class=""><td><input type="checkbox"></td><td class="num">12/12</td><td>Shell</td><td>Itaú</td><td><span class="chip c4">Transporte</span></td><td class="wide-col">—</td><td class="wide-col faint">manual</td><td class="r num ">−R$ 180,00</td></tr><tr class=""><td><input type="checkbox"></td><td class="num">11/12</td><td>Feira</td><td>Dinheiro</td><td><span class="chip c1">Mercado</span></td><td class="wide-col">Marina 50%</td><td class="wide-col faint">importado</td><td class="r num ">−R$ 46,00</td></tr><tr class=""><td><input type="checkbox"></td><td class="num">10/12</td><td>Spotify</td><td>Nubank</td><td><span class="chip c2">Assinaturas</span></td><td class="wide-col">—</td><td class="wide-col faint">manual</td><td class="r num ">−R$ 21,90</td></tr><tr class=""><td><input type="checkbox"></td><td class="num">10/12</td><td>Zara</td><td>Nubank</td><td><span class="chip ">—</span></td><td class="wide-col">—</td><td class="wide-col faint">manual</td><td class="r num ">−R$ 199,90</td></tr><tr class=""><td><input type="checkbox"></td><td class="num">09/12</td><td>Mercado Livre</td><td>Nubank</td><td><span class="chip c4">Casa</span></td><td class="wide-col">—</td><td class="wide-col faint">importado</td><td class="r num ">−R$ 156,30</td></tr><tr class=""><td><input type="checkbox"></td><td class="num">08/12</td><td>Starbucks</td><td>Nubank</td><td><span class="chip c2">Restaurantes</span></td><td class="wide-col">—</td><td class="wide-col faint">manual</td><td class="r num ">−R$ 27,50</td></tr></tbody></table>
+<div style="display:flex;justify-content:space-between;padding:12px 16px;position:sticky;bottom:0;background:var(--s1);border-top:1px solid var(--tx)"><span class="k">142 lançamentos · dez.</span><span class="mono" style="font-weight:700">−R$ 2.946,70</span></div></div>
+<div class="card"><div class="ct">iFood<span class="faint mono">15/12/2026</span></div>
+<div class="inp big">64,50</div><div style="height:10px"></div>
+<div class="field"><label>Categoria</label><div class="inp">Restaurantes</div></div>
+<div class="field"><label>Conta</label><div class="inp">Nubank</div></div>
+<div class="field"><label>Dividir com</label><div class="inp">Marina · 50% (R$ 32,25)</div></div>
+<div class="field"><label>Nota</label><div class="inp muted">—</div></div>
+<div class="note" style="margin-bottom:12px">Sempre que aparecer “IFOOD” no extrato, usar Restaurantes? <a class="pos">Criar regra</a></div>
+<div style="display:flex;gap:8px"><button class="btn pri" style="flex:1">Salvar</button><button class="btn">Apagar</button></div></div></div></main>
+<style>
+.lay{grid-template-columns:260px minmax(0,1fr) 340px;align-items:start}
+.wide-col{display:none}
+@media (min-width:1800px){.lay{grid-template-columns:280px minmax(0,1100px) 380px;justify-content:center} .wide-col{display:table-cell}}
+</style><div class="ann">Lançamentos · <span class="w1440">1440</span></div>
+<script>document.querySelector('.ann span').textContent = innerWidth + ' px';</script></body></html>

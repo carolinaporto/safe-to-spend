@@ -9,7 +9,6 @@ export const Card = styled.div`
   border: 1px solid ${({ theme }) => theme.color.borderSoft};
   border-radius: ${({ theme }) => theme.radius.lg};
   padding: ${({ theme }) => theme.space.xl};
-  box-shadow: ${({ theme }) => theme.shadow.card};
   min-width: 0;
 
   @media (max-width: ${({ theme }) => theme.bp.sm}) {
@@ -26,11 +25,13 @@ export const Button = styled.button`
   padding: ${({ theme }) => `${theme.space.sm} ${theme.space.lg}`};
   background: ${({ theme }) => theme.color.primary};
   color: ${({ theme }) => theme.color.primaryText};
-  border: none;
+  border: 1px solid transparent;
   border-radius: ${({ theme }) => theme.radius.md};
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
+  font-weight: ${({ theme }) => theme.fontWeight.bold};
+  letter-spacing: -0.005em;
   cursor: pointer;
-  transition: background ${({ theme }) => theme.transition.fast};
+  transition: background ${({ theme }) => theme.transition.fast},
+    color ${({ theme }) => theme.transition.fast};
 
   &:hover:not(:disabled) {
     background: ${({ theme }) => theme.color.primaryHover};
@@ -50,6 +51,15 @@ export const Input = styled.input`
   border: 1px solid ${({ theme }) => theme.color.border};
   border-radius: ${({ theme }) => theme.radius.md};
   color: ${({ theme }) => theme.color.text};
+  transition: border-color ${({ theme }) => theme.transition.fast};
+
+  &:focus {
+    border-color: ${({ theme }) => theme.color.primary};
+  }
+
+  &:disabled {
+    opacity: 0.6;
+  }
 
   &::placeholder {
     color: ${({ theme }) => theme.color.textFaint};
@@ -59,7 +69,11 @@ export const Input = styled.input`
 export const FieldLabel = styled.label`
   display: block;
   margin-bottom: ${({ theme }) => theme.space.xs};
-  font-size: ${({ theme }) => theme.fontSize.sm};
+  font-family: ${({ theme }) => theme.font.mono};
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  font-weight: ${({ theme }) => theme.fontWeight.semibold};
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: ${({ theme }) => theme.color.textMuted};
 `;
 
@@ -71,8 +85,9 @@ export const ErrorText = styled.p`
 
 export const PageTitle = styled.h1`
   font-size: ${({ theme }) => theme.fontSize.xl};
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
-  letter-spacing: -0.01em;
+  font-weight: ${({ theme }) => theme.fontWeight.black};
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
   margin-bottom: ${({ theme }) => theme.space.lg};
 
   @media (max-width: ${({ theme }) => theme.bp.sm}) {
@@ -93,18 +108,34 @@ export const Select = styled.select`
   border: 1px solid ${({ theme }) => theme.color.border};
   border-radius: ${({ theme }) => theme.radius.md};
   color: ${({ theme }) => theme.color.text};
+  transition: border-color ${({ theme }) => theme.transition.fast};
+
+  &:focus {
+    border-color: ${({ theme }) => theme.color.primary};
+  }
+
+  &:disabled {
+    opacity: 0.6;
+  }
   max-width: 100%;
 `;
 
 export const GhostButton = styled(Button)`
   background: transparent;
-  color: ${({ theme }) => theme.color.textMuted};
+  color: ${({ theme }) => theme.color.text};
   border: 1px solid ${({ theme }) => theme.color.border};
+  font-weight: ${({ theme }) => theme.fontWeight.semibold};
 
   &:hover:not(:disabled) {
     background: ${({ theme }) => theme.color.surfaceRaised};
     color: ${({ theme }) => theme.color.text};
   }
+`;
+
+/** Destructive action: outlined in the danger tone. */
+export const DangerButton = styled(GhostButton)`
+  color: ${({ theme }) => theme.color.danger};
+  border-color: ${({ theme }) => theme.color.danger};
 `;
 
 export const Stack = styled.div<{ $gap?: SpaceKey }>`
@@ -149,9 +180,12 @@ export const Badge = styled.span`
   align-items: center;
   gap: ${({ theme }) => theme.space.xs};
   padding: ${({ theme }) => `${theme.space.xxs} ${theme.space.sm}`};
-  border-radius: ${({ theme }) => theme.radius.pill};
+  border-radius: ${({ theme }) => theme.radius.sm};
+  font-family: ${({ theme }) => theme.font.mono};
   font-size: ${({ theme }) => theme.fontSize.xs};
-  font-weight: ${({ theme }) => theme.fontWeight.medium};
+  font-weight: ${({ theme }) => theme.fontWeight.semibold};
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
   background: ${({ theme }) => theme.color.surfaceRaised};
   color: ${({ theme }) => theme.color.textMuted};
 `;
@@ -165,11 +199,12 @@ export const Table = styled.table`
 export const Th = styled.th<{ $align?: "left" | "right" | "center" }>`
   text-align: ${({ $align }) => $align ?? "left"};
   padding: ${({ theme }) => `${theme.space.sm} ${theme.space.md}`};
-  color: ${({ theme }) => theme.color.textFaint};
+  color: ${({ theme }) => theme.color.textMuted};
+  font-family: ${({ theme }) => theme.font.mono};
   font-size: ${({ theme }) => theme.fontSize.xs};
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  font-weight: ${({ theme }) => theme.fontWeight.medium};
+  letter-spacing: 0.06em;
+  font-weight: ${({ theme }) => theme.fontWeight.semibold};
   border-bottom: 1px solid ${({ theme }) => theme.color.border};
   white-space: nowrap;
 
@@ -199,11 +234,19 @@ export const TableScroll = styled.div`
 
 /** Small uppercase heading used at the top of every dashboard card. */
 export const CardTitle = styled.h2`
-  font-size: ${({ theme }) => theme.fontSize.xs};
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
-  color: ${({ theme }) => theme.color.textMuted};
+  font-size: ${({ theme }) => theme.fontSize.sm};
+  font-weight: ${({ theme }) => theme.fontWeight.black};
+  color: ${({ theme }) => theme.color.text};
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: -0.005em;
+`;
+
+/** Money / figures in table cells and lists: mono, tabular. */
+export const Num = styled.span<{ $tone?: "success" | "warning" | "danger" }>`
+  font-family: ${({ theme }) => theme.font.mono};
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: ${({ theme, $tone }) => ($tone ? theme.color[$tone] : "inherit")};
 `;
 
 /** Title on the left, controls / a link on the right. */

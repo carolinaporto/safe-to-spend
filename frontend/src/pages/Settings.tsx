@@ -1,8 +1,17 @@
-import { PencilSimple, Plus, TrashSimple } from "@phosphor-icons/react";
-import { useState } from "react";
+import {
+  CaretLeft,
+  CaretRight,
+  PencilSimple,
+  Plus,
+  TrashSimple,
+} from "@phosphor-icons/react";
+import { Fragment, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import styled from "styled-components";
 
 import { DecimalInput } from "../components/DecimalInput";
+import { LocaleSwitch } from "../components/LocaleSwitch";
+import { ThemeSwitch } from "../components/ThemeSwitch";
 import {
   Badge,
   Button,
@@ -14,6 +23,7 @@ import {
   GhostButton,
   Input,
   Muted,
+  Num,
   PageTitle,
   Row,
   Select,
@@ -23,9 +33,16 @@ import {
   Td,
   Th,
 } from "../components/ui";
-import { ApiError } from "../lib/api";
-import { formatMoney, getBaseCurrency } from "../lib/format";
+import { useT, type TKey } from "../i18n";
+import { errorText, type UiError } from "../i18n/errors";
+import { formatDate, formatMoney, getBaseCurrency } from "../lib/format";
+import { useMe } from "../lib/access";
 import { useMeta } from "../lib/meta";
+import { settingsPath, type SettingsSection } from "../lib/routes";
+import { useMediaQuery } from "../lib/useMediaQuery";
+import { AccessSections } from "./Account";
+import { AdminSections } from "./Admin";
+import { PeopleRegistry } from "./People";
 import { PlanSection } from "./settings/PlanSection";
 import {
   useAccounts,
@@ -61,18 +78,48 @@ const NATURES: CategoryNature[] = [
 
 // Shown next to the nature picker so it's clear which bucket a new category
 // belongs in.
-const NATURE_HELP: Record<CategoryNature, string> = {
-  essential:
-    "Must-pay, no real choice — rent, groceries, transport, utilities, health. Counts toward your monthly pace.",
-  discretionary:
-    "Optional — you could skip it. Restaurants, coffee, clothes, streaming, trips. Counts toward your pace; first thing to cut when money is tight.",
-  setup:
-    "One-time move-in costs — furniture, deposit, electronics. Tracked, but left OUT of the daily allowance so a big week doesn't wreck the number.",
-  fixed:
-    "Bills you pay every month — rent, utilities, subscriptions. In a monthly budget they come off the top, so they never eat into what's left to spend.",
-  fee: "Bank and currency costs — card fees, IOF, FX spread.",
-  income:
-    "Money coming in — funding, salary/stipend, reimbursements, refunds.",
+const NATURE_HELP: Record<CategoryNature, TKey> = {
+  essential: "settings.categories.help.essential",
+  discretionary: "settings.categories.help.discretionary",
+  setup: "settings.categories.help.setup",
+  fixed: "settings.categories.help.fixed",
+  fee: "settings.categories.help.fee",
+  income: "settings.categories.help.income",
+};
+
+const NATURE_LABEL: Record<CategoryNature, TKey> = {
+  essential: "common.nature.essential",
+  discretionary: "common.nature.discretionary",
+  setup: "common.nature.setup",
+  fixed: "common.nature.fixed",
+  fee: "common.nature.fee",
+  income: "common.nature.income",
+};
+
+const ACCOUNT_KINDS = [
+  "checking",
+  "savings",
+  "investment",
+  "credit_card",
+  "cash",
+  "external",
+] as const;
+type AccountKindKey = (typeof ACCOUNT_KINDS)[number];
+const KIND_LABEL: Record<AccountKindKey, TKey> = {
+  checking: "settings.accounts.kinds.checking",
+  savings: "settings.accounts.kinds.savings",
+  investment: "settings.accounts.kinds.investment",
+  credit_card: "settings.accounts.kinds.credit_card",
+  cash: "settings.accounts.kinds.cash",
+  external: "settings.accounts.kinds.external",
+};
+const kindLabel = (k: string) =>
+  k in KIND_LABEL ? KIND_LABEL[k as AccountKindKey] : null;
+
+const FREQ_LABEL: Record<RecurringFrequency, TKey> = {
+  weekly: "settings.recurring.frequencies.weekly",
+  monthly: "settings.recurring.frequencies.monthly",
+  yearly: "settings.recurring.frequencies.yearly",
 };
 
 const Section = styled(Card)`
@@ -97,9 +144,11 @@ const NatureGroup = styled.div`
 `;
 
 const NatureLabel = styled.span<{ $nature: CategoryNature }>`
-  font-size: ${({ theme }) => theme.fontSize.sm};
-  font-weight: ${({ theme }) => theme.fontWeight.medium};
-  text-transform: capitalize;
+  font-family: ${({ theme }) => theme.font.mono};
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  font-weight: ${({ theme }) => theme.fontWeight.bold};
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: ${({ theme, $nature }) => theme.nature[$nature]};
 `;
 
@@ -113,8 +162,7 @@ const NatureHint = styled.p`
 
 const CategoryName = styled.span<{ $archived: boolean }>`
   opacity: ${({ $archived }) => ($archived ? 0.5 : 1)};
-  text-decoration: ${({ $archived }) =>
-    $archived ? "line-through" : "none"};
+  text-decoration: ${({ $archived }) => ($archived ? "line-through" : "none")};
 `;
 
 const ChipButton = styled.button<{ $danger?: boolean }>`
@@ -131,6 +179,54 @@ const ChipButton = styled.button<{ $danger?: boolean }>`
   }
 `;
 
+const PrefRow = styled.div`
+  display: grid;
+  grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr);
+  gap: ${({ theme }) => `${theme.space.sm} ${theme.space.lg}`};
+  align-items: center;
+
+  @media (max-width: ${({ theme }) => theme.bp.sm}) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+`;
+
+const PrefControl = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.space.xs};
+  min-width: 0;
+`;
+
+const Hint = styled.span`
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  color: ${({ theme }) => theme.color.textMuted};
+`;
+
+function AppearanceSection() {
+  const t = useT();
+  return (
+    <Section>
+      <SectionTitle>{t("settings.appearance.title")}</SectionTitle>
+      <PrefRow>
+        <FieldLabel as="span">{t("settings.appearance.theme")}</FieldLabel>
+        <PrefControl>
+          <div>
+            <ThemeSwitch />
+          </div>
+          <Hint>{t("settings.appearance.themeHint")}</Hint>
+        </PrefControl>
+      </PrefRow>
+      <PrefRow>
+        <FieldLabel as="span">{t("common.languageHint")}</FieldLabel>
+        <PrefControl>
+          <LocaleSwitch />
+          <Hint>{t("settings.appearance.languageHint")}</Hint>
+        </PrefControl>
+      </PrefRow>
+    </Section>
+  );
+}
+
 const today = () => new Date().toISOString().slice(0, 10);
 
 const blankAccount = () => ({
@@ -146,12 +242,13 @@ const blankAccount = () => ({
 });
 
 export function AccountsSection() {
+  const t = useT();
   const accounts = useAccounts();
   const people = usePeople();
   const save = useSaveAccount();
   const remove = useDeleteAccount();
   const meta = useMeta();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState(blankAccount);
 
@@ -205,7 +302,7 @@ export function AccountsSection() {
         setDraft(blankAccount());
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not save");
+      setError(err ?? "settings.couldNotSave");
     }
   }
 
@@ -214,24 +311,24 @@ export function AccountsSection() {
     try {
       await remove.mutateAsync(id);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not delete");
+      setError(err ?? "settings.couldNotDelete");
     }
   }
 
   return (
     <Section>
-      <SectionTitle>Accounts</SectionTitle>
+      <SectionTitle>{t("settings.accounts.title")}</SectionTitle>
 
       <TableScroll>
         <Table>
           <thead>
             <tr>
-              <Th>Name</Th>
-              <Th>Institution</Th>
-              <Th>Kind</Th>
-              <Th>Currency</Th>
-              <Th>Balance</Th>
-              <Th>Active</Th>
+              <Th>{t("settings.accounts.name")}</Th>
+              <Th>{t("settings.accounts.institution")}</Th>
+              <Th>{t("settings.accounts.kind")}</Th>
+              <Th>{t("settings.accounts.currency")}</Th>
+              <Th $align="right">{t("settings.accounts.balance")}</Th>
+              <Th>{t("settings.accounts.active")}</Th>
               <Th />
             </tr>
           </thead>
@@ -240,13 +337,23 @@ export function AccountsSection() {
               <tr key={a.id}>
                 <Td>{a.name}</Td>
                 <Td>{a.institution || "—"}</Td>
-                <Td>{a.kind.replace("_", " ")}</Td>
-                <Td>{a.currency}</Td>
-                <Td>{formatMoney(a.balance, a.currency)}</Td>
+                <Td>
+                  {kindLabel(a.kind)
+                    ? t(kindLabel(a.kind) as TKey)
+                    : a.kind.replace("_", " ")}
+                </Td>
+                <Td>
+                  <Num>{a.currency}</Num>
+                </Td>
+                <Td $align="right">
+                  <Num>{formatMoney(a.balance, a.currency)}</Num>
+                </Td>
                 <Td>
                   <input
                     type="checkbox"
-                    aria-label={`${a.name} active`}
+                    aria-label={t("settings.accounts.activeFor", {
+                      name: a.name,
+                    })}
                     checked={a.is_active}
                     onChange={(e) =>
                       save.mutate({ id: a.id, is_active: e.target.checked })
@@ -259,7 +366,9 @@ export function AccountsSection() {
                       type="button"
                       disabled={meta.demo_mode}
                       onClick={() => startEdit(a)}
-                      aria-label={`Edit ${a.name}`}
+                      aria-label={t("settings.accounts.editFor", {
+                        name: a.name,
+                      })}
                     >
                       <PencilSimple size={14} />
                     </GhostButton>
@@ -267,7 +376,9 @@ export function AccountsSection() {
                       type="button"
                       disabled={meta.demo_mode}
                       onClick={() => del(a.id)}
-                      aria-label={`Delete ${a.name}`}
+                      aria-label={t("settings.accounts.deleteFor", {
+                        name: a.name,
+                      })}
                     >
                       <TrashSimple size={14} />
                     </GhostButton>
@@ -280,11 +391,11 @@ export function AccountsSection() {
       </TableScroll>
 
       {editingId !== null && (
-        <strong>Editing account #{editingId}</strong>
+        <strong>{t("settings.accounts.editing", { id: editingId })}</strong>
       )}
       <AddForm onSubmit={submit}>
         <Field>
-          <FieldLabel>Name</FieldLabel>
+          <FieldLabel>{t("settings.accounts.name")}</FieldLabel>
           <Input
             required
             value={draft.name}
@@ -292,7 +403,7 @@ export function AccountsSection() {
           />
         </Field>
         <Field>
-          <FieldLabel>Institution</FieldLabel>
+          <FieldLabel>{t("settings.accounts.institution")}</FieldLabel>
           <Input
             value={draft.institution}
             onChange={(e) =>
@@ -301,23 +412,21 @@ export function AccountsSection() {
           />
         </Field>
         <Field>
-          <FieldLabel>Kind</FieldLabel>
+          <FieldLabel>{t("settings.accounts.kind")}</FieldLabel>
           <Select
             value={draft.kind}
             disabled={editingId !== null}
             onChange={(e) => setDraft({ ...draft, kind: e.target.value })}
           >
-            {["checking", "savings", "investment", "credit_card", "cash", "external"].map(
-              (k) => (
-                <option key={k} value={k}>
-                  {k.replace("_", " ")}
-                </option>
-              ),
-            )}
+            {ACCOUNT_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {t(KIND_LABEL[k])}
+              </option>
+            ))}
           </Select>
         </Field>
         <Field>
-          <FieldLabel>Currency</FieldLabel>
+          <FieldLabel>{t("settings.accounts.currency")}</FieldLabel>
           <Select
             value={draft.currency}
             disabled={editingId !== null}
@@ -328,7 +437,7 @@ export function AccountsSection() {
           </Select>
         </Field>
         <Field>
-          <FieldLabel>Opening balance</FieldLabel>
+          <FieldLabel>{t("settings.accounts.openingBalance")}</FieldLabel>
           <DecimalInput
             value={draft.opening_balance}
             onChange={(e) =>
@@ -337,7 +446,7 @@ export function AccountsSection() {
           />
         </Field>
         <Field>
-          <FieldLabel>Opening date</FieldLabel>
+          <FieldLabel>{t("settings.accounts.openingDate")}</FieldLabel>
           <Input
             type="date"
             value={draft.opening_date}
@@ -349,10 +458,10 @@ export function AccountsSection() {
         {draft.kind === "credit_card" && (
           <>
             <Field>
-              <FieldLabel>Statement closes (day of month)</FieldLabel>
+              <FieldLabel>{t("settings.accounts.statementDay")}</FieldLabel>
               <Input
                 inputMode="numeric"
-                placeholder="e.g. 3"
+                placeholder={t("settings.accounts.egDay", { day: 3 })}
                 value={draft.statement_day}
                 onChange={(e) =>
                   setDraft({ ...draft, statement_day: e.target.value })
@@ -360,10 +469,10 @@ export function AccountsSection() {
               />
             </Field>
             <Field>
-              <FieldLabel>Payment due (day of month)</FieldLabel>
+              <FieldLabel>{t("settings.accounts.dueDay")}</FieldLabel>
               <Input
                 inputMode="numeric"
-                placeholder="e.g. 25"
+                placeholder={t("settings.accounts.egDay", { day: 25 })}
                 value={draft.due_day}
                 onChange={(e) =>
                   setDraft({ ...draft, due_day: e.target.value })
@@ -374,7 +483,7 @@ export function AccountsSection() {
         )}
         {draft.kind === "external" && (
           <Field>
-            <FieldLabel>Owner (whose card)</FieldLabel>
+            <FieldLabel>{t("settings.accounts.owner")}</FieldLabel>
             <Select
               value={draft.owner_person_id}
               onChange={(e) =>
@@ -394,25 +503,28 @@ export function AccountsSection() {
         )}
         <Button type="submit" disabled={save.isPending}>
           <Plus size={16} />{" "}
-          {editingId !== null ? "Save changes" : "Add account"}
+          {editingId !== null
+            ? t("settings.saveChanges")
+            : t("settings.accounts.add")}
         </Button>
         {editingId !== null && (
           <GhostButton type="button" onClick={cancelEdit}>
-            Cancel
+            {t("common.cancel")}
           </GhostButton>
         )}
       </AddForm>
-      {error && <ErrorText>{error}</ErrorText>}
+      {error != null && <ErrorText>{errorText(error)}</ErrorText>}
     </Section>
   );
 }
 
 function CategoriesSection() {
+  const t = useT();
   const categories = useCategories();
   const save = useSaveCategory();
   const remove = useDeleteCategory();
   const meta = useMeta();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
   const [draft, setDraft] = useState({ name: "", nature: "essential" });
 
   async function add(e: React.FormEvent) {
@@ -422,7 +534,7 @@ function CategoriesSection() {
       await save.mutateAsync({ ...draft });
       setDraft({ ...draft, name: "" });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not save");
+      setError(err ?? "settings.couldNotSave");
     }
   }
 
@@ -431,13 +543,13 @@ function CategoriesSection() {
     try {
       await remove.mutateAsync(id);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not delete");
+      setError(err ?? "settings.couldNotDelete");
     }
   }
 
   return (
     <Section>
-      <SectionTitle>Categories</SectionTitle>
+      <SectionTitle>{t("settings.categories.title")}</SectionTitle>
       <Stack $gap="md">
         {NATURES.map((nature) => {
           const inNature = (categories.data ?? []).filter(
@@ -446,8 +558,10 @@ function CategoriesSection() {
           if (inNature.length === 0) return null;
           return (
             <NatureGroup key={nature}>
-              <NatureLabel $nature={nature}>{nature}</NatureLabel>
-              <NatureHint>{NATURE_HELP[nature]}</NatureHint>
+              <NatureLabel $nature={nature}>
+                {t(NATURE_LABEL[nature])}
+              </NatureLabel>
+              <NatureHint>{t(NATURE_HELP[nature])}</NatureHint>
               <Row $gap="sm">
                 {inNature.map((c) => (
                   <Badge key={c.id}>
@@ -456,7 +570,9 @@ function CategoriesSection() {
                     </CategoryName>
                     <ChipButton
                       type="button"
-                      aria-label={`Toggle archive ${c.name}`}
+                      aria-label={t("settings.categories.toggleArchive", {
+                        name: c.name,
+                      })}
                       onClick={() =>
                         save.mutate({
                           id: c.id,
@@ -464,13 +580,17 @@ function CategoriesSection() {
                         })
                       }
                     >
-                      {c.is_archived ? "restore" : "archive"}
+                      {c.is_archived
+                        ? t("settings.categories.restore")
+                        : t("settings.categories.archive")}
                     </ChipButton>
                     {!meta.demo_mode && (
                       <ChipButton
                         type="button"
                         $danger
-                        aria-label={`Delete ${c.name}`}
+                        aria-label={t("settings.categories.deleteFor", {
+                          name: c.name,
+                        })}
                         onClick={() => del(c.id)}
                       >
                         ×
@@ -486,7 +606,7 @@ function CategoriesSection() {
 
       <AddForm onSubmit={add}>
         <Field>
-          <FieldLabel>Name</FieldLabel>
+          <FieldLabel>{t("settings.categories.name")}</FieldLabel>
           <Input
             required
             value={draft.name}
@@ -494,37 +614,38 @@ function CategoriesSection() {
           />
         </Field>
         <Field>
-          <FieldLabel>Nature</FieldLabel>
+          <FieldLabel>{t("settings.categories.nature")}</FieldLabel>
           <Select
             value={draft.nature}
             onChange={(e) => setDraft({ ...draft, nature: e.target.value })}
           >
             {NATURES.map((n) => (
               <option key={n} value={n}>
-                {n}
+                {t(NATURE_LABEL[n])}
               </option>
             ))}
           </Select>
         </Field>
         <Button type="submit" disabled={save.isPending}>
-          <Plus size={16} /> Add category
+          <Plus size={16} /> {t("settings.categories.add")}
         </Button>
         <NatureHint>
-          {NATURE_HELP[draft.nature as CategoryNature]}
+          {t(NATURE_HELP[draft.nature as CategoryNature])}
         </NatureHint>
       </AddForm>
-      {error && <ErrorText>{error}</ErrorText>}
+      {error != null && <ErrorText>{errorText(error)}</ErrorText>}
     </Section>
   );
 }
 
 function MerchantRulesSection() {
+  const t = useT();
   const rules = useMerchantRules();
   const categories = useCategories();
   const save = useSaveMerchantRule();
   const remove = useDeleteMerchantRule();
   const meta = useMeta();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
   const [draft, setDraft] = useState({
     pattern: "",
     match_type: "contains",
@@ -550,45 +671,54 @@ function MerchantRulesSection() {
       });
       setDraft({ ...draft, pattern: "", merchant_clean: "" });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not save");
+      setError(err ?? "settings.couldNotSave");
     }
   }
 
   return (
     <Section>
-      <SectionTitle>Merchant rules</SectionTitle>
-      <Muted>
-        Applied during import (highest priority first) to set a category and a
-        clean name from the raw merchant string.
-      </Muted>
+      <SectionTitle>{t("settings.merchant.title")}</SectionTitle>
+      <Muted>{t("settings.merchant.intro")}</Muted>
 
       <TableScroll>
         <Table>
           <thead>
             <tr>
-              <Th>Pattern</Th>
-              <Th>Match</Th>
-              <Th>Category</Th>
-              <Th>Clean name</Th>
-              <Th>Priority</Th>
-              <Th>Hits</Th>
+              <Th>{t("settings.merchant.pattern")}</Th>
+              <Th>{t("settings.merchant.match")}</Th>
+              <Th>{t("settings.merchant.category")}</Th>
+              <Th>{t("settings.merchant.cleanName")}</Th>
+              <Th $align="right">{t("settings.merchant.priority")}</Th>
+              <Th $align="right">{t("settings.merchant.hits")}</Th>
               <Th />
             </tr>
           </thead>
           <tbody>
             {(rules.data ?? []).map((r) => (
               <tr key={r.id}>
-                <Td>{r.pattern}</Td>
-                <Td>{r.match_type}</Td>
+                <Td>
+                  <Num>{r.pattern}</Num>
+                </Td>
+                <Td>
+                  {r.match_type === "regex"
+                    ? t("settings.merchant.regex")
+                    : t("settings.merchant.contains")}
+                </Td>
                 <Td>{r.category_id ? catName.get(r.category_id) : "—"}</Td>
                 <Td>{r.merchant_clean || "—"}</Td>
-                <Td>{r.priority}</Td>
-                <Td>{r.hit_count}</Td>
+                <Td $align="right">
+                  <Num>{r.priority}</Num>
+                </Td>
+                <Td $align="right">
+                  <Num>{r.hit_count}</Num>
+                </Td>
                 <Td>
                   <GhostButton
                     type="button"
                     disabled={meta.demo_mode}
-                    aria-label={`Delete rule ${r.pattern}`}
+                    aria-label={t("settings.merchant.deleteFor", {
+                      pattern: r.pattern,
+                    })}
                     onClick={() => remove.mutate(r.id)}
                   >
                     <TrashSimple size={14} />
@@ -603,7 +733,7 @@ function MerchantRulesSection() {
       {!meta.demo_mode && (
         <AddForm onSubmit={add}>
           <Field>
-            <FieldLabel>Pattern</FieldLabel>
+            <FieldLabel>{t("settings.merchant.pattern")}</FieldLabel>
             <Input
               required
               value={draft.pattern}
@@ -611,19 +741,21 @@ function MerchantRulesSection() {
             />
           </Field>
           <Field>
-            <FieldLabel>Match</FieldLabel>
+            <FieldLabel>{t("settings.merchant.match")}</FieldLabel>
             <Select
               value={draft.match_type}
               onChange={(e) =>
                 setDraft({ ...draft, match_type: e.target.value })
               }
             >
-              <option value="contains">contains</option>
-              <option value="regex">regex</option>
+              <option value="contains">
+                {t("settings.merchant.contains")}
+              </option>
+              <option value="regex">{t("settings.merchant.regex")}</option>
             </Select>
           </Field>
           <Field>
-            <FieldLabel>Category</FieldLabel>
+            <FieldLabel>{t("settings.merchant.category")}</FieldLabel>
             <Select
               value={draft.category_id}
               onChange={(e) =>
@@ -641,7 +773,7 @@ function MerchantRulesSection() {
             </Select>
           </Field>
           <Field>
-            <FieldLabel>Clean name</FieldLabel>
+            <FieldLabel>{t("settings.merchant.cleanName")}</FieldLabel>
             <Input
               value={draft.merchant_clean}
               onChange={(e) =>
@@ -650,7 +782,7 @@ function MerchantRulesSection() {
             />
           </Field>
           <Field>
-            <FieldLabel>Priority</FieldLabel>
+            <FieldLabel>{t("settings.merchant.priority")}</FieldLabel>
             <Input
               inputMode="numeric"
               value={draft.priority}
@@ -658,11 +790,11 @@ function MerchantRulesSection() {
             />
           </Field>
           <Button type="submit" disabled={save.isPending}>
-            <Plus size={16} /> Add rule
+            <Plus size={16} /> {t("settings.merchant.add")}
           </Button>
         </AddForm>
       )}
-      {error && <ErrorText>{error}</ErrorText>}
+      {error != null && <ErrorText>{errorText(error)}</ErrorText>}
     </Section>
   );
 }
@@ -670,6 +802,7 @@ function MerchantRulesSection() {
 const FREQUENCIES: RecurringFrequency[] = ["weekly", "monthly", "yearly"];
 
 function RecurringRulesSection() {
+  const t = useT();
   const rules = useRecurringRules();
   const accounts = useAccounts();
   const categories = useCategories();
@@ -677,7 +810,7 @@ function RecurringRulesSection() {
   const remove = useDeleteRecurringRule();
   const run = useRunRecurringRule();
   const meta = useMeta();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState({
     name: "",
@@ -753,30 +886,25 @@ function RecurringRulesSection() {
         setDraft({ ...draft, name: "", amount: "" });
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not save");
+      setError(err ?? "settings.couldNotSave");
     }
   }
 
   return (
     <Section>
-      <SectionTitle>Recurring rules</SectionTitle>
-      <Muted>
-        Templates that generate transactions on a schedule. A daily job
-        creates any that have come due; “Run now” catches one up immediately.
-        Expense rules are reserved from your monthly budget for every month
-        left in the plan — edit the amount whenever it changes.
-      </Muted>
+      <SectionTitle>{t("settings.recurring.title")}</SectionTitle>
+      <Muted>{t("settings.recurring.intro")}</Muted>
 
       <TableScroll>
         <Table>
           <thead>
             <tr>
-              <Th>Name</Th>
-              <Th>Account</Th>
-              <Th>Category</Th>
-              <Th $align="right">Amount</Th>
-              <Th>Every</Th>
-              <Th>Last run</Th>
+              <Th>{t("settings.recurring.name")}</Th>
+              <Th>{t("settings.recurring.account")}</Th>
+              <Th>{t("settings.recurring.category")}</Th>
+              <Th $align="right">{t("settings.recurring.amount")}</Th>
+              <Th>{t("settings.recurring.every")}</Th>
+              <Th>{t("settings.recurring.lastRun")}</Th>
               <Th />
             </tr>
           </thead>
@@ -785,23 +913,35 @@ function RecurringRulesSection() {
               <tr key={r.id}>
                 <Td>
                   {r.name}
-                  {r.is_income ? " (income)" : ""}
+                  {r.is_income ? ` ${t("settings.recurring.incomeTag")}` : ""}
                 </Td>
                 <Td>{accountName.get(r.account_id) ?? "—"}</Td>
                 <Td>{r.category_id ? catName.get(r.category_id) : "—"}</Td>
-                <Td $align="right">{formatMoney(r.amount, r.currency)}</Td>
+                <Td $align="right">
+                  <Num>{formatMoney(r.amount, r.currency)}</Num>
+                </Td>
                 <Td>
                   {r.frequency === "monthly"
-                    ? `month · day ${r.day_of_month}`
-                    : r.frequency}
+                    ? t("settings.recurring.monthlyDay", {
+                        day: r.day_of_month,
+                      })
+                    : t(FREQ_LABEL[r.frequency])}
                 </Td>
-                <Td>{r.last_generated_date ?? "never"}</Td>
+                <Td>
+                  {r.last_generated_date ? (
+                    <Num>{formatDate(r.last_generated_date)}</Num>
+                  ) : (
+                    t("settings.recurring.never")
+                  )}
+                </Td>
                 <Td>
                   {!meta.demo_mode && (
                     <Row $gap="sm">
                       <GhostButton
                         type="button"
-                        aria-label={`Edit ${r.name}`}
+                        aria-label={t("settings.recurring.editFor", {
+                          name: r.name,
+                        })}
                         onClick={() => startEdit(r)}
                       >
                         <PencilSimple size={14} />
@@ -811,11 +951,13 @@ function RecurringRulesSection() {
                         onClick={() => run.mutate(r.id)}
                         disabled={run.isPending}
                       >
-                        Run now
+                        {t("settings.recurring.runNow")}
                       </GhostButton>
                       <GhostButton
                         type="button"
-                        aria-label={`Delete ${r.name}`}
+                        aria-label={t("settings.recurring.deleteFor", {
+                          name: r.name,
+                        })}
                         onClick={() => remove.mutate(r.id)}
                       >
                         <TrashSimple size={14} />
@@ -829,11 +971,13 @@ function RecurringRulesSection() {
         </Table>
       </TableScroll>
 
-      {editingId !== null && <strong>Editing rule #{editingId}</strong>}
+      {editingId !== null && (
+        <strong>{t("settings.recurring.editing", { id: editingId })}</strong>
+      )}
       {!meta.demo_mode && (
         <AddForm onSubmit={submit}>
           <Field>
-            <FieldLabel>Name</FieldLabel>
+            <FieldLabel>{t("settings.recurring.name")}</FieldLabel>
             <Input
               required
               value={draft.name}
@@ -841,7 +985,7 @@ function RecurringRulesSection() {
             />
           </Field>
           <Field>
-            <FieldLabel>Account</FieldLabel>
+            <FieldLabel>{t("settings.recurring.account")}</FieldLabel>
             <Select
               required
               value={draft.account_id}
@@ -849,7 +993,7 @@ function RecurringRulesSection() {
                 setDraft({ ...draft, account_id: e.target.value })
               }
             >
-              <option value="">Select…</option>
+              <option value="">{t("common.select")}</option>
               {(accounts.data ?? []).map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
@@ -858,7 +1002,7 @@ function RecurringRulesSection() {
             </Select>
           </Field>
           <Field>
-            <FieldLabel>Category</FieldLabel>
+            <FieldLabel>{t("settings.recurring.category")}</FieldLabel>
             <Select
               value={draft.category_id}
               onChange={(e) =>
@@ -876,7 +1020,7 @@ function RecurringRulesSection() {
             </Select>
           </Field>
           <Field>
-            <FieldLabel>Amount</FieldLabel>
+            <FieldLabel>{t("settings.recurring.amount")}</FieldLabel>
             <DecimalInput
               required
               value={draft.amount}
@@ -884,7 +1028,7 @@ function RecurringRulesSection() {
             />
           </Field>
           <Field>
-            <FieldLabel>Currency</FieldLabel>
+            <FieldLabel>{t("settings.recurring.currency")}</FieldLabel>
             <Select
               value={draft.currency}
               onChange={(e) => setDraft({ ...draft, currency: e.target.value })}
@@ -894,7 +1038,7 @@ function RecurringRulesSection() {
             </Select>
           </Field>
           <Field>
-            <FieldLabel>Frequency</FieldLabel>
+            <FieldLabel>{t("settings.recurring.frequency")}</FieldLabel>
             <Select
               value={draft.frequency}
               onChange={(e) =>
@@ -903,13 +1047,13 @@ function RecurringRulesSection() {
             >
               {FREQUENCIES.map((f) => (
                 <option key={f} value={f}>
-                  {f}
+                  {t(FREQ_LABEL[f])}
                 </option>
               ))}
             </Select>
           </Field>
           <Field>
-            <FieldLabel>Day of month</FieldLabel>
+            <FieldLabel>{t("settings.recurring.dayOfMonth")}</FieldLabel>
             <Input
               inputMode="numeric"
               value={draft.day_of_month}
@@ -919,7 +1063,7 @@ function RecurringRulesSection() {
             />
           </Field>
           <Field>
-            <FieldLabel>Start date</FieldLabel>
+            <FieldLabel>{t("settings.recurring.startDate")}</FieldLabel>
             <Input
               type="date"
               value={draft.start_date}
@@ -929,42 +1073,307 @@ function RecurringRulesSection() {
             />
           </Field>
           <Field>
-            <FieldLabel>Kind</FieldLabel>
+            <FieldLabel>{t("settings.recurring.kind")}</FieldLabel>
             <Select
               value={draft.is_income ? "income" : "expense"}
               onChange={(e) =>
                 setDraft({ ...draft, is_income: e.target.value === "income" })
               }
             >
-              <option value="expense">expense</option>
-              <option value="income">income</option>
+              <option value="expense">{t("settings.recurring.expense")}</option>
+              <option value="income">{t("settings.recurring.income")}</option>
             </Select>
           </Field>
           <Button type="submit" disabled={save.isPending}>
             <Plus size={16} />{" "}
-            {editingId !== null ? "Save changes" : "Add rule"}
+            {editingId !== null
+              ? t("settings.saveChanges")
+              : t("settings.recurring.add")}
           </Button>
           {editingId !== null && (
             <GhostButton type="button" onClick={cancelEdit}>
-              Cancel
+              {t("common.cancel")}
             </GhostButton>
           )}
         </AddForm>
       )}
-      {error && <ErrorText>{error}</ErrorText>}
+      {error != null && <ErrorText>{errorText(error)}</ErrorText>}
     </Section>
   );
 }
 
+type SectionDef = {
+  id: SettingsSection;
+  group: "use" | "prefs" | "access" | "admin";
+};
+
+const SECTIONS: SectionDef[] = [
+  { id: "plan", group: "use" },
+  { id: "accounts", group: "use" },
+  { id: "recurring", group: "use" },
+  { id: "categories", group: "use" },
+  { id: "rules", group: "use" },
+  { id: "people", group: "use" },
+  { id: "appearance", group: "prefs" },
+  { id: "access", group: "access" },
+  { id: "admin", group: "admin" },
+];
+
+const GROUPS = ["use", "prefs", "access", "admin"] as const;
+
+function SectionBody({ id }: { id: SettingsSection }) {
+  switch (id) {
+    case "plan":
+      return <PlanSection />;
+    case "accounts":
+      return <AccountsSection />;
+    case "recurring":
+      return <RecurringRulesSection />;
+    case "categories":
+      return <CategoriesSection />;
+    case "rules":
+      return <MerchantRulesSection />;
+    case "people":
+      return <PeopleRegistry />;
+    case "appearance":
+      return <AppearanceSection />;
+    case "access":
+      return <AccessSections />;
+    case "admin":
+      return <AdminSections />;
+  }
+}
+
+/* ------------------------------------------------------------ layout */
+
+const Layout = styled.div`
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 55rem);
+  gap: ${({ theme }) => theme.space.lg};
+  align-items: start;
+
+  @media (min-width: ${({ theme }) => theme.bp.xxl}) {
+    grid-template-columns: 16rem minmax(0, 55rem) 22rem;
+  }
+
+  @media (max-width: calc(${({ theme }) => theme.bp.md} - 0.02px)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+`;
+
+const Menu = styled.nav`
+  position: sticky;
+  top: calc(
+    ${({ theme }) => theme.layout.topNavHeight} +
+      ${({ theme }) => theme.space.lg}
+  );
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: ${({ theme }) => theme.space.sm};
+  background: ${({ theme }) => theme.color.surface};
+  border: 1px solid ${({ theme }) => theme.color.borderSoft};
+  border-radius: ${({ theme }) => theme.radius.lg};
+
+  @media (max-width: calc(${({ theme }) => theme.bp.md} - 0.02px)) {
+    position: static;
+    padding: 0;
+    gap: 0;
+    background: none;
+    border: none;
+  }
+`;
+
+const GroupLabel = styled.span`
+  font-family: ${({ theme }) => theme.font.mono};
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  font-weight: ${({ theme }) => theme.fontWeight.semibold};
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: ${({ theme }) => theme.color.textMuted};
+  padding: ${({ theme }) => `${theme.space.md} ${theme.space.sm} ${theme.space.xs}`};
+
+  &:first-child {
+    padding-top: ${({ theme }) => theme.space.xs};
+  }
+
+  @media (max-width: calc(${({ theme }) => theme.bp.md} - 0.02px)) {
+    padding: ${({ theme }) => `${theme.space.lg} 0 ${theme.space.sm}`};
+  }
+`;
+
+const MenuLink = styled(Link)`
+  display: block;
+  padding: ${({ theme }) => `${theme.space.sm} ${theme.space.sm}`};
+  border-radius: ${({ theme }) => theme.radius.md};
+  color: ${({ theme }) => theme.color.textMuted};
+  font-size: ${({ theme }) => theme.fontSize.sm};
+  text-decoration: none;
+
+  &:hover {
+    color: ${({ theme }) => theme.color.text};
+    background: ${({ theme }) => theme.color.surfaceRaised};
+  }
+
+  &[aria-current="page"] {
+    color: ${({ theme }) => theme.color.text};
+    font-weight: ${({ theme }) => theme.fontWeight.bold};
+    background: ${({ theme }) => theme.color.surfaceRaised};
+    box-shadow: inset 3px 0 0 ${({ theme }) => theme.color.primary};
+  }
+
+  small {
+    display: none;
+  }
+
+  /* On a phone the menu is the page: full-width rows with a hint. */
+  @media (max-width: calc(${({ theme }) => theme.bp.md} - 0.02px)) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: ${({ theme }) => theme.space.md};
+    padding: ${({ theme }) => `${theme.space.md} ${theme.space.md}`};
+    background: ${({ theme }) => theme.color.surface};
+    border: 1px solid ${({ theme }) => theme.color.borderSoft};
+    border-radius: 0;
+    color: ${({ theme }) => theme.color.text};
+    font-size: ${({ theme }) => theme.fontSize.md};
+
+    & + & {
+      border-top: none;
+    }
+
+    small {
+      display: block;
+      margin-top: 2px;
+      font-size: ${({ theme }) => theme.fontSize.xs};
+      color: ${({ theme }) => theme.color.textMuted};
+    }
+  }
+`;
+
+const Chevron = styled(CaretRight)`
+  display: none;
+  flex: none;
+  color: ${({ theme }) => theme.color.textMuted};
+
+  @media (max-width: calc(${({ theme }) => theme.bp.md} - 0.02px)) {
+    display: block;
+  }
+`;
+
+const BackLink = styled(Link)`
+  display: inline-flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.xs};
+  color: ${({ theme }) => theme.color.textMuted};
+  font-size: ${({ theme }) => theme.fontSize.sm};
+  text-decoration: none;
+
+  &:hover {
+    color: ${({ theme }) => theme.color.text};
+  }
+`;
+
+const Help = styled.aside`
+  position: sticky;
+  top: calc(
+    ${({ theme }) => theme.layout.topNavHeight} +
+      ${({ theme }) => theme.space.lg}
+  );
+  display: none;
+
+  @media (min-width: ${({ theme }) => theme.bp.xxl}) {
+    display: block;
+  }
+
+  p {
+    font-size: ${({ theme }) => theme.fontSize.sm};
+    line-height: 1.6;
+    color: ${({ theme }) => theme.color.textMuted};
+    max-width: 65ch;
+  }
+`;
+
 export function Settings() {
+  const t = useT();
+  const me = useMe();
+  const [params] = useSearchParams();
+  const phone = useMediaQuery(`(max-width: ${MD_PX - 0.02}px)`);
+
+  const isAdmin = !!me.data?.is_admin;
+  const sections = SECTIONS.filter((s) => s.id !== "admin" || isAdmin);
+  const raw = params.get("section");
+  const requested = sections.find((s) => s.id === raw)?.id ?? null;
+  // Admin is only reachable by admins: anyone else (or a typo) gets Plano.
+  const current: SettingsSection | null = requested ?? (phone ? null : "plan");
+
+  const menu = (
+    <Menu aria-label={t("settings.menu.label")}>
+      {GROUPS.map((g) => {
+        const items = sections.filter((s) => s.group === g);
+        if (items.length === 0) return null;
+        return (
+          <Fragment key={g}>
+            <GroupLabel>{t(`settings.menu.groups.${g}`)}</GroupLabel>
+            {items.map((s) => (
+              <MenuLink
+                key={s.id}
+                to={settingsPath(s.id)}
+                aria-current={current === s.id ? "page" : undefined}
+              >
+                <span>
+                  {t(`settings.menu.sections.${s.id}`)}
+                  <small>{t(`settings.menu.hints.${s.id}`)}</small>
+                </span>
+                <Chevron size={16} aria-hidden />
+              </MenuLink>
+            ))}
+          </Fragment>
+        );
+      })}
+    </Menu>
+  );
+
+  // Phone, no section: the menu is the page.
+  if (phone && current === null) {
+    return (
+      <Stack $gap="lg">
+        <PageTitle>{t("settings.title")}</PageTitle>
+        {menu}
+      </Stack>
+    );
+  }
+
+  const section = current ?? "plan";
   return (
-    <Stack $gap="xl">
-      <PageTitle>Settings</PageTitle>
-      <PlanSection />
-      <AccountsSection />
-      <RecurringRulesSection />
-      <CategoriesSection />
-      <MerchantRulesSection />
+    <Stack $gap="lg">
+      {phone ? (
+        <BackLink to={settingsPath()}>
+          <CaretLeft size={14} aria-hidden /> {t("settings.menu.back")}
+        </BackLink>
+      ) : (
+        <PageTitle>{t("settings.title")}</PageTitle>
+      )}
+      <Layout>
+        {!phone && menu}
+        <Stack $gap="xl">
+          <SectionBody id={section} />
+        </Stack>
+        {!phone && (
+          <Help>
+            <Section>
+              <SectionTitle>
+                {t(`settings.menu.sections.${section}`)}
+              </SectionTitle>
+              <p>{t(`settings.menu.help.${section}`)}</p>
+            </Section>
+          </Help>
+        )}
+      </Layout>
     </Stack>
   );
 }
+
+// theme.bp.md is 48em; media queries in JS need pixels.
+const MD_PX = 48 * 16;

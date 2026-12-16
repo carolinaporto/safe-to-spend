@@ -6,19 +6,21 @@ import {
   AuthBox,
   AuthForm,
   AuthHeading,
+  AuthMasthead,
   AuthScreen,
   AuthSub,
 } from "../components/AuthCard";
 import { useToast } from "../components/Toast";
 import { Button, ErrorText, FieldLabel, Input, Muted } from "../components/ui";
-import { acceptInvite, passwordProblem, useInviteInfo } from "../lib/access";
-import { ApiError } from "../lib/api";
+import { useT } from "../i18n";
+import {errorMessage, errorText, type UiError } from "../i18n/errors";
+import {
+  acceptInvite,
+  PASSWORD_MIN_LENGTH,
+  passwordProblem,
+  useInviteInfo,
+} from "../lib/access";
 import { formatDate } from "../lib/format";
-
-function linkError(err: unknown): string {
-  if (err instanceof ApiError && err.status !== 0) return err.message;
-  return "Could not reach the server";
-}
 
 export function AcceptInvite() {
   const { token = "" } = useParams();
@@ -26,12 +28,13 @@ export function AcceptInvite() {
   const { signInWithToken } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
+  const t = useT();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
   const [busy, setBusy] = useState(false);
 
   // Prefill from the invite once it has loaded.
@@ -45,7 +48,7 @@ export function AcceptInvite() {
     e.preventDefault();
     const problem = passwordProblem(password, confirm);
     if (problem) {
-      setError(problem);
+      setError({ key: problem, params: { min: PASSWORD_MIN_LENGTH } });
       return;
     }
     setBusy(true);
@@ -53,10 +56,10 @@ export function AcceptInvite() {
     try {
       const res = await acceptInvite({ token, name, email, password });
       signInWithToken(res.access_token);
-      toast.success("Welcome! Your account is ready");
+      toast.success(t("auth.welcome"));
       navigate("/", { replace: true });
     } catch (err) {
-      setError(linkError(err));
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -66,7 +69,7 @@ export function AcceptInvite() {
     return (
       <AuthScreen>
         <AuthBox>
-          <Muted>Checking your invite…</Muted>
+          <Muted>{t("auth.checkingInvite")}</Muted>
         </AuthBox>
       </AuthScreen>
     );
@@ -76,9 +79,10 @@ export function AcceptInvite() {
     return (
       <AuthScreen>
         <AuthBox>
-          <AuthHeading>Invite unavailable</AuthHeading>
-          <AuthSub>{linkError(info.error)}</AuthSub>
-          <Muted>Ask the person who invited you for a new link.</Muted>
+          <AuthMasthead />
+          <AuthHeading>{t("auth.inviteUnavailable")}</AuthHeading>
+          <AuthSub>{errorMessage(info.error)}</AuthSub>
+          <Muted>{t("auth.askNewInvite")}</Muted>
         </AuthBox>
       </AuthScreen>
     );
@@ -89,14 +93,14 @@ export function AcceptInvite() {
   return (
     <AuthScreen>
       <AuthBox>
-        <AuthHeading>Create your account</AuthHeading>
+        <AuthMasthead />
+        <AuthHeading>{t("auth.createAccount")}</AuthHeading>
         <AuthSub>
-          You've been invited to safe-to-spend. This invite works once and
-          expires on {formatDate(info.data.expires_at)}.
+          {t("auth.inviteSub", { date: formatDate(info.data.expires_at) })}
         </AuthSub>
         <AuthForm onSubmit={onSubmit}>
           <div>
-            <FieldLabel htmlFor="name">Name</FieldLabel>
+            <FieldLabel htmlFor="name">{t("auth.name")}</FieldLabel>
             <Input
               id="name"
               autoComplete="name"
@@ -107,7 +111,7 @@ export function AcceptInvite() {
             />
           </div>
           <div>
-            <FieldLabel htmlFor="email">Email</FieldLabel>
+            <FieldLabel htmlFor="email">{t("auth.email")}</FieldLabel>
             <Input
               id="email"
               type="email"
@@ -119,7 +123,7 @@ export function AcceptInvite() {
             />
           </div>
           <div>
-            <FieldLabel htmlFor="password">Password</FieldLabel>
+            <FieldLabel htmlFor="password">{t("auth.password")}</FieldLabel>
             <Input
               id="password"
               type="password"
@@ -129,7 +133,7 @@ export function AcceptInvite() {
             />
           </div>
           <div>
-            <FieldLabel htmlFor="confirm">Repeat password</FieldLabel>
+            <FieldLabel htmlFor="confirm">{t("auth.repeatPassword")}</FieldLabel>
             <Input
               id="confirm"
               type="password"
@@ -142,9 +146,9 @@ export function AcceptInvite() {
             type="submit"
             disabled={busy || !name.trim() || !email || !password || !confirm}
           >
-            {busy ? "Creating account…" : "Create account"}
+            {busy ? t("auth.creatingAccount") : t("auth.createAccountButton")}
           </Button>
-          {error && <ErrorText>{error}</ErrorText>}
+          {error != null && <ErrorText role="alert">{errorText(error)}</ErrorText>}
         </AuthForm>
       </AuthBox>
     </AuthScreen>

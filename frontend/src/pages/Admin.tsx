@@ -33,8 +33,9 @@ import {
   useRevokeInvite,
   useRevokePasswordReset,
 } from "../lib/access";
-import { ApiError } from "../lib/api";
-import { formatDate } from "../lib/format";
+import { useT } from "../i18n";
+import { errorText, type UiError } from "../i18n/errors";
+import { formatDate, formatDateTime } from "../lib/format";
 import { useMeta } from "../lib/meta";
 
 const Section = styled(Card)`
@@ -43,14 +44,14 @@ const Section = styled(Card)`
   gap: ${({ theme }) => theme.space.lg};
 `;
 
+// pending = still open (plain), used = done (success), expired/revoked = dead.
 const StatusBadge = styled(Badge)<{ $status: LinkStatus }>`
   color: ${({ theme, $status }) =>
     $status === "pending"
-      ? theme.color.primary
+      ? theme.color.text
       : $status === "used"
         ? theme.color.success
         : theme.color.textMuted};
-  text-transform: capitalize;
 `;
 
 const TextButton = styled.button<{ $danger?: boolean }>`
@@ -77,30 +78,18 @@ const Small = styled.span`
 
 const EXPIRY_CHOICES = [1, 3, 7, 14, 30];
 
-function when(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
-}
-
-function errorText(err: unknown): string {
-  return err instanceof ApiError && err.status !== 0
-    ? err.message
-    : "Could not reach the server";
-}
+const when = formatDateTime;
 
 function UsersSection({ disabled }: { disabled: boolean }) {
   const users = useAdminUsers();
   const createReset = useCreatePasswordReset();
   const toast = useToast();
+  const t = useT();
   const [link, setLink] = useState<{ email: string; url: string } | null>(null);
 
   async function issueReset(id: number, email: string) {
     if (
-      !window.confirm(
-        `Create a password-reset link for ${email}? Any earlier reset link for this user stops working.`,
-      )
+      !window.confirm(t("admin.confirmReset", { email }))
     )
       return;
     try {
@@ -113,9 +102,12 @@ function UsersSection({ disabled }: { disabled: boolean }) {
 
   return (
     <Section>
-      <CardTitle>Users</CardTitle>
+      <CardTitle>{t("admin.users")}</CardTitle>
       {link && (
-        <CopyLink label={`Reset link for ${link.email}`} url={link.url} />
+        <CopyLink
+          label={t("admin.resetLinkFor", { email: link.email })}
+          url={link.url}
+        />
       )}
       {users.isError ? (
         <ErrorText>{errorText(users.error)}</ErrorText>
@@ -124,10 +116,10 @@ function UsersSection({ disabled }: { disabled: boolean }) {
           <Table>
             <thead>
               <tr>
-                <Th>Name</Th>
-                <Th>Email</Th>
-                <Th>Joined</Th>
-                <Th $align="right">Password</Th>
+                <Th>{t("admin.name")}</Th>
+                <Th>{t("admin.email")}</Th>
+                <Th>{t("admin.joined")}</Th>
+                <Th $align="right">{t("admin.password")}</Th>
               </tr>
             </thead>
             <tbody>
@@ -135,7 +127,7 @@ function UsersSection({ disabled }: { disabled: boolean }) {
                 <tr key={u.id}>
                   <Td>
                     {u.name || "—"}
-                    {u.is_admin && <Small>admin</Small>}
+                    {u.is_admin && <Small>{t("admin.adminTag")}</Small>}
                   </Td>
                   <Td>{u.email}</Td>
                   <Td>{formatDate(u.created_at)}</Td>
@@ -145,7 +137,7 @@ function UsersSection({ disabled }: { disabled: boolean }) {
                       disabled={disabled || createReset.isPending}
                       onClick={() => issueReset(u.id, u.email)}
                     >
-                      Reset link
+                      {t("admin.resetLink")}
                     </TextButton>
                   </Td>
                 </tr>
@@ -163,10 +155,11 @@ function InvitesSection({ disabled }: { disabled: boolean }) {
   const create = useCreateInvite();
   const revoke = useRevokeInvite();
   const toast = useToast();
+  const t = useT();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [days, setDays] = useState(7);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
   const [link, setLink] = useState<{ label: string; url: string } | null>(null);
 
   async function onSubmit(e: FormEvent) {
@@ -180,21 +173,21 @@ function InvitesSection({ disabled }: { disabled: boolean }) {
       });
       const who = res.invite.name || res.invite.email;
       setLink({
-        label: who ? `Invite link for ${who}` : "Invite link",
+        label: who ? t("admin.inviteLinkFor", { who }) : t("admin.inviteLink"),
         url: linkUrl(res.path),
       });
       setName("");
       setEmail("");
     } catch (err) {
-      setError(errorText(err));
+      setError(err);
     }
   }
 
   async function onRevoke(id: number) {
-    if (!window.confirm("Revoke this invite? The link stops working.")) return;
+    if (!window.confirm(t("admin.confirmRevokeInvite"))) return;
     try {
       await revoke.mutateAsync(id);
-      toast.success("Invite revoked");
+      toast.success(t("admin.inviteRevoked"));
     } catch (err) {
       toast.error(errorText(err));
     }
@@ -202,14 +195,11 @@ function InvitesSection({ disabled }: { disabled: boolean }) {
 
   return (
     <Section>
-      <CardTitle>Invites</CardTitle>
-      <Muted>
-        Each link creates one account and then stops working. Leave the email
-        empty to let the person choose it.
-      </Muted>
+      <CardTitle>{t("admin.invites")}</CardTitle>
+      <Muted>{t("admin.invitesHint")}</Muted>
       <FormGrid as="form" onSubmit={onSubmit} $min="11rem">
         <Field>
-          <FieldLabel htmlFor="invite-name">Name</FieldLabel>
+          <FieldLabel htmlFor="invite-name">{t("admin.name")}</FieldLabel>
           <Input
             id="invite-name"
             maxLength={120}
@@ -218,7 +208,7 @@ function InvitesSection({ disabled }: { disabled: boolean }) {
           />
         </Field>
         <Field>
-          <FieldLabel htmlFor="invite-email">Email (optional)</FieldLabel>
+          <FieldLabel htmlFor="invite-email">{t("admin.emailOptional")}</FieldLabel>
           <Input
             id="invite-email"
             type="email"
@@ -228,7 +218,7 @@ function InvitesSection({ disabled }: { disabled: boolean }) {
           />
         </Field>
         <Field>
-          <FieldLabel htmlFor="invite-days">Expires in</FieldLabel>
+          <FieldLabel htmlFor="invite-days">{t("admin.expiresIn")}</FieldLabel>
           <Select
             id="invite-days"
             value={days}
@@ -236,30 +226,30 @@ function InvitesSection({ disabled }: { disabled: boolean }) {
           >
             {EXPIRY_CHOICES.map((d) => (
               <option key={d} value={d}>
-                {d === 1 ? "1 day" : `${d} days`}
+                {t("common.days", { count: d })}
               </option>
             ))}
           </Select>
         </Field>
         <Button type="submit" disabled={disabled || create.isPending}>
-          {create.isPending ? "Creating…" : "Create invite"}
+          {create.isPending ? t("admin.creating") : t("admin.createInvite")}
         </Button>
       </FormGrid>
-      {error && <ErrorText>{error}</ErrorText>}
+      {error != null && <ErrorText>{errorText(error)}</ErrorText>}
       {link && <CopyLink label={link.label} url={link.url} />}
 
       {invites.isError ? (
         <ErrorText>{errorText(invites.error)}</ErrorText>
       ) : invites.data && invites.data.length === 0 ? (
-        <Muted>No invites yet.</Muted>
+        <Muted>{t("admin.noInvites")}</Muted>
       ) : (
         <TableScroll>
           <Table>
             <thead>
               <tr>
-                <Th>For</Th>
-                <Th>Status</Th>
-                <Th>Expires / used</Th>
+                <Th>{t("admin.for")}</Th>
+                <Th>{t("admin.status")}</Th>
+                <Th>{t("admin.expiresUsed")}</Th>
                 <Th $align="right" />
               </tr>
             </thead>
@@ -268,10 +258,12 @@ function InvitesSection({ disabled }: { disabled: boolean }) {
                 <tr key={i.id}>
                   <Td>
                     {i.name || "—"}
-                    <Small>{i.email ?? "any email"}</Small>
+                    <Small>{i.email ?? t("admin.anyEmail")}</Small>
                   </Td>
                   <Td>
-                    <StatusBadge $status={i.status}>{i.status}</StatusBadge>
+                    <StatusBadge $status={i.status}>
+                      {t(`admin.linkStatus.${i.status}`)}
+                    </StatusBadge>
                   </Td>
                   <Td>
                     {i.used_at ? when(i.used_at) : when(i.expires_at)}
@@ -285,7 +277,7 @@ function InvitesSection({ disabled }: { disabled: boolean }) {
                         disabled={disabled || revoke.isPending}
                         onClick={() => onRevoke(i.id)}
                       >
-                        Revoke
+                        {t("admin.revoke")}
                       </TextButton>
                     )}
                   </Td>
@@ -303,12 +295,13 @@ function ResetLinksSection({ disabled }: { disabled: boolean }) {
   const resets = usePasswordResets();
   const revoke = useRevokePasswordReset();
   const toast = useToast();
+  const t = useT();
 
   async function onRevoke(id: number) {
-    if (!window.confirm("Revoke this reset link?")) return;
+    if (!window.confirm(t("admin.confirmRevokeReset"))) return;
     try {
       await revoke.mutateAsync(id);
-      toast.success("Reset link revoked");
+      toast.success(t("admin.resetRevoked"));
     } catch (err) {
       toast.error(errorText(err));
     }
@@ -316,23 +309,20 @@ function ResetLinksSection({ disabled }: { disabled: boolean }) {
 
   return (
     <Section>
-      <CardTitle>Password reset links</CardTitle>
-      <Muted>
-        Create one from the users list. It works once, for 24 hours, and signs
-        the user out everywhere.
-      </Muted>
+      <CardTitle>{t("admin.resetLinks")}</CardTitle>
+      <Muted>{t("admin.resetLinksHint")}</Muted>
       {resets.isError ? (
         <ErrorText>{errorText(resets.error)}</ErrorText>
       ) : resets.data && resets.data.length === 0 ? (
-        <Muted>No reset links yet.</Muted>
+        <Muted>{t("admin.noResetLinks")}</Muted>
       ) : (
         <TableScroll>
           <Table>
             <thead>
               <tr>
-                <Th>User</Th>
-                <Th>Status</Th>
-                <Th>Expires / used</Th>
+                <Th>{t("admin.user")}</Th>
+                <Th>{t("admin.status")}</Th>
+                <Th>{t("admin.expiresUsed")}</Th>
                 <Th $align="right" />
               </tr>
             </thead>
@@ -341,7 +331,9 @@ function ResetLinksSection({ disabled }: { disabled: boolean }) {
                 <tr key={r.id}>
                   <Td>{r.user_email}</Td>
                   <Td>
-                    <StatusBadge $status={r.status}>{r.status}</StatusBadge>
+                    <StatusBadge $status={r.status}>
+                      {t(`admin.linkStatus.${r.status}`)}
+                    </StatusBadge>
                   </Td>
                   <Td>{r.used_at ? when(r.used_at) : when(r.expires_at)}</Td>
                   <Td $align="right">
@@ -352,7 +344,7 @@ function ResetLinksSection({ disabled }: { disabled: boolean }) {
                         disabled={disabled || revoke.isPending}
                         onClick={() => onRevoke(r.id)}
                       >
-                        Revoke
+                        {t("admin.revoke")}
                       </TextButton>
                     )}
                   </Td>
@@ -366,12 +358,28 @@ function ResetLinksSection({ disabled }: { disabled: boolean }) {
   );
 }
 
-export function Admin() {
+/** Users, invites and reset links, without a page title — the Admin section
+ *  of Ajustes. */
+export function AdminSections() {
   const meta = useMeta();
+  const t = useT();
   return (
     <Stack>
-      <PageTitle>Admin</PageTitle>
-      {meta.demo_mode && <Muted>Admin changes are disabled in the demo.</Muted>}
+      {meta.demo_mode && <Muted>{t("admin.demoDisabled")}</Muted>}
+      <InvitesSection disabled={meta.demo_mode} />
+      <UsersSection disabled={meta.demo_mode} />
+      <ResetLinksSection disabled={meta.demo_mode} />
+    </Stack>
+  );
+}
+
+export function Admin() {
+  const meta = useMeta();
+  const t = useT();
+  return (
+    <Stack>
+      <PageTitle>{t("admin.title")}</PageTitle>
+      {meta.demo_mode && <Muted>{t("admin.demoDisabled")}</Muted>}
       <InvitesSection disabled={meta.demo_mode} />
       <UsersSection disabled={meta.demo_mode} />
       <ResetLinksSection disabled={meta.demo_mode} />

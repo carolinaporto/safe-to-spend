@@ -4,6 +4,8 @@ import { useForm } from "react-hook-form";
 import styled from "styled-components";
 import { z } from "zod";
 
+import { t, tMaybe, useT } from "../i18n";
+import { errorMessage } from "../i18n/errors";
 import { ApiError } from "../lib/api";
 import {
   useAccounts,
@@ -11,7 +13,8 @@ import {
   useCreateTransaction,
   usePeople,
 } from "../lib/queries";
-import { formatMoney, getBaseCurrency } from "../lib/format";
+import { decimalSeparator, formatMoney, getBaseCurrency } from "../lib/format";
+import { useMediaQuery } from "../lib/useMediaQuery";
 import { DecimalInput, normalizeDecimalInput } from "./DecimalInput";
 import {
   Button,
@@ -30,9 +33,9 @@ import { useToast } from "./Toast";
 const today = () => new Date().toISOString().slice(0, 10);
 
 const schema = z.object({
-  amount: z.string().regex(/^\d+(\.\d{1,2})?$/, "Amount like 12.50"),
+  amount: z.string().regex(/^\d+(\.\d{1,2})?$/, "add.amountInvalid"),
   currency: z.enum(["USD", "BRL"]),
-  account_id: z.coerce.number().int().positive("Pick an account"),
+  account_id: z.coerce.number().int().positive("add.pickAccount"),
   kind: z.enum(["expense", "income"]),
   merchant: z.string(),
   category_id: z.string(),
@@ -42,11 +45,115 @@ const schema = z.object({
 type FormValues = z.output<typeof schema>;
 type FormInput = z.input<typeof schema>;
 
-const Amount = styled(DecimalInput)`
-  font-size: ${({ theme }) => theme.fontSize.xl};
-  text-align: center;
+const Amount = styled(DecimalInput)<{ $big: boolean }>`
+  font-family: ${({ theme }) => theme.font.mono};
+  font-weight: ${({ theme }) => theme.fontWeight.bold};
+  letter-spacing: -0.04em;
+  text-align: ${({ $big }) => ($big ? "right" : "center")};
   padding: ${({ theme }) => theme.space.md};
+
+  && {
+    font-size: ${({ theme, $big }) => ($big ? "3.25rem" : theme.fontSize.xl)};
+    min-height: ${({ $big }) => ($big ? "5rem" : "2.75rem")};
+  }
+
+  ${({ $big }) =>
+    $big &&
+    `
+    border-color: transparent;
+    background: transparent;
+    padding-right: 0;
+  `}
 `;
+
+const AmountRow = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.space.md};
+`;
+
+const Segmented = styled.div`
+  display: inline-grid;
+  grid-auto-flow: column;
+  border: 1px solid ${({ theme }) => theme.color.border};
+  border-radius: ${({ theme }) => theme.radius.md};
+  overflow: hidden;
+  flex: none;
+
+  label {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-width: 3.25rem;
+    min-height: 2.5rem;
+    padding: 0 ${({ theme }) => theme.space.sm};
+    font-family: ${({ theme }) => theme.font.mono};
+    font-size: ${({ theme }) => theme.fontSize.sm};
+    font-weight: ${({ theme }) => theme.fontWeight.bold};
+    color: ${({ theme }) => theme.color.textMuted};
+    cursor: pointer;
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  label:has(input:checked) {
+    background: ${({ theme }) => theme.color.text};
+    color: ${({ theme }) => theme.color.bg};
+  }
+
+  label:has(input:focus-visible) {
+    outline: 2px solid ${({ theme }) => theme.color.focusRing};
+    outline-offset: -2px;
+  }
+`;
+
+const Pad = styled.div`
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  margin: 0 -${({ theme }) => theme.space.lg};
+  background: ${({ theme }) => theme.color.borderSoft};
+  border-top: 1px solid ${({ theme }) => theme.color.borderSoft};
+  border-bottom: 1px solid ${({ theme }) => theme.color.borderSoft};
+
+  button {
+    height: 3.25rem;
+    border: 0;
+    background: ${({ theme }) => theme.color.surface};
+    color: ${({ theme }) => theme.color.text};
+    font-family: ${({ theme }) => theme.font.mono};
+    font-size: 1.375rem;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  button:active {
+    background: ${({ theme }) => theme.color.surfaceRaised};
+  }
+`;
+
+
+const PAD_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"];
+
+/** Apply one number-pad key to an amount string, keeping it a valid
+ *  `12.50`-style value (max 2 decimals, no leading zeros, ≤ 9 digits). */
+function pressKey(current: string, key: string): string {
+  if (key === "⌫") return current.slice(0, -1);
+  if (key === ".") {
+    if (current.includes(".")) return current;
+    return (current || "0") + ".";
+  }
+  const [whole, dec] = current.split(".");
+  if (dec != null) return dec.length >= 2 ? current : current + key;
+  if (whole.replace(/^0+/, "").length >= 9) return current;
+  return whole === "0" ? key : current + key;
+}
 
 const KindToggle = styled.div`
   display: grid;
@@ -67,6 +174,15 @@ const KindOption = styled.button<{ $active: boolean }>`
   font-weight: ${({ theme }) => theme.fontWeight.medium};
   font-size: ${({ theme }) => theme.fontSize.sm};
   cursor: pointer;
+`;
+
+const SheetForm = styled.div``;
+
+const DateCat = styled.div<{ $two: boolean }>`
+  display: grid;
+  grid-template-columns: ${({ $two }) =>
+    $two ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)"};
+  gap: ${({ theme }) => theme.space.md};
 `;
 
 const Title = styled(CardTitle)`
@@ -115,7 +231,22 @@ const MyShare = styled.div<{ $bad: boolean }>`
     $bad ? theme.color.danger : theme.color.text};
 `;
 
-export function AddTransactionForm() {
+export function AddTransactionForm({
+  variant = "card",
+  onSaved,
+  defaultKind = "expense",
+}: {
+  /** Starts as an expense (default) or as income ("+ Gasto" menu → Entrada). */
+  defaultKind?: "expense" | "income";
+  /** "card" = inline panel; "sheet" = inside the quick-add sheet. */
+  variant?: "card" | "sheet";
+  onSaved?: () => void;
+} = {}) {
+  useT(); // re-render on locale change
+  const sheet = variant === "sheet";
+  // Touch screens get the on-screen number pad instead of the keyboard.
+  const touch = useMediaQuery("(pointer: coarse)");
+  const showPad = sheet && touch;
   const accounts = useAccounts();
   const categories = useCategories();
   const people = usePeople();
@@ -128,14 +259,14 @@ export function AddTransactionForm() {
     watch,
     setValue,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isSubmitted },
   } = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       amount: "",
       currency: getBaseCurrency() as "USD" | "BRL",
       account_id: 0,
-      kind: "expense",
+      kind: defaultKind,
       merchant: "",
       category_id: "",
       date: today(),
@@ -243,7 +374,7 @@ export function AddTransactionForm() {
       .filter((s) => Number.parseFloat(s.share_amount_usd || "0") > 0);
 
     if (external && splitTotal > amountNum + 0.001) {
-      toast.error("The split adds up to more than the amount.");
+      toast.error(t("add.splitTooMuch"));
       return;
     }
 
@@ -265,24 +396,96 @@ export function AddTransactionForm() {
       });
       reset({ ...values, amount: "", merchant: "", category_id: "" });
       setSplitWith({});
+      if (onSaved) {
+        toast.success(t("add.added"));
+        onSaved();
+      }
     } catch (err) {
       // The query client already toasts the failure; keep an inline note too.
-      if (err instanceof ApiError) toast.error(err.message);
+      if (err instanceof ApiError) toast.error(errorMessage(err));
     }
   }
 
+  // With the on-screen pad the figure is a display (in the UI's decimal
+  // separator); the form value itself stays "12.50".
+  const amountField = showPad ? (
+    <>
+      <input type="hidden" {...register("amount")} />
+      <Amount
+        as="output"
+        $big
+        aria-label={t("add.amount")}
+        aria-live="polite"
+        style={amountStr ? undefined : { opacity: 0.4 }}
+      >
+        {amountStr ? amountStr.replace(".", decimalSeparator()) : `0${decimalSeparator()}00`}
+      </Amount>
+    </>
+  ) : (
+    <Amount
+      $big={sheet}
+      placeholder={`0${decimalSeparator()}00`}
+      aria-label={t("add.amount")}
+      autoComplete="off"
+      {...register("amount")}
+    />
+  );
+
+  const currencyField = sheet ? (
+    <Segmented role="radiogroup" aria-label={t("add.currency")}>
+      {(["USD", "BRL"] as const).map((c) => (
+        <label key={c}>
+          <input type="radio" value={c} {...register("currency")} />
+          {c}
+        </label>
+      ))}
+    </Segmented>
+  ) : (
+    <Field>
+      <FieldLabel htmlFor="add-currency">{t("add.currency")}</FieldLabel>
+      <Select id="add-currency" {...register("currency")}>
+        <option value="USD">USD</option>
+        <option value="BRL">BRL</option>
+      </Select>
+    </Field>
+  );
+
+  const Wrapper = sheet ? SheetForm : Card;
+
   return (
-    <Card as="form" onSubmit={handleSubmit(onSubmit)}>
-      <Title>Add a transaction</Title>
+    <Wrapper as="form" onSubmit={handleSubmit(onSubmit)}>
+      {!sheet && <Title>{t("add.title")}</Title>}
       <Stack $gap="md">
         <Field>
-          <Amount
-            placeholder="0.00"
-            aria-label="Amount"
-            {...register("amount")}
-          />
-          {errors.amount && <ErrorText>{errors.amount.message}</ErrorText>}
+          {sheet ? (
+            <AmountRow>
+              {currencyField}
+              {amountField}
+            </AmountRow>
+          ) : (
+            amountField
+          )}
+          {errors.amount && <ErrorText>{tMaybe(errors.amount.message)}</ErrorText>}
         </Field>
+
+        {showPad && (
+          <Pad aria-label={t("add.numberPad")}>
+            {PAD_KEYS.map((k) => (
+              <button
+                key={k}
+                type="button"
+                aria-label={k === "⌫" ? t("add.deleteKey") : k === "." ? t("add.decimalKey") : k}
+                onClick={() =>
+                  setValue("amount", pressKey(amountStr ?? "", k), {
+                    shouldValidate: isSubmitted,
+                  })
+                }
+              >
+                {k === "." ? decimalSeparator() : k}
+              </button>
+            ))}
+          </Pad>
+        )}
 
         {!external && (
           <KindToggle>
@@ -291,50 +494,50 @@ export function AddTransactionForm() {
               $active={kind === "expense"}
               onClick={() => setValue("kind", "expense")}
             >
-              Expense
+              {t("add.expense")}
             </KindOption>
             <KindOption
               type="button"
               $active={kind === "income"}
               onClick={() => setValue("kind", "income")}
             >
-              Income
+              {t("add.income")}
             </KindOption>
           </KindToggle>
         )}
 
         <Field>
-          <FieldLabel>Merchant / description</FieldLabel>
-          <Input placeholder="e.g. Trader Joe's" {...register("merchant")} />
+          <FieldLabel htmlFor="add-merchant">{t("add.merchant")}</FieldLabel>
+          <Input
+            id="add-merchant"
+            placeholder={t("add.merchantPlaceholder")}
+            {...register("merchant")}
+          />
         </Field>
 
-        <Field>
-          <FieldLabel htmlFor="add-currency">Currency</FieldLabel>
-          <Select id="add-currency" {...register("currency")}>
-            <option value="USD">USD</option>
-            <option value="BRL">BRL</option>
-          </Select>
-        </Field>
+        {!sheet && currencyField}
 
         <Field>
-          <FieldLabel htmlFor="add-account">Account</FieldLabel>
+          <FieldLabel htmlFor="add-account">{t("add.account")}</FieldLabel>
           <Select id="add-account" {...register("account_id")}>
-            <option value={0}>Select…</option>
+            <option value={0}>{t("common.select")}</option>
             {accountsForCurrency.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.is_owned || a.owner_person_id == null
                   ? a.name
-                  : `${a.name} · ${personName.get(a.owner_person_id) ?? "someone"}'s card`}
+                  : t("add.theirCard", {
+                      account: a.name,
+                      person: personName.get(a.owner_person_id) ?? t("add.someone"),
+                    })}
               </option>
             ))}
           </Select>
           {errors.account_id && (
-            <ErrorText>{errors.account_id.message}</ErrorText>
+            <ErrorText>{tMaybe(errors.account_id.message)}</ErrorText>
           )}
           {ownerlessExternal.map((a) => (
             <Muted key={a.id}>
-              {a.name} needs an owner — set whose card it is in Settings →
-              Accounts (add the person in People first).
+              {t("add.needsOwner", { account: a.name })}
             </Muted>
           ))}
         </Field>
@@ -343,17 +546,19 @@ export function AddTransactionForm() {
           <SplitBox>
             <SplitHead>
               <span>
-                You’ll owe {personName.get(ownerId) ?? "the owner"} the full{" "}
-                {formatMoney(String(amountNum || 0))}. Who splits it?
+                {t("add.owe", {
+                  person: personName.get(ownerId) ?? t("add.theOwner"),
+                  amount: formatMoney(String(amountNum || 0)),
+                })}
               </span>
               {Object.keys(splitWith).length > 0 && (
                 <LinkButton type="button" onClick={splitEvenly}>
-                  Split evenly
+                  {t("add.splitEvenly")}
                 </LinkButton>
               )}
             </SplitHead>
             {splitters.length === 0 && (
-              <Muted>Add roommates in People to split with them.</Muted>
+              <Muted>{t("add.addRoommates")}</Muted>
             )}
             {splitters.map((p) => {
               const on = p.id in splitWith;
@@ -367,8 +572,8 @@ export function AddTransactionForm() {
                   <span>{p.name}</span>
                   <Input
                     inputMode="decimal"
-                    aria-label={`${p.name}'s share`}
-                    placeholder="0.00"
+                    aria-label={t("add.personShare", { person: p.name })}
+                    placeholder={`0${decimalSeparator()}00`}
                     disabled={!on}
                     value={splitWith[p.id] ?? ""}
                     onChange={(e) =>
@@ -382,15 +587,16 @@ export function AddTransactionForm() {
               );
             })}
             <MyShare $bad={myShare < -0.001}>
-              Your share: {formatMoney(myShare.toFixed(2))}
+              {t("add.yourShare", { amount: formatMoney(myShare.toFixed(2)) })}
             </MyShare>
           </SplitBox>
         )}
 
+        <DateCat $two={sheet}>
         <Field>
-          <FieldLabel htmlFor="add-category">Category</FieldLabel>
+          <FieldLabel htmlFor="add-category">{t("add.category")}</FieldLabel>
           <Select id="add-category" {...register("category_id")}>
-            <option value="">Uncategorized</option>
+            <option value="">{t("common.uncategorized")}</option>
             {categoriesForKind.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -400,18 +606,23 @@ export function AddTransactionForm() {
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="add-date">Date</FieldLabel>
+          <FieldLabel htmlFor="add-date">{t("add.date")}</FieldLabel>
           <Input id="add-date" type="date" {...register("date")} />
         </Field>
+        </DateCat>
 
         <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? "Saving…" : "Add"}
+          {isSubmitting
+            ? t("common.saving")
+            : sheet && amountNum > 0
+              ? t("add.submitAmount", { amount: formatMoney(amountNum.toFixed(2), currency) })
+              : t("add.submit")}
         </Button>
 
         {accountsForCurrency.length === 0 && (
-          <Muted>No active {currency} account — add one in Settings.</Muted>
+          <Muted>{t("add.noAccount", { currency })}</Muted>
         )}
       </Stack>
-    </Card>
+    </Wrapper>
   );
 }

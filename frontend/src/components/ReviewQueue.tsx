@@ -2,6 +2,7 @@ import { CheckCircle } from "@phosphor-icons/react";
 import { useMemo } from "react";
 import styled from "styled-components";
 
+import { useT, type TKey } from "../i18n";
 import { formatDate, formatMoney, getBaseCurrency } from "../lib/format";
 import {
   useAccounts,
@@ -9,7 +10,13 @@ import {
   useReviewQueue,
   useUpdateTransaction,
 } from "../lib/queries";
-import { Badge, Card, GhostButton, Muted, Row, Select, Stack } from "./ui";
+import { Badge, Card, GhostButton, Muted, Num, Row, Select, Stack } from "./ui";
+
+const SOURCE: Record<string, TKey> = {
+  manual: "review.source.manual",
+  csv: "review.source.csv",
+  api: "review.source.api",
+};
 
 const Item = styled(Card)`
   display: grid;
@@ -28,8 +35,7 @@ const Meta = styled.div`
   gap: ${({ theme }) => theme.space.xxs};
 `;
 
-const Amount = styled.span<{ $in: boolean }>`
-  font-variant-numeric: tabular-nums;
+const Amount = styled(Num)<{ $in: boolean }>`
   font-weight: ${({ theme }) => theme.fontWeight.semibold};
   color: ${({ theme, $in }) => ($in ? theme.color.inflow : theme.color.text)};
 `;
@@ -42,7 +48,9 @@ const Empty = styled(Card)`
 `;
 
 const Heading = styled.h2`
-  font-size: ${({ theme }) => theme.fontSize.lg};
+  font-size: ${({ theme }) => theme.fontSize.md};
+  font-weight: ${({ theme }) => theme.fontWeight.black};
+  text-transform: uppercase;
 `;
 
 export function ReviewQueue() {
@@ -50,6 +58,7 @@ export function ReviewQueue() {
   const accounts = useAccounts();
   const categories = useCategories();
   const update = useUpdateTransaction();
+  const t = useT();
 
   const accountName = useMemo(() => {
     const m = new Map<number, string>();
@@ -68,48 +77,48 @@ export function ReviewQueue() {
 
   return (
     <Stack $gap="md">
-      <Heading>Needs review</Heading>
+      <Heading>{t("review.heading")}</Heading>
       {items.length === 0 ? (
         <Empty>
           <CheckCircle size={18} weight="fill" />
-          Nothing to review — every transaction has a category and a rate.
+          {t("review.empty")}
         </Empty>
       ) : (
         <>
           <Muted>
-            {queue.data?.total} transaction
-            {queue.data?.total === 1 ? "" : "s"} imported without a category, or
-            missing an exchange rate.
+            {t("review.summary", { count: queue.data?.total ?? 0 })}
           </Muted>
-          {items.map((t) => (
-            <Item key={t.id}>
+          {items.map((tx) => (
+            <Item key={tx.id}>
               <Meta>
                 <Row $gap="sm">
                   <strong>
-                    {t.merchant_clean || t.merchant_raw || t.description || "—"}
+                    {tx.merchant_clean || tx.merchant_raw || tx.description || "—"}
                   </strong>
-                  <Badge>{t.source}</Badge>
+                  <Badge>
+                    {tx.source in SOURCE ? t(SOURCE[tx.source]) : tx.source}
+                  </Badge>
                 </Row>
                 <Muted as="span">
-                  {formatDate(t.date)} · {accountName.get(t.account_id) ?? "—"} ·{" "}
-                  <Amount $in={t.direction === "in"}>
-                    {t.direction === "in" ? "+" : "−"}
-                    {formatMoney(t.amount, t.currency)}
+                  {formatDate(tx.date)} · {accountName.get(tx.account_id) ?? "—"} ·{" "}
+                  <Amount $in={tx.direction === "in"}>
+                    {tx.direction === "in" ? "+" : "−"}
+                    {formatMoney(tx.amount, tx.currency)}
                   </Amount>
-                  {t.currency !== getBaseCurrency() && (
-                    <> (≈ {formatMoney(t.amount_usd)})</>
+                  {tx.currency !== getBaseCurrency() && (
+                    <> (≈ {formatMoney(tx.amount_usd)})</>
                   )}
                 </Muted>
               </Meta>
               <Row $gap="sm">
                 <Select
-                  aria-label={`Category for ${t.merchant_raw ?? t.id}`}
-                  defaultValue={t.category_id ?? ""}
+                  aria-label={t("review.categoryFor", { name: tx.merchant_raw ?? tx.id })}
+                  defaultValue={tx.category_id ?? ""}
                   onChange={(e) =>
-                    resolve(t.id, e.target.value ? Number(e.target.value) : null)
+                    resolve(tx.id, e.target.value ? Number(e.target.value) : null)
                   }
                 >
-                  <option value="">Pick a category…</option>
+                  <option value="">{t("review.pickCategory")}</option>
                   {active.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
@@ -118,9 +127,9 @@ export function ReviewQueue() {
                 </Select>
                 <GhostButton
                   type="button"
-                  onClick={() => resolve(t.id, t.category_id)}
+                  onClick={() => resolve(tx.id, tx.category_id)}
                 >
-                  Looks fine
+                  {t("review.looksFine")}
                 </GhostButton>
               </Row>
             </Item>

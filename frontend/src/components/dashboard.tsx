@@ -5,6 +5,7 @@
 import { useState } from "react";
 import styled, { useTheme } from "styled-components";
 
+import { t, useT } from "../i18n";
 import { formatMoney, toPlotNumber } from "../lib/format";
 import type { BudgetLine, CategorySpend, DashboardOverview } from "../lib/types";
 import type { Theme } from "../theme";
@@ -17,8 +18,8 @@ const pct = (part: number, whole: number) =>
 const Track = styled.div<{ $h?: string }>`
   position: relative;
   height: ${({ $h }) => $h ?? "0.375rem"};
-  border-radius: ${({ theme }) => theme.radius.pill};
-  background: ${({ theme }) => theme.color.surfaceRaised};
+  border-radius: 2px;
+  background: ${({ theme }) => theme.color.dayFuture};
   overflow: hidden;
 `;
 
@@ -39,11 +40,13 @@ const Dot = styled.span<{ $color: string }>`
 `;
 
 const Num = styled.span`
+  font-family: ${({ theme }) => theme.font.mono};
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 `;
 
 const Faint = styled.span`
+  font-family: ${({ theme }) => theme.font.mono};
   color: ${({ theme }) => theme.color.textFaint};
   font-size: ${({ theme }) => theme.fontSize.xs};
   font-variant-numeric: tabular-nums;
@@ -107,6 +110,7 @@ export function CategoryBars({
   limit?: number;
 }) {
   const theme = useTheme();
+  useT();
   const [expanded, setExpanded] = useState(false);
   const positive = rows.filter((r) => toPlotNumber(r.amount_usd) > 0);
   const values = positive.map((r) => toPlotNumber(r.amount_usd));
@@ -123,7 +127,7 @@ export function CategoryBars({
           <CatRow key={r.category_id ?? "none"}>
             <CatName>
               <Dot $color={color} />
-              {r.name}
+              {r.category_id === null ? t("common.uncategorized") : r.name}
             </CatName>
             <span>
               <Num>{formatMoney(r.amount_usd)}</Num>{" "}
@@ -140,8 +144,8 @@ export function CategoryBars({
       {positive.length > limit && (
         <MoreButton type="button" onClick={() => setExpanded((e) => !e)}>
           {expanded
-            ? "Show less"
-            : `Show ${positive.length - limit} more`}
+            ? t("dashboard.showLess")
+            : t("dashboard.showMore", { count: positive.length - limit })}
         </MoreButton>
       )}
     </CatList>
@@ -257,25 +261,25 @@ export function AllocationBar({ o }: { o: DashboardOverview }) {
       parts={[
         {
           key: "reserve",
-          label: "Emergency reserve",
+          label: t("dashboard.reserve"),
           value: o.emergency_reserve_usd,
           color: theme.allocation.reserve,
         },
         {
           key: "committed",
-          label: "Committed costs",
+          label: t("dashboard.committed"),
           value: o.future_committed_costs_usd,
           color: theme.allocation.committed,
         },
         {
           key: "recurring",
-          label: "Recurring bills",
+          label: t("dashboard.recurring"),
           value: o.future_recurring_costs_usd,
           color: theme.allocation.recurring,
         },
         {
           key: "free",
-          label: "Free to spend",
+          label: t("dashboard.free"),
           value: o.available_usd,
           color: theme.allocation.free,
         },
@@ -331,7 +335,7 @@ function BudgetMeter({ line }: { line: BudgetLine }) {
       <Track>
         <Fill
           $pct={pct(toPlotNumber(line.spent_usd), cap)}
-          $color={theme.color[tone(line)]}
+          $color={theme.color[`${tone(line)}Fill`]}
         />
       </Track>
     </BudgetRow>
@@ -366,7 +370,9 @@ export function BudgetStatus({
       ))}
       {budgeted.length > limit && (
         <MoreButton type="button" onClick={() => setExpanded((e) => !e)}>
-          {expanded ? "Show less" : `Show ${budgeted.length - limit} more`}
+          {expanded
+            ? t("dashboard.showLess")
+            : t("dashboard.showMore", { count: budgeted.length - limit })}
         </MoreButton>
       )}
     </BudgetList>

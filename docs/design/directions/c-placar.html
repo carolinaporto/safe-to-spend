@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Direção C · Placar</title>
+<style>
+/* ============================================================
+   Direção C — "Placar"
+   Bold, high-contrast, data-forward. Near-black, one electric
+   lime, mono numerals like a scoreboard. Production fonts:
+   JetBrains Mono (numbers) + Inter Tight (labels), both via
+   @fontsource. Dark-first; light variant described below.
+   ============================================================ */
+:root{
+  --bg:#0B0B0C;
+  --s1:#16171A;          /* panels */
+  --s2:#202226;          /* raised / inputs */
+  --line:#2A2C31;
+  --tx:#F4F4F0;          /* 17.8:1 */
+  --tx-2:#9A9A94;        /* 7.0:1 on bg, 6.3:1 on panel */
+  --lime:#D4FF3A;        /* 17:1 on bg; black text on lime */
+  --lime-dim:#3A4614;
+  --red:#FF6B5E;         /* 7.0:1 */
+  --amber:#FFB547;       /* 11.2:1 */
+  --mono:"JetBrains Mono","SF Mono",ui-monospace,Menlo,monospace;
+  --sans:"Inter Tight","Inter",system-ui,-apple-system,"Helvetica Neue",sans-serif;
+  --r:6px; --r-lg:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);color:var(--tx);background:#2A2B2E;-webkit-font-smoothing:antialiased}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums slashed-zero}
+.canvas{padding:56px 64px 96px;min-width:1880px}
+.intro{max-width:900px;margin-bottom:48px}
+.intro .tag{font:700 12px/1 var(--mono);letter-spacing:.1em;color:var(--lime)}
+.intro h1{font:900 64px/1 var(--sans);letter-spacing:-.04em;margin:12px 0 16px;text-transform:uppercase}
+.intro p{font:400 17px/1.6 var(--sans);color:#C9C9C3;max-width:740px}
+.row{display:flex;gap:40px;align-items:flex-start;margin-bottom:56px}
+.frame-label{font:600 12px/1 var(--mono);letter-spacing:.06em;color:#A8A8A2;margin-bottom:14px;text-transform:uppercase}
+.phone{width:390px;height:844px;border-radius:46px;background:var(--bg);overflow:hidden;position:relative;box-shadow:0 0 0 10px #000,0 0 0 11px #3A3B3F,0 30px 60px -20px rgba(0,0,0,.7)}
+.status{height:50px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 30px 8px;font:600 15px/1 var(--sans)}
+.desktop{width:1280px;min-height:820px;background:var(--bg);border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px #3A3B3F,0 30px 60px -24px rgba(0,0,0,.7)}
+.chrome{height:36px;background:#141416;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid var(--line)}
+.chrome i{width:11px;height:11px;border-radius:50%;background:#2E3035;display:block}
+.chrome span{margin-left:16px;font:12px var(--mono);color:var(--tx-2);background:var(--s1);padding:4px 14px;border-radius:5px}
+
+/* atoms */
+.k{font:600 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--tx-2)}
+.score{font-family:var(--mono);font-weight:700;letter-spacing:-.06em;line-height:.88;font-variant-numeric:tabular-nums slashed-zero}
+.score .cur{font-size:.24em;letter-spacing:0;vertical-align:1.95em;margin-right:.3em;color:var(--tx-2);font-weight:600}
+.score .cents{font-size:.42em;letter-spacing:-.04em;color:var(--tx-2)}
+.tag{display:inline-flex;align-items:center;gap:7px;font:700 11.5px/1 var(--mono);letter-spacing:.04em;text-transform:uppercase;padding:7px 10px;border-radius:4px}
+.tag.ok{background:var(--lime);color:#0B0B0C}
+.tag.warn{background:var(--amber);color:#0B0B0C}
+.tag.line{border:1px solid var(--line);color:var(--tx-2)}
+.panel{background:var(--s1);border-radius:var(--r-lg);padding:16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border-radius:var(--r-lg);overflow:hidden}
+.grid2 > div{background:var(--s1);padding:14px 16px}
+.v{font:700 22px/1.1 var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.03em;margin-top:8px}
+.v small{font-size:12px;color:var(--tx-2);font-weight:500;letter-spacing:0}
+.eq{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:14px}
+.eq div{display:grid;grid-template-columns:18px 1fr auto;padding:8px 0;border-bottom:1px dashed var(--line)}
+.eq div span:first-child{color:var(--tx-2)}
+.eq div span:nth-child(2){font-family:var(--sans);color:#C9C9C3}
+.eq div.tot{border-bottom:0;border-top:1px solid var(--tx);color:var(--lime);font-weight:700}
+.eq div.tot span{color:var(--lime)!important;font-weight:700}
+.bar{height:8px;background:var(--s2);border-radius:2px;position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:2px;display:block}
+.tx{display:grid;grid-template-columns:1fr auto;padding:11px 0;border-bottom:1px solid var(--line);gap:2px 10px}
+.tx b{font:600 15px/1.2 var(--sans)}
+.tx span{font:500 11.5px/1.2 var(--mono);color:var(--tx-2);text-transform:uppercase;letter-spacing:.03em}
+.tx .a{grid-row:1/3;grid-column:2;align-self:center;text-align:right;font:600 15px var(--mono);font-variant-numeric:tabular-nums}
+.tx .a small{display:block;font-size:11px;color:var(--tx-2)}
+
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:88px;background:#0B0B0C;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr 1.3fr 1fr 1fr;padding:10px 10px 0;align-items:start}
+.tabbar div{display:flex;flex-direction:column;align-items:center;gap:6px;font:600 10px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--tx-2)}
+.tabbar div.on{color:var(--lime)}
+.tabbar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}
+.tabbar .add{height:46px;width:86px;border-radius:8px;background:var(--lime);display:grid;place-items:center;color:#0B0B0C;font:800 14px var(--sans);letter-spacing:0;text-transform:none}
+.homebar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:var(--tx)}
+.scr{padding:4px 20px 0}
+.top{display:flex;justify-content:space-between;align-items:center;padding:8px 0 16px}
+.avatar{width:32px;height:32px;border-radius:6px;background:var(--s2);display:grid;place-items:center;font:700 13px var(--mono);color:var(--lime)}
+.days{display:grid;grid-template-columns:repeat(31,1fr);gap:2px;margin:10px 0 6px}
+.days i{height:14px;border-radius:1px;background:var(--s2);display:block}
+.days i.d{background:#5E6A2A}
+.days i.t{background:var(--lime)}
+
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.6)}
+.sheet{position:absolute;left:0;right:0;bottom:0;top:96px;background:var(--s1);border-radius:18px 18px 0 0;padding:10px 20px 0;border-top:1px solid var(--line)}
+.grab{width:40px;height:4px;border-radius:2px;background:#3A3C42;margin:0 auto 14px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg span{font:700 12px/1 var(--mono);padding:8px 12px;color:var(--tx-2)}
+.seg span.on{background:var(--tx);color:#0B0B0C}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:600 13px/1 var(--sans);padding:9px 11px;border-radius:5px;background:var(--s2);color:#C9C9C3}
+.chip.on{background:var(--lime);color:#0B0B0C}
+.f{display:grid;grid-template-columns:86px 1fr;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);margin:14px -20px 0;border-top:1px solid var(--line)}
+.keypad div{height:50px;background:var(--s1);display:grid;place-items:center;font:500 22px var(--mono)}
+.btn{display:flex;justify-content:center;align-items:center;height:54px;border-radius:8px;background:var(--lime);color:#0B0B0C;font:800 16px/1 var(--sans);letter-spacing:-.01em}
+
+.notes{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:32px;max-width:1280px;background:#151518;padding:32px;border-radius:12px;border:1px solid var(--line)}
+.notes h4{font:800 20px/1.2 var(--sans);text-transform:uppercase;letter-spacing:-.01em;margin-bottom:12px}
+.notes p,.notes li{font-size:14px;line-height:1.6;color:#C9C9C3}
+.notes ul{padding-left:18px}
+.notes code{font-family:var(--mono);font-size:12.5px;color:var(--lime)}
+.sw{display:flex;gap:10px;flex-wrap:wrap}
+.sw div{width:96px;font:11px var(--mono);color:var(--tx-2)}
+.sw div i{display:block;height:44px;border-radius:6px;margin-bottom:6px;border:1px solid #333}
+.light-prev{margin-top:14px;background:#FAFAF7;color:#0B0B0C;border-radius:10px;padding:18px 20px}
+.light-prev .k{color:#55554F}
+.light-prev .score .cur,.light-prev .score .cents{color:#55554F}
+.light-prev .tag.ok{background:#0B0B0C;color:#D4FF3A}
+</style>
+</head>
+<body>
+<div class="canvas">
+
+<header class="intro">
+  <div class="tag" style="padding:0">DIREÇÃO C</div>
+  <h1>Placar</h1>
+  <p>Um placar de estádio para o seu dinheiro. Fundo quase preto, um único verde-limão elétrico e algarismos monoespaçados enormes. Cada dia do período vira um quadradinho; dá pra ver de longe se o mês está ganhando ou perdendo. Denso no desktop, direto no celular.</p>
+</header>
+
+<div class="row">
+
+<!-- ---------- 1. Mensal phone ---------- -->
+<div>
+<div class="frame-label">1 · Início — modo Mensal · 390px</div>
+<div class="phone">
+  <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+  <div class="scr">
+    <div class="top"><span class="k" style="color:var(--tx)">Dez 2026 · Dia 16/31</span><div class="avatar">C</div></div>
+
+    <div class="k">Livre hoje</div>
+    <div class="score" style="font-size:104px;margin:14px 0 10px"><span class="cur">R$</span>175<span class="cents">,60</span></div>
+    <div style="display:flex;gap:8px;align-items:center"><span class="tag ok">No ritmo</span><span class="mono" style="font-size:13px;color:var(--lime)">−115,41 vs. previsto</span></div>
+
+    <div class="days" style="margin-top:22px">
+      <i class="d" style="background:var(--red)"></i><i class="d"></i><i class="d"></i><i class="d" style="background:var(--red)"></i><i class="d" style="background:var(--red)"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d" style="background:var(--red)"></i><i class="d"></i><i class="d" style="background:var(--red)"></i><i class="d" style="background:var(--red)"></i><i class="d"></i><i class="d" style="background:var(--red)"></i><i class="t"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+    </div>
+    <div style="display:flex;justify-content:space-between" class="k"><span>01</span><span style="color:var(--tx-2)">■ <span style="color:var(--red)">■</span> acima de 168/dia</span><span>31</span></div>
+
+    <div class="grid2" style="margin-top:20px">
+      <div><div class="k">Gasto</div><div class="v">2.410<small>,40</small></div></div>
+      <div><div class="k">Resta</div><div class="v" style="color:var(--lime)">2.809<small>,60</small></div></div>
+    </div>
+
+    <div class="panel eq" style="margin-top:14px;padding:6px 16px 10px">
+      <div><span></span><span>Renda</span><span>12.400,00</span></div>
+      <div><span>−</span><span>Fixos</span><span>5.180,00</span></div>
+      <div><span>−</span><span>Poupança</span><span>2.000,00</span></div>
+      <div class="tot"><span>=</span><span>Livre no mês</span><span>5.220,00</span></div>
+    </div>
+
+    <div style="margin-top:14px;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center">
+      <span class="k">Poupado 26</span><div class="bar"><i style="width:61%;background:var(--tx)"></i></div><span class="mono" style="font-size:13px">18.400<span style="color:var(--tx-2)">/30k</span></span>
+    </div>
+    <div style="margin-top:18px"><div class="tx"><b>Padaria Real</b><span>Mercado · hoje · Nubank</span><span class="a">39,90</span></div></div>
+  </div>
+  <nav class="tabbar">
+    <div class="on"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg>Placar</div>
+    <div><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Gastos</div>
+    <div><span class="add">+ Gasto</span></div>
+    <div><svg viewBox="0 0 24 24"><path d="M5 19V9M12 19V5M19 19v-7"/></svg>Mês</div>
+    <div><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/></svg>Mais</div>
+  </nav>
+  <div class="homebar"></div>
+</div>
+</div>
+
+<!-- ---------- 2. Pote phone ---------- -->
+<div>
+<div class="frame-label">2 · Início — modo Pote · 390px</div>
+<div class="phone">
+  <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+  <div class="scr">
+    <div class="top"><span class="k" style="color:var(--tx)">Pote · 9.000 até 28/02</span><div class="avatar">C</div></div>
+
+    <div class="k">Por dia até 28/02</div>
+    <div class="score" style="font-size:104px;margin:14px 0 10px"><span class="cur">R$</span>96<span class="cents">,27</span></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="tag warn">Acima do ritmo</span><span class="mono" style="font-size:13px;color:var(--amber)">+280,00 vs. previsto</span></div>
+    <div class="mono" style="font-size:14px;color:var(--tx-2);margin-top:12px">= <span style="color:var(--tx)">673,87</span> por semana</div>
+
+    <!-- race: time vs money -->
+    <div class="panel" style="margin-top:18px">
+      <div style="display:grid;grid-template-columns:72px 1fr 44px;gap:12px;align-items:center">
+        <span class="k">Tempo</span><div class="bar"><i style="width:16.7%;background:var(--tx)"></i></div><span class="mono" style="font-size:13px;text-align:right">17%</span>
+        <span class="k">Gasto</span><div class="bar"><i style="width:19.8%;background:var(--amber)"></i></div><span class="mono" style="font-size:13px;text-align:right;color:var(--amber)">20%</span>
+      </div>
+    </div>
+
+    <!-- 90-day grid -->
+    <div style="display:flex;justify-content:space-between;margin:18px 0 8px"><span class="k">90 dias · 1 dez → 28 fev</span><span class="k" style="color:var(--tx)">75 restam</span></div>
+    <div style="display:grid;grid-template-columns:repeat(15,1fr);gap:3px">
+      <i style="aspect-ratio:1;background:#5E6A2A;border-radius:2px"></i><i style="aspect-ratio:1;background:var(--amber);border-radius:2px"></i><i style="aspect-ratio:1;background:#5E6A2A;border-radius:2px"></i><i style="aspect-ratio:1;background:#5E6A2A;border-radius:2px"></i><i style="aspect-ratio:1;background:var(--amber);border-radius:2px"></i><i style="aspect-ratio:1;background:#5E6A2A;border-radius:2px"></i><i style="aspect-ratio:1;background:#5E6A2A;border-radius:2px"></i><i style="aspect-ratio:1;background:#5E6A2A;border-radius:2px"></i><i style="aspect-ratio:1;background:var(--amber);border-radius:2px"></i><i style="aspect-ratio:1;background:#5E6A2A;border-radius:2px"></i><i style="aspect-ratio:1;background:#5E6A2A;border-radius:2px"></i><i style="aspect-ratio:1;background:var(--amber);border-radius:2px"></i><i style="aspect-ratio:1;background:#5E6A2A;border-radius:2px"></i><i style="aspect-ratio:1;background:var(--amber);border-radius:2px"></i><i style="aspect-ratio:1;background:#5E6A2A;border-radius:2px"></i>
+      <i style="aspect-ratio:1;background:var(--lime);border-radius:2px"></i>
+      <i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i>
+      <i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i>
+      <i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i>
+      <i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i>
+      <i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i><i style="aspect-ratio:1;background:var(--s2);border-radius:2px"></i>
+    </div>
+
+    <div class="grid2" style="margin-top:16px">
+      <div><div class="k">No pote</div><div class="v">7.220<small>,00</small></div></div>
+      <div><div class="k">Usado</div><div class="v" style="color:var(--amber)">1.780<small>,00</small></div></div>
+    </div>
+  </div>
+  <nav class="tabbar">
+    <div class="on"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg>Placar</div>
+    <div><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Gastos</div>
+    <div><span class="add">+ Gasto</span></div>
+    <div><svg viewBox="0 0 24 24"><path d="M5 19V9M12 19V5M19 19v-7"/></svg>Pote</div>
+    <div><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/></svg>Mais</div>
+  </nav>
+  <div class="homebar"></div>
+</div>
+</div>
+
+<!-- ---------- 3. Add sheet ---------- -->
+<div>
+<div class="frame-label">3 · Novo gasto (folha rápida) · 390px</div>
+<div class="phone">
+  <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+  <div class="scr"><div class="top"><span class="k" style="color:var(--tx)">Dez 2026 · Dia 16/31</span><div class="avatar">C</div></div></div>
+  <div class="scrim"></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <span style="font:800 18px var(--sans);text-transform:uppercase;letter-spacing:-.01em">Novo gasto</span>
+      <div class="seg"><span class="on">BRL</span><span>USD</span></div>
+    </div>
+    <div class="score" style="font-size:76px;margin:22px 0 10px;text-align:right"><span class="cur" style="vertical-align:1.5em">R$</span>42<span class="cents">,90</span><span style="display:inline-block;width:3px;height:60px;background:var(--lime);margin-left:4px;vertical-align:-6px"></span></div>
+    <div class="mono" style="font-size:12.5px;color:var(--tx-2);text-align:right">livre hoje depois disso: <span style="color:var(--lime)">132,70</span></div>
+    <div style="margin-top:16px" class="chips">
+      <span class="chip on">Mercado</span><span class="chip">Restaurante</span><span class="chip">Transporte</span><span class="chip">Casa</span><span class="chip">Saúde</span><span class="chip">Lazer</span>
+    </div>
+    <div style="margin-top:6px">
+      <div class="f"><span class="k">Onde</span><span>Padaria Real</span></div>
+      <div class="f"><span class="k">Conta</span><span style="display:flex;justify-content:space-between">Nubank <span class="mono" style="font-size:13px;color:var(--tx-2)">hoje, 16/12</span></span></div>
+      <div class="f" style="border:0"><span class="k">Dividir</span><span style="color:var(--tx-2)">não · <span style="color:var(--tx)">Ana</span> · <span style="color:var(--tx)">Bia</span></span></div>
+    </div>
+    <div class="btn">Salvar · R$ 42,90</div>
+    <div class="keypad">
+      <div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div><div>,</div><div>0</div><div style="font-size:18px">⌫</div>
+    </div>
+  </div>
+  <div class="homebar"></div>
+</div>
+</div>
+
+<!-- ---------- 4. Login ---------- -->
+<div>
+<div class="frame-label">4 · Entrar · 390px</div>
+<div class="phone">
+  <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+  <div style="padding:60px 24px 0">
+    <div class="k" style="color:var(--lime)">safe to spend</div>
+    <h1 style="font:900 58px/.92 var(--sans);letter-spacing:-.05em;text-transform:uppercase;margin-top:22px">Quanto<br>dá pra<br><span style="color:var(--lime)">gastar?</span></h1>
+    <div class="days" style="margin:28px 0 0;grid-template-columns:repeat(16,1fr)">
+      <i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="t"></i><i></i><i></i><i></i><i></i><i></i>
+    </div>
+    <div style="margin-top:36px">
+      <div class="k" style="margin-bottom:8px">E-mail</div>
+      <div style="background:var(--s1);border:1px solid var(--line);border-radius:8px;height:52px;display:flex;align-items:center;padding:0 14px;font-size:16px">carol@exemplo.com</div>
+      <div class="k" style="margin:16px 0 8px">Senha</div>
+      <div style="background:var(--s1);border:2px solid var(--lime);border-radius:8px;height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:16px"><span style="letter-spacing:.3em">••••••••••</span><span class="k" style="color:var(--tx)">mostrar</span></div>
+    </div>
+    <div class="btn" style="margin-top:24px">Entrar →</div>
+    <div class="mono" style="font-size:11.5px;color:var(--tx-2);text-align:center;margin-top:20px;letter-spacing:.04em">ACESSO SÓ POR CONVITE</div>
+  </div>
+  <div class="homebar"></div>
+</div>
+</div>
+
+</div>
+
+<!-- ======================= DESKTOP ======================= -->
+<div class="frame-label">1b · Início — modo Mensal · desktop 1280px</div>
+<div class="desktop">
+  <div class="chrome"><i></i><i></i><i></i><span>safetospend.app</span></div>
+  <header style="display:flex;align-items:center;justify-content:space-between;padding:0 32px;height:60px;border-bottom:1px solid var(--line)">
+    <div style="display:flex;align-items:center;gap:36px">
+      <span class="k" style="color:var(--lime);font-size:12px">safe to spend</span>
+      <nav style="display:flex;gap:4px;font:600 13.5px var(--sans);color:var(--tx-2)">
+        <span style="background:var(--s2);color:var(--tx);padding:8px 12px;border-radius:6px">Placar</span><span style="padding:8px 12px">Gastos</span><span style="padding:8px 12px">Orçamento</span><span style="padding:8px 12px">Renda</span><span style="padding:8px 12px">Transferências</span><span style="padding:8px 12px">Pessoas</span><span style="padding:8px 12px">Importar</span>
+      </nav>
+    </div>
+    <div style="display:flex;gap:12px;align-items:center"><span class="k">Dez 2026 · Dia 16/31</span><span class="btn" style="height:36px;padding:0 14px;font-size:14px;border-radius:6px">+ Gasto  <span class="mono" style="font-size:11px;opacity:.7;margin-left:8px">N</span></span><div class="avatar">C</div></div>
+  </header>
+  <main style="padding:28px 32px;display:grid;grid-template-columns:420px 1fr;gap:20px">
+    <section class="panel" style="padding:28px">
+      <div class="k">Livre hoje</div>
+      <div class="score" style="font-size:124px;margin:24px 0 20px"><span class="cur">R$</span>175<span class="cents">,60</span></div>
+      <div style="display:flex;gap:8px;align-items:center"><span class="tag ok">No ritmo</span><span class="mono" style="font-size:13px;color:var(--lime)">−115,41 vs. previsto</span></div>
+      <div class="eq" style="margin-top:28px">
+        <div><span></span><span>Renda</span><span>12.400,00</span></div>
+        <div><span>−</span><span>Fixos</span><span>5.180,00</span></div>
+        <div><span>−</span><span>Poupança</span><span>2.000,00</span></div>
+        <div class="tot"><span>=</span><span>Livre no mês</span><span>5.220,00</span></div>
+        <div><span>−</span><span>Gasto</span><span>2.410,40</span></div>
+        <div class="tot" style="color:var(--tx)"><span>=</span><span>Resta · 16 dias</span><span>2.809,60</span></div>
+      </div>
+    </section>
+
+    <section style="display:flex;flex-direction:column;gap:20px;min-width:0">
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border-radius:12px;overflow:hidden">
+        <div style="background:var(--s1);padding:16px 18px"><div class="k">Gasto no mês</div><div class="v" style="font-size:26px">2.410<small>,40</small></div><div class="mono" style="font-size:11.5px;color:var(--tx-2);margin-top:4px">46% do livre</div></div>
+        <div style="background:var(--s1);padding:16px 18px"><div class="k">Média/dia</div><div class="v" style="font-size:26px">150<small>,65</small></div><div class="mono" style="font-size:11.5px;color:var(--lime);margin-top:4px">meta 168,39</div></div>
+        <div style="background:var(--s1);padding:16px 18px"><div class="k">Fatura Nubank</div><div class="v" style="font-size:26px">1.842<small>,17</small></div><div class="mono" style="font-size:11.5px;color:var(--amber);margin-top:4px">vence em 4 dias</div></div>
+        <div style="background:var(--s1);padding:16px 18px"><div class="k">Poupado 2026</div><div class="v" style="font-size:26px">18.400</div><div class="bar" style="margin-top:9px;height:5px"><i style="width:61%;background:var(--tx)"></i></div></div>
+      </div>
+
+      <div class="panel" style="padding:20px 22px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><span style="font:800 15px var(--sans);text-transform:uppercase;letter-spacing:-.01em">Gasto por dia</span><span class="k"><span style="color:var(--tx)">■</span> gasto &nbsp; <span style="color:var(--red)">■</span> acima da meta &nbsp; <span style="color:var(--lime)">- -</span> meta 168</span></div>
+        <svg width="100%" height="170" viewBox="0 0 720 160" preserveAspectRatio="none" style="display:block;margin-top:16px">
+          <g stroke="#2A2C31"><line x1="0" x2="720" y1="160" y2="160"/><line x1="0" x2="720" y1="40" y2="40"/></g>
+          <g fill="#F4F4F0"><rect x="27.6" y="123.4" width="14.4" height="36.6" rx="1"/><rect x="50.9" y="145.5" width="14.4" height="14.5" rx="1"/><rect x="120.5" y="105.8" width="14.4" height="54.2" rx="1"/><rect x="167.0" y="135.3" width="14.4" height="24.7" rx="1"/><rect x="190.2" y="113.8" width="14.4" height="46.2" rx="1"/><rect x="236.7" y="126.4" width="14.4" height="33.6" rx="1"/><rect x="306.3" y="137.2" width="14.4" height="22.8" rx="1"/></g>
+          <g fill="#FF6B5E"><rect x="283.1" y="92.8" width="14.4" height="67.2" rx="1"/><rect x="4.4" y="79.1" width="14.4" height="80.9" rx="1"/><rect x="74.1" y="89.6" width="14.4" height="70.4" rx="1"/><rect x="97.3" y="41.8" width="14.4" height="118.2" rx="1"/><rect x="213.4" y="71.0" width="14.4" height="89.0" rx="1"/><rect x="259.9" y="6.8" width="14.4" height="153.2" rx="1"/><rect x="329.6" y="68.4" width="14.4" height="91.6" rx="1"/></g>
+          <rect x="352.8" y="144.8" width="14.4" height="15.2" rx="1" fill="#D4FF3A"/>
+          <g fill="#202226"><rect x="376.0" y="150" width="14.4" height="10"/><rect x="399.3" y="150" width="14.4" height="10"/><rect x="422.5" y="150" width="14.4" height="10"/><rect x="445.7" y="150" width="14.4" height="10"/><rect x="468.9" y="150" width="14.4" height="10"/><rect x="492.2" y="150" width="14.4" height="10"/><rect x="515.4" y="150" width="14.4" height="10"/><rect x="538.6" y="150" width="14.4" height="10"/><rect x="561.8" y="150" width="14.4" height="10"/><rect x="585.1" y="150" width="14.4" height="10"/><rect x="608.3" y="150" width="14.4" height="10"/><rect x="631.5" y="150" width="14.4" height="10"/><rect x="654.7" y="150" width="14.4" height="10"/><rect x="678.0" y="150" width="14.4" height="10"/><rect x="701.2" y="150" width="14.4" height="10"/></g>
+          <line x1="0" x2="720" y1="95.9" y2="95.9" stroke="#D4FF3A" stroke-width="1.5" stroke-dasharray="5 5"/>
+        </svg>
+        <div class="mono" style="display:flex;justify-content:space-between;font-size:11px;color:var(--tx-2);margin-top:6px"><span>01</span><span>08</span><span style="color:var(--lime)">16 hoje</span><span>24</span><span>31</span></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+        <div class="panel" style="padding:18px 22px">
+          <div style="display:flex;justify-content:space-between;margin-bottom:10px"><span style="font:800 15px var(--sans);text-transform:uppercase">Categorias</span><span class="k">R$ · dez</span></div>
+          <div style="display:grid;grid-template-columns:96px 1fr 70px;gap:11px 12px;align-items:center;font-size:13.5px">
+            <span>Mercado</span><div class="bar" style="height:6px"><i style="width:100%;background:var(--tx)"></i></div><span class="mono" style="text-align:right">812,30</span>
+            <span>Restaurantes</span><div class="bar" style="height:6px"><i style="width:66%;background:var(--tx)"></i></div><span class="mono" style="text-align:right">534,80</span>
+            <span>Transporte</span><div class="bar" style="height:6px"><i style="width:37%;background:var(--tx)"></i></div><span class="mono" style="text-align:right">298,40</span>
+            <span>Casa</span><div class="bar" style="height:6px"><i style="width:30%;background:var(--tx)"></i></div><span class="mono" style="text-align:right">246,10</span>
+            <span>Lazer</span><div class="bar" style="height:6px"><i style="width:26%;background:var(--tx)"></i></div><span class="mono" style="text-align:right">211,30</span>
+          </div>
+        </div>
+        <div class="panel" style="padding:10px 22px">
+          <div class="tx"><b>Padaria Real</b><span>Mercado · hoje</span><span class="a">39,90</span></div>
+          <div class="tx"><b>iFood</b><span>Restaurantes · ontem</span><span class="a">62,90</span></div>
+          <div class="tx"><b>Amazon US</b><span>Casa · 14/12 · Wise</span><span class="a">192,45<small>US$ 34.99</small></span></div>
+          <div class="tx" style="border:0"><b>Uber</b><span>Transporte · 14/12</span><span class="a">24,30</span></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div style="height:56px"></div>
+<section class="notes">
+  <div>
+    <h4>Sistema</h4>
+    <ul>
+      <li><b>Tipo:</b> mono para todo número (produção: JetBrains Mono via @fontsource, com <code>tabular-nums slashed-zero</code>), Inter Tight pesada e em caixa-alta para títulos curtos.</li>
+      <li><b>Hierarquia:</b> o placar ocupa um terço da tela. Centavos e "R$" em cinza, para o olho ler só os reais.</li>
+      <li><b>Forma:</b> cantos pequenos (6px controles, 12px painéis), sem sombras; separação por grade de 1px.</li>
+      <li><b>Cor tem significado:</b> limão = dentro do plano/ação, âmbar = atenção, coral = acima da meta. Nunca decorativa.</li>
+      <li><b>Mensal x Pote:</b> o Mensal é uma faixa de 31 dias + a equação; o Pote é uma corrida tempo × gasto + grade de 90 dias.</li>
+    </ul>
+  </div>
+  <div>
+    <h4>Paleta (contraste AA)</h4>
+    <div class="sw">
+      <div><i style="background:#0B0B0C"></i>Fundo</div>
+      <div><i style="background:#16171A"></i>Painel</div>
+      <div><i style="background:#F4F4F0"></i>Texto 17.8:1</div>
+      <div><i style="background:#9A9A94"></i>Texto 2 · 7.0:1</div>
+      <div><i style="background:#D4FF3A"></i>Limão 17:1</div>
+      <div><i style="background:#FFB547"></i>Âmbar 11.2:1</div>
+      <div><i style="background:#FF6B5E"></i>Coral 7.0:1</div>
+    </div>
+  </div>
+  <div>
+    <h4>Modo claro</h4>
+    <p>Nasce escuro. No claro: fundo #FAFAF7, texto #0B0B0C, painéis #FFFFFF com grade #E4E4DE. O limão não funciona como texto sobre branco, então vira <i>fundo</i> de selos e botões (texto preto em limão, 17:1) e o "no ritmo" usa verde-oliva #4A6B00 (5.9:1) quando é texto.</p>
+    <div class="light-prev">
+      <div class="k">Livre hoje</div>
+      <div class="score" style="font-size:60px;margin:10px 0 10px"><span class="cur">R$</span>175<span class="cents">,60</span></div>
+      <span class="tag ok">No ritmo</span>
+    </div>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

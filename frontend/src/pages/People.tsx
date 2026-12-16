@@ -21,6 +21,9 @@ import {
   Td,
   Th,
 } from "../components/ui";
+import { toneFill, toneText, type Tone } from "../components/placar";
+import { useT } from "../i18n";
+import { errorText, type UiError } from "../i18n/errors";
 import { ApiError } from "../lib/api";
 import { formatMoney } from "../lib/format";
 import { useMeta } from "../lib/meta";
@@ -46,29 +49,23 @@ const BalanceGrid = styled.div`
   gap: ${({ theme }) => theme.space.md};
 `;
 
-const BalanceCard = styled(Card)<{ $tone: "inflow" | "outflow" | "muted" }>`
+// Owed to you = good (success); you owe = needs attention (warning).
+const BalanceCard = styled(Card)<{ $tone: Tone }>`
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.space.xs};
   border-left: 4px solid
     ${({ theme, $tone }) =>
-      $tone === "inflow"
-        ? theme.color.inflow
-        : $tone === "outflow"
-          ? theme.color.outflow
-          : theme.color.border};
+      $tone === "neutral" ? theme.color.borderSoft : toneFill(theme, $tone).bg};
 `;
 
-const NetValue = styled.span<{ $tone: "inflow" | "outflow" | "muted" }>`
+const NetValue = styled.span<{ $tone: Tone }>`
+  font-family: ${({ theme }) => theme.font.mono};
   font-size: ${({ theme }) => theme.fontSize.xl};
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
+  font-weight: ${({ theme }) => theme.fontWeight.bold};
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
-  color: ${({ theme, $tone }) =>
-    $tone === "inflow"
-      ? theme.color.inflow
-      : $tone === "outflow"
-        ? theme.color.outflow
-        : theme.color.text};
+  color: ${({ theme, $tone }) => toneText(theme, $tone)};
 `;
 
 const SettleRow = styled.div`
@@ -85,22 +82,21 @@ const AddForm = styled.form`
   align-items: end;
 `;
 
-function tone(net: string): "inflow" | "outflow" | "muted" {
-  if (net.startsWith("-")) return "outflow";
-  if (Number.parseFloat(net) > 0) return "inflow";
-  return "muted";
+function tone(net: string): Tone {
+  if (net.startsWith("-")) return "warning";
+  if (Number.parseFloat(net) > 0) return "success";
+  return "neutral";
 }
 
-export function People() {
+/** "Who owes whom": balances per person, with settle-up. Lançamentos → Pessoas. */
+export function PeopleBalances() {
   const people = usePeople();
   const balances = usePeopleBalances();
   const accounts = useAccounts();
-  const save = useSavePerson();
-  const remove = useDeletePerson();
   const settle = useSettlePerson();
   const meta = useMeta();
-  const [error, setError] = useState<string | null>(null);
-  const [draft, setDraft] = useState({ name: "", role: "roommate", notes: "" });
+  const t = useT();
+  const [error, setError] = useState<UiError>(null);
   const ownAccounts = (accounts.data ?? []).filter(
     (a) => a.is_owned && a.is_active,
   );
@@ -111,17 +107,6 @@ export function People() {
     [people.data],
   );
 
-  async function add(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    try {
-      await save.mutateAsync({ ...draft });
-      setDraft({ ...draft, name: "", notes: "" });
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not save");
-    }
-  }
-
   async function doSettle(personId: number) {
     setError(null);
     const accountId = Number(settleAccount[personId] ?? ownAccounts[0]?.id);
@@ -129,148 +114,184 @@ export function People() {
     try {
       await settle.mutateAsync({ id: personId, account_id: accountId });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not settle");
+      setError(err instanceof ApiError ? err : "people.couldNotSettle");
     }
   }
 
   return (
-    <Stack $gap="xl">
-      <PageTitle>People</PageTitle>
+    <div>
+      <SectionTitle>{t("people.whoOwes")}</SectionTitle>
+      {(balances.data ?? []).length === 0 && (
+        <Muted>{t("people.allSettled")}</Muted>
+      )}
+      <BalanceGrid>
+        {(balances.data ?? []).map((b) => {
+          const tn = tone(b.net_usd);
+          return (
+            <BalanceCard key={b.person_id} $tone={tn}>
+              <strong>{nameById.get(b.person_id) ?? b.name}</strong>
+              <NetValue $tone={tn}>
+                {tn === "warning"
+                  ? t("people.youOwe", { amount: formatMoney(b.i_owe_usd) })
+                  : tn === "success"
+                    ? t("people.owesYou", {
+                        amount: formatMoney(b.owed_to_me_usd),
+                      })
+                    : t("people.settled")}
+              </NetValue>
+              {tn !== "neutral" && (
+                <Muted>
+                  {t("people.breakdown", {
+                    owed: formatMoney(b.owed_to_me_usd),
+                    owe: formatMoney(b.i_owe_usd),
+                  })}
+                </Muted>
+              )}
+              {!meta.demo_mode && tn !== "neutral" && (
+                <SettleRow>
+                  <Select
+                    aria-label={t("people.settleInto")}
+                    value={
+                      settleAccount[b.person_id] ??
+                      String(ownAccounts[0]?.id ?? "")
+                    }
+                    onChange={(e) =>
+                      setSettleAccount({
+                        ...settleAccount,
+                        [b.person_id]: e.target.value,
+                      })
+                    }
+                  >
+                    {ownAccounts.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </Select>
+                  <Button
+                    type="button"
+                    disabled={settle.isPending}
+                    onClick={() => doSettle(b.person_id)}
+                  >
+                    <HandCoins size={16} /> {t("people.markSettled")}
+                  </Button>
+                </SettleRow>
+              )}
+            </BalanceCard>
+          );
+        })}
+      </BalanceGrid>
+      {error != null && <ErrorText role="alert">{errorText(error)}</ErrorText>}
+    </div>
+  );
+}
 
-      <div>
-        <SectionTitle>Who owes whom</SectionTitle>
-        {(balances.data ?? []).length === 0 && (
-          <Muted>Nothing outstanding — everyone is settled up.</Muted>
-        )}
-        <BalanceGrid>
-          {(balances.data ?? []).map((b) => {
-            const t = tone(b.net_usd);
-            return (
-              <BalanceCard key={b.person_id} $tone={t}>
-                <strong>{nameById.get(b.person_id) ?? b.name}</strong>
-                <NetValue $tone={t}>
-                  {t === "outflow"
-                    ? `You owe ${formatMoney(b.i_owe_usd)}`
-                    : t === "inflow"
-                      ? `Owes you ${formatMoney(b.owed_to_me_usd)}`
-                      : "Settled"}
-                </NetValue>
-                {t !== "muted" && (
-                  <Muted>
-                    owed to you {formatMoney(b.owed_to_me_usd)} · you owe{" "}
-                    {formatMoney(b.i_owe_usd)}
-                  </Muted>
-                )}
-                {!meta.demo_mode && t !== "muted" && (
-                  <SettleRow>
-                    <Select
-                      aria-label="Settle into account"
-                      value={
-                        settleAccount[b.person_id] ??
-                        String(ownAccounts[0]?.id ?? "")
-                      }
-                      onChange={(e) =>
-                        setSettleAccount({
-                          ...settleAccount,
-                          [b.person_id]: e.target.value,
-                        })
-                      }
-                    >
-                      {ownAccounts.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.name}
-                        </option>
-                      ))}
-                    </Select>
-                    <Button
+/** The people list: add / delete people you share costs with. No page title. */
+export function PeopleRegistry() {
+  const people = usePeople();
+  const save = useSavePerson();
+  const remove = useDeletePerson();
+  const meta = useMeta();
+  const t = useT();
+  const [error, setError] = useState<UiError>(null);
+  const [draft, setDraft] = useState({ name: "", role: "roommate", notes: "" });
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    try {
+      await save.mutateAsync({ ...draft });
+      setDraft({ ...draft, name: "", notes: "" });
+    } catch (err) {
+      setError(err instanceof ApiError ? err : "people.couldNotSave");
+    }
+  }
+
+  return (
+    <Card>
+      <SectionTitle>{t("people.title")}</SectionTitle>
+      <TableScroll>
+        <Table>
+          <thead>
+            <tr>
+              <Th>{t("people.name")}</Th>
+              <Th>{t("people.role")}</Th>
+              <Th>{t("people.notes")}</Th>
+              <Th />
+            </tr>
+          </thead>
+          <tbody>
+            {(people.data ?? []).map((p) => (
+              <tr key={p.id}>
+                <Td>{p.name}</Td>
+                <Td>
+                  <Badge>{t(`people.roles.${p.role}`)}</Badge>
+                </Td>
+                <Td>{p.notes || "—"}</Td>
+                <Td>
+                  {!meta.demo_mode && p.role !== "me" && (
+                    <GhostButton
                       type="button"
-                      disabled={settle.isPending}
-                      onClick={() => doSettle(b.person_id)}
+                      aria-label={t("people.deleteAria", { name: p.name })}
+                      onClick={() => remove.mutate(p.id)}
                     >
-                      <HandCoins size={16} /> Mark settled
-                    </Button>
-                  </SettleRow>
-                )}
-              </BalanceCard>
-            );
-          })}
-        </BalanceGrid>
-        {error && <ErrorText>{error}</ErrorText>}
-      </div>
-
-      <Card>
-        <SectionTitle>People</SectionTitle>
-        <TableScroll>
-          <Table>
-            <thead>
-              <tr>
-                <Th>Name</Th>
-                <Th>Role</Th>
-                <Th>Notes</Th>
-                <Th />
+                      <TrashSimple size={14} />
+                    </GhostButton>
+                  )}
+                </Td>
               </tr>
-            </thead>
-            <tbody>
-              {(people.data ?? []).map((p) => (
-                <tr key={p.id}>
-                  <Td>{p.name}</Td>
-                  <Td>
-                    <Badge>{p.role}</Badge>
-                  </Td>
-                  <Td>{p.notes || "—"}</Td>
-                  <Td>
-                    {!meta.demo_mode && p.role !== "me" && (
-                      <GhostButton
-                        type="button"
-                        aria-label={`Delete ${p.name}`}
-                        onClick={() => remove.mutate(p.id)}
-                      >
-                        <TrashSimple size={14} />
-                      </GhostButton>
-                    )}
-                  </Td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        </TableScroll>
+            ))}
+          </tbody>
+        </Table>
+      </TableScroll>
 
-        {!meta.demo_mode && (
-          <AddForm onSubmit={add}>
-            <Field>
-              <FieldLabel>Name</FieldLabel>
-              <Input
-                required
-                value={draft.name}
-                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-              />
-            </Field>
-            <Field>
-              <FieldLabel>Role</FieldLabel>
-              <Select
-                value={draft.role}
-                onChange={(e) => setDraft({ ...draft, role: e.target.value })}
-              >
-                {ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel>Notes</FieldLabel>
-              <Input
-                value={draft.notes}
-                onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-              />
-            </Field>
-            <Button type="submit" disabled={save.isPending}>
-              <Plus size={16} /> Add person
-            </Button>
-          </AddForm>
-        )}
-      </Card>
+      {!meta.demo_mode && (
+        <AddForm onSubmit={add}>
+          <Field>
+            <FieldLabel>{t("people.name")}</FieldLabel>
+            <Input
+              required
+              value={draft.name}
+              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+            />
+          </Field>
+          <Field>
+            <FieldLabel>{t("people.role")}</FieldLabel>
+            <Select
+              value={draft.role}
+              onChange={(e) => setDraft({ ...draft, role: e.target.value })}
+            >
+              {ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {t(`people.roles.${r}`)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field>
+            <FieldLabel>{t("people.notes")}</FieldLabel>
+            <Input
+              value={draft.notes}
+              onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+            />
+          </Field>
+          <Button type="submit" disabled={save.isPending}>
+            <Plus size={16} /> {t("people.addPerson")}
+          </Button>
+        </AddForm>
+      )}
+      {error != null && <ErrorText role="alert">{errorText(error)}</ErrorText>}
+    </Card>
+  );
+}
+
+export function People() {
+  const t = useT();
+  return (
+    <Stack $gap="xl">
+      <PageTitle>{t("people.title")}</PageTitle>
+      <PeopleBalances />
+      <PeopleRegistry />
     </Stack>
   );
 }

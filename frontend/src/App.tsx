@@ -1,47 +1,59 @@
+import { lazy, Suspense, type ComponentType, type ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import { AppShell } from "./app/AppShell";
 import { ONBOARDING_PATH, PlanGate } from "./app/PlanGate";
 import { useAuth } from "./auth/AuthContext";
-import { useMe } from "./lib/access";
+import { Muted } from "./components/ui";
+import { useT } from "./i18n";
+import { ledgerPath, settingsPath } from "./lib/routes";
 import { AcceptInvite } from "./pages/AcceptInvite";
-import { Account } from "./pages/Account";
-import { Admin } from "./pages/Admin";
-import { Budget } from "./pages/Budget";
-import { Home } from "./pages/Home";
-import { Import } from "./pages/Import";
-import { Income } from "./pages/Income";
 import { Login } from "./pages/Login";
-import { Onboarding } from "./pages/Onboarding";
-import { People } from "./pages/People";
 import { ResetPassword } from "./pages/ResetPassword";
-import { Settings } from "./pages/Settings";
-import { Transactions } from "./pages/Transactions";
-import { Transfers } from "./pages/Transfers";
 
-/** Mounted only when signed in, so `useMe` never runs without a token. */
+// Signed-in pages load on demand, so the first paint (and the login page)
+// doesn't wait for charts, tables and the wizard.
+function page<K extends string>(
+  load: () => Promise<Record<K, ComponentType>>,
+  name: K,
+) {
+  return lazy(() => load().then((m) => ({ default: m[name] })));
+}
+
+const Budget = page(() => import("./pages/Budget"), "Budget");
+const Home = page(() => import("./pages/Home"), "Home");
+const Onboarding = page(() => import("./pages/Onboarding"), "Onboarding");
+const Settings = page(() => import("./pages/Settings"), "Settings");
+const Transactions = page(() => import("./pages/Transactions"), "Transactions");
+
+function Loading() {
+  const t = useT();
+  return <Muted>{t("common.loading")}</Muted>;
+}
+
+const wait = (node: ReactNode) => <Suspense fallback={<Loading />}>{node}</Suspense>;
+
+/** Mounted only when signed in. */
 function SignedInRoutes() {
-  const me = useMe();
   return (
     <PlanGate>
       <Routes>
-        <Route path={ONBOARDING_PATH} element={<Onboarding />} />
+        <Route path={ONBOARDING_PATH} element={wait(<Onboarding />)} />
         <Route path="invite/:token" element={<AcceptInvite />} />
         <Route path="reset/:token" element={<ResetPassword />} />
         <Route element={<AppShell />}>
-          <Route index element={<Home />} />
-          <Route path="transactions" element={<Transactions />} />
-          <Route path="import" element={<Import />} />
-          <Route path="transfers" element={<Transfers />} />
-          <Route path="budget" element={<Budget />} />
-          <Route path="people" element={<People />} />
-          <Route path="income" element={<Income />} />
-          <Route path="settings" element={<Settings />} />
-          <Route path="account" element={<Account />} />
-          {/* Hidden from non-admins; the API answers them 404 anyway. */}
-          {me.data?.is_admin && <Route path="admin" element={<Admin />} />}
-          {/* Don't bounce /admin to / before we know who this is. */}
-          {me.isPending && <Route path="admin" element={null} />}
+          <Route index element={wait(<Home />)} />
+          <Route path="transactions" element={wait(<Transactions />)} />
+          <Route path="budget" element={wait(<Budget />)} />
+          <Route path="settings" element={wait(<Settings />)} />
+          {/* Old pages, now tabs of Lançamentos or sections of Ajustes. */}
+          <Route path="import" element={<Navigate to={ledgerPath("review", { import: "1" })} replace />} />
+          <Route path="transfers" element={<Navigate to={ledgerPath("transfers")} replace />} />
+          <Route path="people" element={<Navigate to={ledgerPath("people")} replace />} />
+          <Route path="income" element={<Navigate to={ledgerPath("income")} replace />} />
+          <Route path="account" element={<Navigate to={settingsPath("access")} replace />} />
+          {/* Ajustes hides the section from non-admins; the API answers them 404 anyway. */}
+          <Route path="admin" element={<Navigate to={settingsPath("admin")} replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

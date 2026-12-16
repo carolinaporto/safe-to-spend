@@ -4,7 +4,7 @@ import {
   Plus,
   TrashSimple,
 } from "@phosphor-icons/react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import styled from "styled-components";
 
 import { ConversionCostChart, TransferCostChart } from "../components/charts";
@@ -25,11 +25,14 @@ import {
   Stack,
   Table,
   TableScroll,
+  Num,
   Td,
   Th,
 } from "../components/ui";
+import { useT } from "../i18n";
+import { errorText, type UiError } from "../i18n/errors";
 import { ApiError } from "../lib/api";
-import { formatDate, formatMoney } from "../lib/format";
+import { formatDate, formatDecimal, formatMoney } from "../lib/format";
 import { useMeta } from "../lib/meta";
 import {
   useAccounts,
@@ -40,6 +43,7 @@ import {
   useUpdateTransfer,
 } from "../lib/queries";
 import type { Transfer } from "../lib/types";
+import { revealElement, useUrlIntent } from "./ledger/focus";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -68,9 +72,22 @@ const Stat = styled.div`
 `;
 
 const StatValue = styled.span`
-  font-size: ${({ theme }) => theme.fontSize.xl};
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
+  font-family: ${({ theme }) => theme.font.mono};
+  font-size: ${({ theme }) => theme.fontSize.xxl};
+  font-weight: ${({ theme }) => theme.fontWeight.bold};
+  letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
+`;
+
+const RouteCell = styled.span`
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.space.xs};
+
+  svg {
+    color: ${({ theme }) => theme.color.textMuted};
+  }
 `;
 
 const emptyDraft = {
@@ -83,7 +100,12 @@ const emptyDraft = {
   date: today(),
 };
 
-export function Transfers() {
+/**
+ * Transfers content without a page title (Lançamentos → Transferências):
+ * FX-cost summary first, then the record form, then history.
+ * `?new=transfer` scrolls to the form and focuses its first field.
+ */
+export function TransfersView() {
   const accounts = useAccounts();
   const transfers = useTransfers();
   const summary = useTransferSummary();
@@ -91,23 +113,38 @@ export function Transfers() {
   const update = useUpdateTransfer();
   const remove = useDeleteTransfer();
   const meta = useMeta();
+  const t = useT();
   const [draft, setDraft] = useState(emptyDraft);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
+  const formRef = useRef<HTMLDivElement>(null);
+  const firstFieldRef = useRef<HTMLSelectElement>(null);
 
-  function editTransfer(t: Transfer) {
-    setEditingId(t.id);
+  function revealForm() {
+    revealElement(formRef.current);
+    firstFieldRef.current?.focus({ preventScroll: true });
+  }
+
+  useUrlIntent("new", "transfer", () => {
+    if (meta.demo_mode) return true; // no form to show
+    if (!firstFieldRef.current) return false;
+    revealForm();
+    return true;
+  });
+
+  function editTransfer(tr: Transfer) {
+    setEditingId(tr.id);
     setDraft({
-      from_account_id: String(t.from_account_id),
-      to_account_id: String(t.to_account_id),
-      amount_out: t.amount_out,
-      amount_in: t.amount_in,
+      from_account_id: String(tr.from_account_id),
+      to_account_id: String(tr.to_account_id),
+      amount_out: tr.amount_out,
+      amount_in: tr.amount_in,
       market_rate: "",
-      provider: t.provider,
-      date: t.date.slice(0, 10),
+      provider: tr.provider,
+      date: tr.date.slice(0, 10),
     });
     setError(null);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    revealForm();
   }
 
   function cancelEdit() {
@@ -149,7 +186,7 @@ export function Transfers() {
         setDraft({ ...emptyDraft, date: draft.date, provider: draft.provider });
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not save transfer");
+      setError(err instanceof ApiError ? err : "transfers.couldNotSave");
     }
   }
 
@@ -159,19 +196,15 @@ export function Transfers() {
 
   return (
     <Stack $gap="xl">
-      <PageTitle>Transfers</PageTitle>
-
       <Grid>
         <Card>
           <Stat>
-            <SectionTitle>Cumulative FX cost</SectionTitle>
+            <SectionTitle>{t("transfers.cumulativeCost")}</SectionTitle>
             <StatValue>
               {formatMoney(summary.data?.total_fx_cost_usd ?? "0")}
             </StatValue>
             <Muted>
-              across {summary.data?.count ?? 0} transfer
-              {summary.data?.count === 1 ? "" : "s"} — what the spread and fees
-              have cost you versus the mid-market rate
+              {t("transfers.costHint", { count: summary.data?.count ?? 0 })}
             </Muted>
           </Stat>
           {summary.data && summary.data.providers.length > 0 && (
@@ -179,20 +212,24 @@ export function Transfers() {
               <Table>
                 <thead>
                   <tr>
-                    <Th>Provider</Th>
-                    <Th $align="right">Count</Th>
-                    <Th $align="right">Avg rate</Th>
-                    <Th $align="right">FX cost</Th>
+                    <Th>{t("transfers.provider")}</Th>
+                    <Th $align="right">{t("transfers.count")}</Th>
+                    <Th $align="right">{t("transfers.avgRate")}</Th>
+                    <Th $align="right">{t("transfers.fxCost")}</Th>
                   </tr>
                 </thead>
                 <tbody>
                   {summary.data.providers.map((p) => (
                     <tr key={p.provider}>
                       <Td>{p.provider}</Td>
-                      <Td $align="right">{p.count}</Td>
-                      <Td $align="right">{p.avg_effective_rate}</Td>
                       <Td $align="right">
-                        {formatMoney(p.fx_cost_usd)}
+                        <Num>{p.count}</Num>
+                      </Td>
+                      <Td $align="right">
+                        <Num>{formatDecimal(p.avg_effective_rate)}</Num>
+                      </Td>
+                      <Td $align="right">
+                        <Num>{formatMoney(p.fx_cost_usd)}</Num>
                       </Td>
                     </tr>
                   ))}
@@ -202,13 +239,13 @@ export function Transfers() {
           )}
         </Card>
         <Card>
-          <SectionTitle>Cost over time</SectionTitle>
+          <SectionTitle>{t("transfers.costOverTime")}</SectionTitle>
           {transfers.data && (
             <TransferCostChart transfers={transfers.data} />
           )}
         </Card>
         <Card>
-          <SectionTitle>Cost per conversion</SectionTitle>
+          <SectionTitle>{t("transfers.costPerConversion")}</SectionTitle>
           {transfers.data && (
             <ConversionCostChart transfers={transfers.data} />
           )}
@@ -216,23 +253,24 @@ export function Transfers() {
       </Grid>
 
       {!meta.demo_mode && (
-        <Card>
+        <Card ref={formRef}>
           <SectionTitle>
             {editingId !== null
-              ? `Edit transfer #${editingId}`
-              : "Log a transfer"}
+              ? t("transfers.editTitle", { id: editingId })
+              : t("transfers.logTitle")}
           </SectionTitle>
           <FormGrid onSubmit={submit}>
             <Field>
-              <FieldLabel>From</FieldLabel>
+              <FieldLabel>{t("transfers.from")}</FieldLabel>
               <Select
+                ref={firstFieldRef}
                 required
                 value={draft.from_account_id}
                 onChange={(e) =>
                   setDraft({ ...draft, from_account_id: e.target.value })
                 }
               >
-                <option value="">Select…</option>
+                <option value="">{t("common.select")}</option>
                 {activeAccounts.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name} ({a.currency})
@@ -241,7 +279,7 @@ export function Transfers() {
               </Select>
             </Field>
             <Field>
-              <FieldLabel>To</FieldLabel>
+              <FieldLabel>{t("transfers.to")}</FieldLabel>
               <Select
                 required
                 value={draft.to_account_id}
@@ -249,7 +287,7 @@ export function Transfers() {
                   setDraft({ ...draft, to_account_id: e.target.value })
                 }
               >
-                <option value="">Select…</option>
+                <option value="">{t("common.select")}</option>
                 {activeAccounts.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name} ({a.currency})
@@ -258,7 +296,7 @@ export function Transfers() {
               </Select>
             </Field>
             <Field>
-              <FieldLabel>Amount out</FieldLabel>
+              <FieldLabel>{t("transfers.amountOut")}</FieldLabel>
               <DecimalInput
                 required
                 value={draft.amount_out}
@@ -268,7 +306,7 @@ export function Transfers() {
               />
             </Field>
             <Field>
-              <FieldLabel>Amount in</FieldLabel>
+              <FieldLabel>{t("transfers.amountIn")}</FieldLabel>
               <DecimalInput
                 required
                 value={draft.amount_in}
@@ -278,9 +316,9 @@ export function Transfers() {
               />
             </Field>
             <Field>
-              <FieldLabel>Market rate (optional)</FieldLabel>
+              <FieldLabel>{t("transfers.marketRate")}</FieldLabel>
               <DecimalInput
-                placeholder="mid-market"
+                placeholder={t("transfers.midMarket")}
                 value={draft.market_rate}
                 onChange={(e) =>
                   setDraft({ ...draft, market_rate: e.target.value })
@@ -288,7 +326,7 @@ export function Transfers() {
               />
             </Field>
             <Field>
-              <FieldLabel>Provider</FieldLabel>
+              <FieldLabel>{t("transfers.provider")}</FieldLabel>
               <Input
                 value={draft.provider}
                 onChange={(e) =>
@@ -297,7 +335,7 @@ export function Transfers() {
               />
             </Field>
             <Field>
-              <FieldLabel>Date</FieldLabel>
+              <FieldLabel>{t("transfers.date")}</FieldLabel>
               <Input
                 type="date"
                 value={draft.date}
@@ -309,72 +347,86 @@ export function Transfers() {
               disabled={create.isPending || update.isPending}
             >
               <Plus size={16} />{" "}
-              {editingId !== null ? "Save changes" : "Add transfer"}
+              {editingId !== null
+                ? t("transfers.saveChanges")
+                : t("transfers.addTransfer")}
             </Button>
             {editingId !== null && (
               <GhostButton type="button" onClick={cancelEdit}>
-                Cancel
+                {t("common.cancel")}
               </GhostButton>
             )}
           </FormGrid>
           {preview && (
-            <Muted>Effective rate ≈ {preview} (amount in ÷ amount out)</Muted>
+            <Muted>
+              {t("transfers.effectivePreview", { rate: formatDecimal(preview) })}
+            </Muted>
           )}
-          {error && <ErrorText>{error}</ErrorText>}
+          {error != null && <ErrorText>{errorText(error)}</ErrorText>}
         </Card>
       )}
 
       <Card>
-        <SectionTitle>History</SectionTitle>
+        <SectionTitle>{t("transfers.history")}</SectionTitle>
         <TableScroll>
           <Table>
             <thead>
               <tr>
-                <Th>Date</Th>
-                <Th>Route</Th>
-                <Th $align="right">Out</Th>
-                <Th $align="right">In</Th>
-                <Th $align="right">Effective</Th>
-                <Th $align="right">Market</Th>
-                <Th $align="right">FX cost</Th>
+                <Th>{t("transfers.date")}</Th>
+                <Th>{t("transfers.route")}</Th>
+                <Th $align="right">{t("transfers.out")}</Th>
+                <Th $align="right">{t("transfers.in")}</Th>
+                <Th $align="right">{t("transfers.effective")}</Th>
+                <Th $align="right">{t("transfers.market")}</Th>
+                <Th $align="right">{t("transfers.fxCost")}</Th>
                 <Th />
               </tr>
             </thead>
             <tbody>
-              {(transfers.data ?? []).map((t) => (
-                <tr key={t.id}>
-                  <Td>{formatDate(t.date)}</Td>
+              {(transfers.data ?? []).map((tr) => (
+                <tr key={tr.id}>
                   <Td>
-                    {accountName.get(t.from_account_id)?.name ?? "?"}{" "}
-                    <ArrowRight size={12} />{" "}
-                    {accountName.get(t.to_account_id)?.name ?? "?"}
-                    {t.provider ? ` · ${t.provider}` : ""}
+                    <Num>{formatDate(tr.date)}</Num>
+                  </Td>
+                  <Td>
+                    <RouteCell>
+                      {accountName.get(tr.from_account_id)?.name ?? "?"}
+                      <ArrowRight size={12} aria-hidden />
+                      {accountName.get(tr.to_account_id)?.name ?? "?"}
+                      {tr.provider ? ` · ${tr.provider}` : ""}
+                    </RouteCell>
                   </Td>
                   <Td $align="right">
-                    {formatMoney(t.amount_out, t.currency_out)}
+                    <Num>{formatMoney(tr.amount_out, tr.currency_out)}</Num>
                   </Td>
                   <Td $align="right">
-                    {formatMoney(t.amount_in, t.currency_in)}
+                    <Num>{formatMoney(tr.amount_in, tr.currency_in)}</Num>
                   </Td>
-                  <Td $align="right">{t.effective_rate}</Td>
-                  <Td $align="right">{t.market_rate}</Td>
-                  <Td $align="right">{formatMoney(t.fx_cost_usd)}</Td>
+                  <Td $align="right">
+                    <Num>{formatDecimal(tr.effective_rate)}</Num>
+                  </Td>
+                  <Td $align="right">
+                    <Num>{formatDecimal(tr.market_rate)}</Num>
+                  </Td>
+                  <Td $align="right">
+                    <Num>{formatMoney(tr.fx_cost_usd)}</Num>
+                  </Td>
                   <Td $align="right">
                     {!meta.demo_mode && (
                       <Row $gap="xs">
                         <GhostButton
                           type="button"
-                          aria-label="Edit transfer"
-                          onClick={() => editTransfer(t)}
+                          aria-label={t("transfers.editAria")}
+                          onClick={() => editTransfer(tr)}
                         >
                           <PencilSimple size={14} />
                         </GhostButton>
                         <GhostButton
                           type="button"
-                          aria-label="Delete transfer"
+                          aria-label={t("transfers.deleteAria")}
                           onClick={() => {
-                            if (window.confirm("Delete this transfer?"))
-                              remove.mutate(t.id);
+                            if (window.confirm(t("transfers.confirmDelete")))
+                              remove.mutate(tr.id);
                           }}
                         >
                           <TrashSimple size={14} />
@@ -387,7 +439,7 @@ export function Transfers() {
               {(transfers.data ?? []).length === 0 && (
                 <tr>
                   <Td colSpan={8}>
-                    <Muted>No transfers logged yet.</Muted>
+                    <Muted>{t("transfers.empty")}</Muted>
                   </Td>
                 </tr>
               )}
@@ -395,6 +447,16 @@ export function Transfers() {
           </Table>
         </TableScroll>
       </Card>
+    </Stack>
+  );
+}
+
+export function Transfers() {
+  const t = useT();
+  return (
+    <Stack $gap="xl">
+      <PageTitle>{t("transfers.title")}</PageTitle>
+      <TransfersView />
     </Stack>
   );
 }
