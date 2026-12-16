@@ -1,6 +1,26 @@
 import { defineNs } from "../types";
 
 export default defineNs({
-  en: {},
-  "pt-BR": {},
+  en: {
+    heading: "Needs review",
+    empty: "Nothing to review — every transaction has a category and a rate.",
+    summary: {
+      one: "{count} transaction imported without a category, or missing an exchange rate.",
+      other: "{count} transactions imported without a category, or missing an exchange rate.",
+    },
+    categoryFor: "Category for {name}",
+    pickCategory: "Pick a category…",
+    looksFine: "Looks fine",
+  },
+  "pt-BR": {
+    heading: "Para revisar",
+    empty: "Nada para revisar — todo lançamento tem categoria e cotação.",
+    summary: {
+      one: "{count} lançamento importado sem categoria ou sem cotação.",
+      other: "{count} lançamentos importados sem categoria ou sem cotação.",
+    },
+    categoryFor: "Categoria de {name}",
+    pickCategory: "Escolha uma categoria…",
+    looksFine: "Está certo",
+  },
 });

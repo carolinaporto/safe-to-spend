@@ -26,6 +26,7 @@ import {
   GhostButton,
   Input,
   Muted,
+  Num,
   PageTitle,
   Row,
   Select,
@@ -35,7 +36,9 @@ import {
   Td,
   Th,
 } from "../components/ui";
-import { ApiError, getToken } from "../lib/api";
+import { useT, type TKey } from "../i18n";
+import { errorMessage } from "../i18n/errors";
+import { getToken } from "../lib/api";
 import { formatDate, formatMoney } from "../lib/format";
 import { useMeta } from "../lib/meta";
 import {
@@ -74,8 +77,7 @@ const CategorySelect = styled(InlineSelect)<{ $nature?: keyof Theme["nature"] }>
     $nature ? theme.nature[$nature] : theme.color.text};
 `;
 
-const Amount = styled.span<{ $in: boolean }>`
-  font-variant-numeric: tabular-nums;
+const Amount = styled(Num)<{ $in: boolean }>`
   color: ${({ theme, $in }) => ($in ? theme.color.inflow : theme.color.text)};
 `;
 
@@ -91,6 +93,8 @@ const RightTh = styled(Th)`
 const RightTd = styled(Td)`
   text-align: right;
 `;
+
+const NATURES = ["essential", "discretionary", "setup", "fee", "income"] as const;
 
 const RulePrompt = styled(Card)`
   display: flex;
@@ -128,6 +132,7 @@ function EditTransactionPanel({
   const accounts = useAccounts();
   const update = useUpdateTransaction();
   const del = useDeleteTransaction();
+  const t = useT();
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({
     date: txn.date.slice(0, 10),
@@ -163,18 +168,18 @@ function EditTransactionPanel({
       });
       onClose();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not save");
+      setError(errorMessage(err));
     }
   }
 
   async function remove() {
-    if (!window.confirm("Delete this transaction? This can't be undone.")) return;
+    if (!window.confirm(t("transactions.edit.confirmDelete"))) return;
     setError(null);
     try {
       await del.mutateAsync(txn.id);
       onClose();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not delete");
+      setError(errorMessage(err));
     }
   }
 
@@ -182,12 +187,12 @@ function EditTransactionPanel({
     <EditCard as="form" onSubmit={save}>
       <Stack $gap="md">
         <Row $gap="sm">
-          <strong>Edit transaction #{txn.id}</strong>
-          <Muted as="span">— balances recompute automatically on save</Muted>
+          <strong>{t("transactions.edit.heading", { id: txn.id })}</strong>
+          <Muted as="span">{t("transactions.edit.hint")}</Muted>
         </Row>
         <EditGrid>
           <Field>
-            <FieldLabel>Date</FieldLabel>
+            <FieldLabel>{t("transactions.edit.date")}</FieldLabel>
             <Input
               type="date"
               value={form.date}
@@ -195,7 +200,7 @@ function EditTransactionPanel({
             />
           </Field>
           <Field>
-            <FieldLabel>Account</FieldLabel>
+            <FieldLabel>{t("transactions.edit.account")}</FieldLabel>
             <Select
               value={form.account_id}
               onChange={(e) => set("account_id", e.target.value)}
@@ -208,7 +213,7 @@ function EditTransactionPanel({
             </Select>
           </Field>
           <Field>
-            <FieldLabel>Kind</FieldLabel>
+            <FieldLabel>{t("transactions.edit.kind")}</FieldLabel>
             <Select
               value={form.kind}
               onChange={(e) =>
@@ -217,39 +222,39 @@ function EditTransactionPanel({
             >
               {MANUAL_KINDS.map((k) => (
                 <option key={k} value={k}>
-                  {k}
+                  {t(`transactions.kinds.${k}` as TKey)}
                 </option>
               ))}
             </Select>
           </Field>
           {form.kind === "adjustment" && (
             <Field>
-              <FieldLabel>Direction</FieldLabel>
+              <FieldLabel>{t("transactions.edit.direction")}</FieldLabel>
               <Select
                 value={form.direction}
                 onChange={(e) =>
                   set("direction", e.target.value as Transaction["direction"])
                 }
               >
-                <option value="out">out (money leaves)</option>
-                <option value="in">in (money arrives)</option>
+                <option value="out">{t("transactions.edit.dirOut")}</option>
+                <option value="in">{t("transactions.edit.dirIn")}</option>
               </Select>
             </Field>
           )}
           <Field>
-            <FieldLabel>Amount ({txn.currency})</FieldLabel>
+            <FieldLabel>{t("transactions.edit.amount", { currency: txn.currency })}</FieldLabel>
             <DecimalInput
               value={form.amount}
               onChange={(e) => set("amount", e.target.value)}
             />
           </Field>
           <Field>
-            <FieldLabel>Category</FieldLabel>
+            <FieldLabel>{t("transactions.edit.category")}</FieldLabel>
             <Select
               value={form.category_id}
               onChange={(e) => set("category_id", e.target.value)}
             >
-              <option value="">Uncategorized</option>
+              <option value="">{t("common.uncategorized")}</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -258,14 +263,14 @@ function EditTransactionPanel({
             </Select>
           </Field>
           <Field>
-            <FieldLabel>Merchant</FieldLabel>
+            <FieldLabel>{t("transactions.edit.merchant")}</FieldLabel>
             <Input
               value={form.merchant_clean}
               onChange={(e) => set("merchant_clean", e.target.value)}
             />
           </Field>
           <Field>
-            <FieldLabel>Note</FieldLabel>
+            <FieldLabel>{t("transactions.edit.note")}</FieldLabel>
             <Input
               value={form.notes}
               onChange={(e) => set("notes", e.target.value)}
@@ -275,17 +280,17 @@ function EditTransactionPanel({
         {error && <ErrorText>{error}</ErrorText>}
         <Row $gap="sm">
           <Button type="submit" disabled={update.isPending}>
-            Save changes
+            {t("transactions.edit.save")}
           </Button>
           <GhostButton type="button" onClick={onClose}>
-            Cancel
+            {t("common.cancel")}
           </GhostButton>
           <GhostButton
             type="button"
             onClick={remove}
             disabled={del.isPending}
           >
-            <TrashSimple size={14} /> Delete
+            <TrashSimple size={14} /> {t("common.delete")}
           </GhostButton>
         </Row>
       </Stack>
@@ -306,6 +311,7 @@ export function Transactions() {
   const bulk = useBulkCategorize();
   const saveRule = useSaveMerchantRule();
   const meta = useMeta();
+  const t = useT();
 
   const [rulePrompt, setRulePrompt] = useState<{
     merchantRaw: string;
@@ -313,10 +319,10 @@ export function Transactions() {
   } | null>(null);
 
   const categorize = useCallback(
-    (t: Transaction, categoryId: number | null) => {
-      update.mutate({ id: t.id, category_id: categoryId });
-      if (categoryId && t.merchant_raw && !meta.demo_mode) {
-        setRulePrompt({ merchantRaw: t.merchant_raw, categoryId });
+    (tx: Transaction, categoryId: number | null) => {
+      update.mutate({ id: tx.id, category_id: categoryId });
+      if (categoryId && tx.merchant_raw && !meta.demo_mode) {
+        setRulePrompt({ merchantRaw: tx.merchant_raw, categoryId });
       }
     },
     [update, meta.demo_mode],
@@ -367,7 +373,7 @@ export function Transactions() {
         header: ({ table }) => (
           <input
             type="checkbox"
-            aria-label="Select page"
+            aria-label={t("transactions.col.selectPage")}
             checked={table.getIsAllRowsSelected()}
             onChange={table.getToggleAllRowsSelectedHandler()}
           />
@@ -375,27 +381,27 @@ export function Transactions() {
         cell: ({ row }) => (
           <input
             type="checkbox"
-            aria-label={`Select ${row.original.id}`}
+            aria-label={t("transactions.col.selectRow", { id: row.original.id })}
             checked={row.getIsSelected()}
             onChange={row.getToggleSelectedHandler()}
           />
         ),
       }),
       column.accessor("date", {
-        header: "Date",
+        header: () => t("transactions.col.date"),
         cell: (info) => formatDate(info.getValue()),
       }),
       column.display({
         id: "merchant",
-        header: "Merchant",
+        header: () => t("transactions.col.merchant"),
         cell: ({ row }) => {
-          const t = row.original;
+          const tx = row.original;
           return (
             <>
-              {t.merchant_clean || t.merchant_raw || t.description || "—"}
-              {t.needs_review && (
+              {tx.merchant_clean || tx.merchant_raw || tx.description || "—"}
+              {tx.needs_review && (
                 <ReviewBadge>
-                  <Warning size={12} weight="fill" /> review
+                  <Warning size={12} weight="fill" /> {t("transactions.review")}
                 </ReviewBadge>
               )}
             </>
@@ -403,28 +409,28 @@ export function Transactions() {
         },
       }),
       column.accessor("account_id", {
-        header: "Account",
+        header: () => t("transactions.col.account"),
         cell: (info) => accountName.get(info.getValue()) ?? info.getValue(),
       }),
       column.accessor("category_id", {
-        header: "Category",
+        header: () => t("transactions.col.category"),
         cell: ({ row }) => {
-          const t = row.original;
-          const category = t.category_id
-            ? categoriesById.get(t.category_id)
+          const tx = row.original;
+          const category = tx.category_id
+            ? categoriesById.get(tx.category_id)
             : undefined;
           return (
             <CategorySelect
-              value={t.category_id ?? ""}
+              value={tx.category_id ?? ""}
               $nature={category?.nature}
               onChange={(e) =>
                 categorize(
-                  t,
+                  tx,
                   e.target.value ? Number(e.target.value) : null,
                 )
               }
             >
-              <option value="">Uncategorized</option>
+              <option value="">{t("common.uncategorized")}</option>
               {categoryOptions.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -435,19 +441,19 @@ export function Transactions() {
         },
       }),
       column.accessor("amount", {
-        header: () => <span>Amount</span>,
+        header: () => <span>{t("transactions.col.amount")}</span>,
         cell: ({ row }) => {
-          const t = row.original;
+          const tx = row.original;
           return (
-            <Amount $in={t.direction === "in"}>
-              {t.direction === "in" ? "+" : "−"}
-              {formatMoney(t.amount, t.currency)}
+            <Amount $in={tx.direction === "in"}>
+              {tx.direction === "in" ? "+" : "−"}
+              {formatMoney(tx.amount, tx.currency)}
             </Amount>
           );
         },
       }),
       column.accessor("amount_usd", {
-        header: "USD",
+        header: () => t("transactions.col.usd"),
         cell: ({ row }) => (
           <Amount $in={row.original.direction === "in"}>
             {formatMoney(row.original.amount_usd, "USD")}
@@ -458,20 +464,20 @@ export function Transactions() {
         id: "edit",
         header: "",
         cell: ({ row }) => {
-          const t = row.original;
+          const tx = row.original;
           if (meta.demo_mode) return null;
-          if (t.kind === "transfer") {
+          if (tx.kind === "transfer") {
             return (
-              <Muted as="span" title="Edit this on the Transfers screen">
-                <ArrowsLeftRight size={14} /> transfer
+              <Muted as="span" title={t("transactions.transferHint")}>
+                <ArrowsLeftRight size={14} /> {t("transactions.transfer")}
               </Muted>
             );
           }
           return (
             <GhostButton
               type="button"
-              aria-label={`Edit ${t.id}`}
-              onClick={() => setEditing(t)}
+              aria-label={t("transactions.editRow", { id: tx.id })}
+              onClick={() => setEditing(tx)}
             >
               <PencilSimple size={14} />
             </GhostButton>
@@ -479,7 +485,7 @@ export function Transactions() {
         },
       }),
     ],
-    [accountName, categoriesById, categoryOptions, categorize, meta.demo_mode],
+    [accountName, categoriesById, categoryOptions, categorize, meta.demo_mode, t],
   );
 
   const rows = page.data?.items ?? [];
@@ -524,7 +530,7 @@ export function Transactions() {
 
   return (
     <Stack $gap="lg">
-      <PageTitle>Transactions</PageTitle>
+      <PageTitle>{t("transactions.title")}</PageTitle>
 
       {editing && (
         <EditTransactionPanel
@@ -538,12 +544,12 @@ export function Transactions() {
       {rulePrompt && (
         <RulePrompt>
           <Muted as="span">
-            Always categorise{" "}
-            <strong>{rulePrompt.merchantRaw}</strong> as{" "}
-            <strong>
-              {categoriesById.get(rulePrompt.categoryId)?.name ?? "this"}
-            </strong>
-            ?
+            {t("transactions.rulePrompt", {
+              merchant: rulePrompt.merchantRaw,
+              category:
+                categoriesById.get(rulePrompt.categoryId)?.name ??
+                t("transactions.ruleThis"),
+            })}
           </Muted>
           <Row $gap="sm">
             <Button
@@ -551,10 +557,10 @@ export function Transactions() {
               disabled={saveRule.isPending}
               onClick={createRuleFromPrompt}
             >
-              Create rule
+              {t("transactions.createRule")}
             </Button>
             <GhostButton type="button" onClick={() => setRulePrompt(null)}>
-              Not now
+              {t("transactions.notNow")}
             </GhostButton>
           </Row>
         </RulePrompt>
@@ -563,24 +569,24 @@ export function Transactions() {
       <Filters>
         <Input
           type="date"
-          aria-label="From"
+          aria-label={t("transactions.filter.from")}
           value={filters.from ?? ""}
           onChange={(e) => setFilter("from", e.target.value)}
         />
         <Input
           type="date"
-          aria-label="To"
+          aria-label={t("transactions.filter.to")}
           value={filters.to ?? ""}
           onChange={(e) => setFilter("to", e.target.value)}
         />
         <Select
-          aria-label="Account"
+          aria-label={t("transactions.filter.account")}
           value={filters.account ?? ""}
           onChange={(e) =>
             setFilter("account", e.target.value ? Number(e.target.value) : "")
           }
         >
-          <option value="">All accounts</option>
+          <option value="">{t("transactions.filter.allAccounts")}</option>
           {(accounts.data ?? []).map((a) => (
             <option key={a.id} value={a.id}>
               {a.name}
@@ -588,13 +594,13 @@ export function Transactions() {
           ))}
         </Select>
         <Select
-          aria-label="Category"
+          aria-label={t("transactions.filter.category")}
           value={filters.category ?? ""}
           onChange={(e) =>
             setFilter("category", e.target.value ? Number(e.target.value) : "")
           }
         >
-          <option value="">All categories</option>
+          <option value="">{t("transactions.filter.allCategories")}</option>
           {categoryOptions.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
@@ -602,28 +608,28 @@ export function Transactions() {
           ))}
         </Select>
         <Select
-          aria-label="Currency"
+          aria-label={t("transactions.filter.currency")}
           value={filters.currency ?? ""}
           onChange={(e) => setFilter("currency", e.target.value)}
         >
-          <option value="">Any currency</option>
+          <option value="">{t("transactions.filter.anyCurrency")}</option>
           <option value="USD">USD</option>
           <option value="BRL">BRL</option>
         </Select>
         <Select
-          aria-label="Nature"
+          aria-label={t("transactions.filter.nature")}
           value={filters.nature ?? ""}
           onChange={(e) => setFilter("nature", e.target.value)}
         >
-          <option value="">Any nature</option>
-          {["essential", "discretionary", "setup", "fee", "income"].map((n) => (
+          <option value="">{t("transactions.filter.anyNature")}</option>
+          {NATURES.map((n) => (
             <option key={n} value={n}>
-              {n}
+              {t(`common.nature.${n}`)}
             </option>
           ))}
         </Select>
         <Input
-          placeholder="Search merchant / notes"
+          placeholder={t("transactions.filter.search")}
           value={filters.q ?? ""}
           onChange={(e) => setFilter("q", e.target.value)}
         />
@@ -633,13 +639,13 @@ export function Transactions() {
         <Row $gap="sm">
           {selectedIds.length > 0 && !meta.demo_mode && (
             <>
-              <Muted as="span">{selectedIds.length} selected</Muted>
+              <Muted as="span">{t("transactions.selected", { count: selectedIds.length })}</Muted>
               <InlineSelect
                 value={bulkCategory}
                 onChange={(e) => setBulkCategory(e.target.value)}
               >
-                <option value="">Set category…</option>
-                <option value="none">Uncategorized</option>
+                <option value="">{t("transactions.setCategory")}</option>
+                <option value="none">{t("common.uncategorized")}</option>
                 {categoryOptions.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -659,14 +665,14 @@ export function Transactions() {
                   setBulkCategory("");
                 }}
               >
-                Apply
+                {t("transactions.apply")}
               </Button>
             </>
           )}
         </Row>
         <GhostButton type="button" onClick={exportCsv}>
           <DownloadSimple size={16} />
-          Export CSV
+          {t("transactions.exportCsv")}
         </GhostButton>
       </Bar>
 
@@ -710,7 +716,7 @@ export function Transactions() {
             {rows.length === 0 && (
               <tr>
                 <Td colSpan={columns.length}>
-                  <Muted as="span">No transactions match these filters.</Muted>
+                  <Muted as="span">{t("transactions.empty")}</Muted>
                 </Td>
               </tr>
             )}
@@ -720,7 +726,7 @@ export function Transactions() {
 
       <Bar>
         <Muted as="span">
-          {total} transaction{total === 1 ? "" : "s"}
+          {t("transactions.total", { count: total })}
         </Muted>
         <Row $gap="sm">
           <GhostButton
@@ -730,11 +736,11 @@ export function Transactions() {
               setFilters((f) => ({ ...f, page: (f.page ?? 1) - 1 }))
             }
           >
-            Previous
+            {t("transactions.previous")}
           </GhostButton>
-          <Muted as="span">
+          <Num as="span">
             {pageNum} / {pageCount}
-          </Muted>
+          </Num>
           <GhostButton
             type="button"
             disabled={pageNum >= pageCount}
@@ -742,7 +748,7 @@ export function Transactions() {
               setFilters((f) => ({ ...f, page: (f.page ?? 1) + 1 }))
             }
           >
-            Next
+            {t("transactions.next")}
           </GhostButton>
         </Row>
       </Bar>

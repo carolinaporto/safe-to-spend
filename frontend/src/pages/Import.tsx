@@ -11,6 +11,7 @@ import {
   FieldLabel,
   GhostButton,
   Muted,
+  Num,
   PageTitle,
   Row,
   Select,
@@ -21,7 +22,8 @@ import {
   Th,
 } from "../components/ui";
 import { ReviewQueue } from "../components/ReviewQueue";
-import { ApiError } from "../lib/api";
+import { useT, type TKey } from "../i18n";
+import { errorMessage } from "../i18n/errors";
 import { formatDate, formatMoney } from "../lib/format";
 import {
   useAccounts,
@@ -54,7 +56,6 @@ const FileInput = styled.input`
 
 const StatusBadge = styled(Badge)<{ $status: ImportRowStatus }>`
   color: ${({ theme, $status }) => theme.color[STATUS_TOKEN[$status]]};
-  text-transform: capitalize;
 `;
 
 const SummaryRow = styled(Row)`
@@ -79,6 +80,7 @@ export function Import() {
   const categories = useCategories();
   const preview = useImportPreview();
   const commit = useImportCommit();
+  const t = useT();
 
   const [accountId, setAccountId] = useState<number | "">("");
   const [parser, setParser] = useState("auto");
@@ -117,7 +119,7 @@ export function Import() {
       setOverrides({});
       setSkip(new Set());
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not read the file");
+      setError(errorMessage(err));
     }
   }
 
@@ -133,14 +135,15 @@ export function Import() {
         skip: [...skip],
       });
       setResult(
-        `Imported ${res.imported_count}, skipped ${res.duplicate_count} duplicate${
-          res.duplicate_count === 1 ? "" : "s"
-        }.`,
+        t("importer.result", {
+          imported: res.imported_count,
+          count: res.duplicate_count,
+        }),
       );
       reset();
       setFile(null);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Import failed");
+      setError(errorMessage(err));
     }
   }
 
@@ -152,19 +155,19 @@ export function Import() {
 
   return (
     <Stack $gap="lg">
-      <PageTitle>Import statements</PageTitle>
+      <PageTitle>{t("importer.title")}</PageTitle>
 
       <Card>
         <Controls>
           <Field>
-            <FieldLabel>Account</FieldLabel>
+            <FieldLabel>{t("importer.account")}</FieldLabel>
             <Select
               value={accountId}
               onChange={(e) =>
                 setAccountId(e.target.value ? Number(e.target.value) : "")
               }
             >
-              <option value="">Select…</option>
+              <option value="">{t("common.select")}</option>
               {(accounts.data ?? []).map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name} ({a.currency})
@@ -173,17 +176,17 @@ export function Import() {
             </Select>
           </Field>
           <Field>
-            <FieldLabel>Format</FieldLabel>
+            <FieldLabel>{t("importer.format")}</FieldLabel>
             <Select value={parser} onChange={(e) => setParser(e.target.value)}>
               {PARSERS.map((p) => (
                 <option key={p} value={p}>
-                  {p}
+                  {t(`importer.parsers.${p}` as TKey)}
                 </option>
               ))}
             </Select>
           </Field>
           <Field>
-            <FieldLabel>CSV file</FieldLabel>
+            <FieldLabel>{t("importer.file")}</FieldLabel>
             <FileInput
               type="file"
               accept=".csv,text/csv"
@@ -199,7 +202,7 @@ export function Import() {
             onClick={runPreview}
           >
             <UploadSimple size={16} />
-            {preview.isPending ? "Reading…" : "Preview"}
+            {preview.isPending ? t("importer.reading") : t("importer.preview")}
           </Button>
         </Controls>
       </Card>
@@ -216,25 +219,35 @@ export function Import() {
         <>
           <SummaryRow>
             <Muted as="span">
-              Parsed as <strong>{preview.data.parser}</strong> ·{" "}
-              {preview.data.summary.total} rows
+              {t("importer.parsedAs", {
+                parser: preview.data.parser,
+                count: preview.data.summary.total,
+              })}
             </Muted>
-            <Badge>{preview.data.summary.new} new</Badge>
-            <Badge>{preview.data.summary.uncategorized} uncategorized</Badge>
-            <Badge>{preview.data.summary.duplicate} duplicate</Badge>
+            <Badge>{t("importer.countNew", { count: preview.data.summary.new })}</Badge>
+            <Badge>
+              {t("importer.countUncategorized", {
+                count: preview.data.summary.uncategorized,
+              })}
+            </Badge>
+            <Badge>
+              {t("importer.countDuplicate", {
+                count: preview.data.summary.duplicate,
+              })}
+            </Badge>
           </SummaryRow>
 
           <TableScroll>
             <Table>
               <thead>
                 <tr>
-                  <Th>Import</Th>
-                  <Th>Status</Th>
-                  <Th>Date</Th>
-                  <Th>Merchant</Th>
-                  <Th>Category</Th>
-                  <Th $align="right">Amount</Th>
-                  <Th $align="right">USD</Th>
+                  <Th>{t("importer.col.import")}</Th>
+                  <Th>{t("importer.col.status")}</Th>
+                  <Th>{t("importer.col.date")}</Th>
+                  <Th>{t("importer.col.merchant")}</Th>
+                  <Th>{t("importer.col.category")}</Th>
+                  <Th $align="right">{t("importer.col.amount")}</Th>
+                  <Th $align="right">{t("importer.col.usd")}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -245,7 +258,7 @@ export function Import() {
                       <Td>
                         <input
                           type="checkbox"
-                          aria-label={`Import ${r.merchant_raw}`}
+                          aria-label={t("importer.importRow", { name: r.merchant_raw })}
                           disabled={isDup}
                           checked={!isDup && !skip.has(r.key)}
                           onChange={(e) =>
@@ -264,7 +277,7 @@ export function Import() {
                           {r.status === "uncategorized" && (
                             <Warning size={12} weight="fill" />
                           )}
-                          {r.status}
+                          {t(`importer.status.${r.status}` as TKey)}
                         </StatusBadge>
                       </Td>
                       <Td>{formatDate(r.date)}</Td>
@@ -287,7 +300,7 @@ export function Import() {
                             }))
                           }
                         >
-                          <option value="">Uncategorized</option>
+                          <option value="">{t("common.uncategorized")}</option>
                           {activeCategories.map((c) => (
                             <option key={c.id} value={c.id}>
                               {c.name}
@@ -296,11 +309,13 @@ export function Import() {
                         </RowCategory>
                       </Td>
                       <Td $align="right">
-                        {r.direction === "in" ? "+" : "−"}
-                        {formatMoney(r.amount, r.currency)}
+                        <Num>
+                          {r.direction === "in" ? "+" : "−"}
+                          {formatMoney(r.amount, r.currency)}
+                        </Num>
                       </Td>
                       <Td $align="right">
-                        {formatMoney(r.amount_usd, "USD")}
+                        <Num>{formatMoney(r.amount_usd, "USD")}</Num>
                       </Td>
                     </tr>
                   );
@@ -316,11 +331,11 @@ export function Import() {
               onClick={runCommit}
             >
               {commit.isPending
-                ? "Importing…"
-                : `Import ${importable} row${importable === 1 ? "" : "s"}`}
+                ? t("importer.importing")
+                : t("importer.importRows", { count: importable })}
             </Button>
             <GhostButton type="button" onClick={reset}>
-              Discard
+              {t("importer.discard")}
             </GhostButton>
           </Row>
         </>
