@@ -75,7 +75,8 @@ def _clean_tables() -> None:
                 "TRUNCATE transactions, fx_rates, accounts, categories, "
                 "people, login_attempts, budgets, plan_config, "
                 "merchant_rules, import_batches, transfers, expense_shares, "
-                "recurring_rules, users RESTART IDENTITY CASCADE"
+                "recurring_rules, invites, password_resets, users "
+                "RESTART IDENTITY CASCADE"
             )
         )
         # The owner every test acts as unless it says otherwise (id 1).

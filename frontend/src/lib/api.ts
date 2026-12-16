@@ -25,6 +25,30 @@ export class ApiError extends Error {
   }
 }
 
+/** A 401 for the token we sent ends the session. If the token changed while
+ *  the request was in flight (a password change issues a new one and kills
+ *  the old), the stale request's 401 must not sign the new session out. */
+function dropSessionIfRejected(res: Response, sent: string | null): void {
+  if (res.status === 401 && sent && getToken() === sent) {
+    setToken(null);
+    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+  }
+}
+
+/** FastAPI's `detail` is a string, or for a 422 a list of
+ *  `{msg: "Value error, …"}` objects: turn either into one readable line. */
+function errorDetail(detail: unknown): string | undefined {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    const msgs = detail
+      .map((d) => (typeof d?.msg === "string" ? d.msg : null))
+      .filter((m): m is string => Boolean(m))
+      .map((m) => m.replace(/^Value error, /, ""));
+    if (msgs.length) return msgs.join(" ");
+  }
+  return undefined;
+}
+
 export async function api<T>(
   path: string,
   init: RequestInit = {},
@@ -42,16 +66,13 @@ export async function api<T>(
     throw new ApiError(0, "Could not reach the server");
   }
 
-  if (res.status === 401 && getToken()) {
-    setToken(null);
-    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
-  }
+  dropSessionIfRejected(res, token);
 
   if (!res.ok) {
     let detail = res.statusText;
     try {
       const body = await res.json();
-      detail = body.detail ?? detail;
+      detail = errorDetail(body.detail) ?? detail;
     } catch {
       /* non-JSON error body */
     }
@@ -75,10 +96,7 @@ export async function apiForm<T>(path: string, form: FormData): Promise<T> {
     body: form,
   });
 
-  if (res.status === 401 && getToken()) {
-    setToken(null);
-    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
-  }
+  dropSessionIfRejected(res, token);
   if (!res.ok) {
     let detail = res.statusText;
     try {

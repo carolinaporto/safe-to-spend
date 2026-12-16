@@ -11,7 +11,7 @@ from backend.services.login_throttle import (
     enforce_not_locked_out,
     record_attempt,
 )
-from backend.services.users import get_by_email
+from backend.services.users import get_by_email, normalize_email
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -45,20 +45,21 @@ def login(
     db: Session = Depends(get_db),
 ) -> TokenResponse:
     ip = client_ip(request)
-    enforce_not_locked_out(db, ip)
+    email = normalize_email(body.email)
+    enforce_not_locked_out(db, ip, email)
 
-    user = get_by_email(db, body.email)
+    user = get_by_email(db, email)
     ok = verify_password(
         body.password, user.password_hash if user else _DUMMY_HASH
     )
     if user is None or not ok:
-        record_attempt(db, ip, succeeded=False)
+        record_attempt(db, ip, succeeded=False, email=email)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
         )
 
-    record_attempt(db, ip, succeeded=True)
+    record_attempt(db, ip, succeeded=True, email=email)
     return TokenResponse(
         access_token=create_access_token(user.id, user.token_version)
     )

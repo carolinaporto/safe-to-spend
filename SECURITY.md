@@ -12,7 +12,10 @@ not strangers, and not the other users.
 | Per-user isolation — every ledger row has a `user_id`; the session adds it to every query and checks every write and foreign key; another user's id answers 404 | `backend/tenancy.py`, `tests/test_isolation.py` |
 | Every `/api/*` data route requires a valid JWT; cron routes require `CRON_SECRET` | router `dependencies=[...]` |
 | JWT: HS256, 48 h lifetime, `iss` / `aud` / `ver` all verified; bump `TOKEN_VERSION` to revoke every token | `backend/security.py` |
-| Login brute-force throttle — per-IP lockout + a global circuit breaker, DB-backed | `backend/services/login_throttle.py` |
+| Login brute-force throttle — per-IP and per-email lockout (same answer for unknown emails) + a global circuit breaker, DB-backed; the current-password check on a password change counts as a login attempt | `backend/services/login_throttle.py` |
+| Invite-only sign-up: an admin creates a single-use, expiring (7 days default, 30 max) invite link, optionally locked to an email. Admin-issued password-reset links: single use, 24 h, newest one only. Only the SHA-256 of a link token is stored; a link is consumed by a conditional `UPDATE`, so two requests can't both use it. Failed link lookups are throttled per IP | `backend/services/account_links.py`, `backend/routers/access.py` |
+| Admin routes answer 404 to anyone but an admin | `backend/deps.py` (`require_admin`), `backend/routers/admin.py` |
+| Password change and "sign out everywhere" bump the user's `token_version`, killing every token she holds (a password change hands the current device a fresh one) | `backend/routers/access.py` |
 | Strict security headers + locked-down CSP on the API | `backend/http_security.py` |
 | `Cache-Control: no-store` on every API response — financial payloads never hit a shared or on-disk cache | `backend/http_security.py` |
 | Request-body size cap (1 MiB; 12 MiB for imports) | `backend/http_security.py` |
@@ -43,7 +46,8 @@ Set these on the Vercel project (Environment Variables):
 
 - **JWT possibly stolen** (shared device, XSS): change `TOKEN_VERSION` → redeploy. Every existing token is now rejected; you log in again.
 - **`JWT_SECRET` leaked**: rotate it → redeploy (also invalidates all tokens).
-- **A user's password leaked**: set a new hash on her `users` row and bump her `token_version` (signs her out everywhere). Phase M2 adds a screen for this.
+- **A user's password leaked**: Admin → Users → *Reset link*, send it to her; using it sets a new password and signs her out everywhere. If she still has access, Account → *Change password* does the same. Account → *Sign out everywhere* ends every session without changing the password.
+- **An invite link went to the wrong person**: Admin → Invites → *Revoke* (if it's still pending). If it was already used, the admin list shows who signed up with it.
 - **`DATABASE_URL` leaked**: rotate it in Neon immediately.
 
 ## Local data safety
@@ -57,6 +61,14 @@ They now refuse to run without `ALLOW_DESTRUCTIVE=1` **and** typing the target
 database name. Take a dump first anyway: `scripts/db_backup.sh`.
 
 ## Known accepted risk
+
+- Invite and reset tokens travel in the page URL (`/invite/<token>`,
+  `/reset/<token>`), so they can land in browser history and Vercel's request
+  logs. Accepted because they are single use and short-lived; the API takes
+  them in the request body, never in its own URLs.
+- The per-email lockout means someone who knows a user's email can keep her
+  locked out of login by failing on purpose (10 failures / 20 min). A reset
+  link from the admin lifts it.
 
 - The JWT lives in `localStorage`, so a successful XSS could read it. Mitigated
   by the strict CSP (no third-party or inline scripts) and the short token

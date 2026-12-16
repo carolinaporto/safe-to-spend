@@ -1,6 +1,7 @@
 # Multi-user — plan
 
-Status: **M0 shipped; M1 built (branch `feat/multi-user-m1`), 2026-12-16.** Supersedes the "single-user, never
+Status: **M0 shipped; M1 shipped (PR #2); M2 account access built (branch
+`feat/m2-convites`), 2026-12-16; M2 first-run setup in progress separately.** Supersedes the "single-user, never
 multi-user" rule in `PLAN.md` §1/Phase 0 and `DEMO.md`.
 
 ## Why
@@ -59,6 +60,25 @@ PR #1. No migration.
   tests keep passing as user A.
 
 ### Phase M2 — Invites and onboarding
+
+Account access is **built** (branch `feat/m2-convites`, migration
+`a7c3e5f9d2b1`): everything below except the first-run setup wizard, which
+is built separately.
+
+- `/admin` (admins only; the API answers 404 to anyone else): users list,
+  invites (create → copy the link once → see pending/used/expired/revoked →
+  revoke), password-reset links (create from the users list, list, revoke).
+- `/invite/:token`: name, email (fixed if the invite names one), password →
+  account (never admin) created and signed in → `/`.
+- `/reset/:token`: new password → every other session signed out → signed in.
+- `/account`: change password (needs the current one), sign out everywhere.
+- Invite and reset tables are admin/system tables, **not** `UserOwned`: they
+  hold no ledger data and only reference `users`.
+- Login throttle: per IP (5) **and** per email (10, known or not) in a
+  20-minute window; bad invite/reset tokens are throttled per IP (10).
+
+Original plan:
+
 - Admin screen (owner only): create an invite (name + email), get a link,
   see pending/used invites, revoke.
 - Invite page: set password → account created → first-run setup:

@@ -3,6 +3,7 @@ import { NavLink, Outlet } from "react-router-dom";
 import styled from "styled-components";
 
 import { useAuth } from "../auth/AuthContext";
+import { useMe } from "../lib/access";
 import { useMeta } from "../lib/meta";
 import { navItems } from "./nav";
 
@@ -215,8 +216,11 @@ const Main = styled.main`
 export function AppShell() {
   const { logout } = useAuth();
   const meta = useMeta();
+  const me = useMe();
   const items = navItems.filter(
-    (item) => !item.requiresImport || meta.import_enabled,
+    (item) =>
+      (!item.requiresImport || meta.import_enabled) &&
+      (!item.requiresAdmin || me.data?.is_admin),
   );
 
   return (
