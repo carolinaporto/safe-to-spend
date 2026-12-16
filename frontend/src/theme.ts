@@ -246,7 +246,7 @@ const shared = {
     height: 260,
     heightSm: 200,
     axisFont: 11,
-    axisWidth: 56,
+    axisWidth: 64,
   },
 
   // Scoreboard: small corners, no shadows, 1px grids.

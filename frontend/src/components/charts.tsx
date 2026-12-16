@@ -16,7 +16,7 @@ import {
 import { useTheme } from "styled-components";
 
 import {
-  compactUsd,
+  compactNumber,
   formatDate,
   formatMoney,
   formatShortDate,
@@ -120,7 +120,7 @@ export function MonthPaceChart({
         <YAxis
           {...axis(theme)}
           width={theme.chart.axisWidth}
-          tickFormatter={compactUsd}
+          tickFormatter={compactNumber}
         />
         <Tooltip
           {...tooltip(theme)}
@@ -209,7 +209,7 @@ export function ProjectionChart({
         <YAxis
           {...axis(theme)}
           width={theme.chart.axisWidth}
-          tickFormatter={compactUsd}
+          tickFormatter={compactNumber}
         />
         <Tooltip
           {...tooltip(theme)}
@@ -280,7 +280,7 @@ export function CashflowChart({
         <YAxis
           {...axis(theme)}
           width={theme.chart.axisWidth}
-          tickFormatter={compactUsd}
+          tickFormatter={compactNumber}
         />
         <Tooltip
           {...tooltip(theme)}
@@ -334,7 +334,7 @@ export function TransferCostChart({ transfers }: { transfers: Transfer[] }) {
         <YAxis
           {...axis(theme)}
           width={theme.chart.axisWidth}
-          tickFormatter={compactUsd}
+          tickFormatter={compactNumber}
         />
         <Tooltip
           {...tooltip(theme)}
@@ -379,7 +379,7 @@ export function ConversionCostChart({ transfers }: { transfers: Transfer[] }) {
         <YAxis
           {...axis(theme)}
           width={theme.chart.axisWidth}
-          tickFormatter={compactUsd}
+          tickFormatter={compactNumber}
         />
         <Tooltip
           {...tooltip(theme)}

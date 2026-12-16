@@ -185,4 +185,15 @@ export function compactMoney(value: number, currency: string = baseCurrency): st
 }
 
 /** @deprecated name kept for existing callers; use compactMoney. */
+/** Axis tick text without the currency ("26 mil", "−8,5 mil", "1.2K"): the
+ *  chart's title already says what it measures. Display only. */
+export function compactNumber(value: number): string {
+  return new Intl.NumberFormat(getLocale(), {
+    notation: "compact",
+    maximumFractionDigits: Math.abs(value) >= 10000 ? 0 : 1,
+  })
+    .format(value)
+    .replace("-", "−");
+}
+
 export const compactUsd = (value: number) => compactMoney(value);

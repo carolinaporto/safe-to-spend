@@ -111,6 +111,14 @@ function monthSquares(pace: MonthPace, today: string) {
 
 /* ------------------------------------------------------------------ layout */
 
+const DesktopOnly = styled.div`
+  display: contents;
+
+  @media (max-width: ${({ theme }) => theme.bp.md}) {
+    display: none;
+  }
+`;
+
 const Page = styled.div`
   display: flex;
   flex-direction: column;
@@ -867,7 +875,10 @@ export function Home() {
         </Column>
 
         <Aside>
-          <AddTransactionForm />
+          {/* On a phone the bottom bar's "+ Gasto" opens the add sheet. */}
+          <DesktopOnly>
+            <AddTransactionForm />
+          </DesktopOnly>
 
           <Card>
             <CardHead>

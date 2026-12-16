@@ -38,7 +38,7 @@ const Line = styled.div`
   }
 
   @media (max-width: ${({ theme }) => theme.bp.sm}) {
-    grid-template-columns: 1fr auto auto;
+    grid-template-columns: 6.5rem auto minmax(0, 1fr);
     grid-template-areas:
       "name name name"
       "bar bar bar"

@@ -403,13 +403,27 @@ export function AddTransactionForm({
     }
   }
 
-  const amountField = (
+  // With the on-screen pad the figure is a display (in the UI's decimal
+  // separator); the form value itself stays "12.50".
+  const amountField = showPad ? (
+    <>
+      <input type="hidden" {...register("amount")} />
+      <Amount
+        as="output"
+        $big
+        aria-label={t("add.amount")}
+        aria-live="polite"
+        style={amountStr ? undefined : { opacity: 0.4 }}
+      >
+        {amountStr ? amountStr.replace(".", decimalSeparator()) : `0${decimalSeparator()}00`}
+      </Amount>
+    </>
+  ) : (
     <Amount
       $big={sheet}
       placeholder={`0${decimalSeparator()}00`}
       aria-label={t("add.amount")}
       autoComplete="off"
-      {...(showPad ? { inputMode: "none" as const, readOnly: true } : {})}
       {...register("amount")}
     />
   );

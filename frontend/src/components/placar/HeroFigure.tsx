@@ -10,6 +10,8 @@ const Root = styled.div`
   flex-direction: column;
   gap: ${({ theme }) => theme.space.md};
   min-width: 0;
+  /* The figure scales with the space it gets, never past its column. */
+  container-type: inline-size;
 `;
 
 export const Kicker = styled.span`
@@ -25,7 +27,10 @@ const Figure = styled.div<{ $size: "md" | "lg"; $tone: Tone }>`
   font-family: ${({ theme }) => theme.font.mono};
   font-weight: ${({ theme }) => theme.fontWeight.bold};
   font-size: ${({ theme, $size }) =>
-    $size === "lg" ? theme.fontSize.score : "clamp(3rem, 11vw, 4.5rem)"};
+    $size === "lg"
+      ? `min(${theme.fontSize.score}, 15cqi)`
+      : "min(clamp(3rem, 11vw, 4.5rem), 12cqi)"};
+  white-space: nowrap;
   line-height: 0.95;
   letter-spacing: -0.06em;
   color: ${({ theme, $tone }) =>

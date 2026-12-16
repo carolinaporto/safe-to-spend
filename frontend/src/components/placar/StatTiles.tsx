@@ -32,6 +32,11 @@ const Tile = styled.div`
   padding: ${({ theme }) => `${theme.space.md} ${theme.space.lg}`};
   background: ${({ theme }) => theme.color.surface};
   min-width: 0;
+  container-type: inline-size;
+
+  @media (max-width: ${({ theme }) => theme.bp.sm}) {
+    padding: ${({ theme }) => theme.space.md};
+  }
 `;
 
 const Label = styled.span`
@@ -45,14 +50,14 @@ const Label = styled.span`
 
 const Value = styled.span<{ $tone?: Tone }>`
   font-family: ${({ theme }) => theme.font.mono};
+  /* Shrinks with the tile so a long figure never gets cut off. */
   font-size: ${({ theme }) => theme.fontSize.xl};
+  font-size: clamp(0.875rem, 12cqi, ${({ theme }) => theme.fontSize.xl});
   font-weight: ${({ theme }) => theme.fontWeight.bold};
   letter-spacing: -0.03em;
   line-height: 1.15;
   color: ${({ theme, $tone }) => ($tone ? toneText(theme, $tone) : theme.color.text)};
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 `;
 
 const Note = styled.span<{ $tone?: Tone }>`
