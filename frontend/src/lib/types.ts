@@ -173,6 +173,18 @@ export interface CashflowMonth {
   income: string;
 }
 
+export interface PaceDay {
+  date: string;
+  spent_usd: string | null;
+  cumulative_usd: string | null;
+  pace_usd: string;
+}
+
+export interface MonthPace {
+  monthly_ceiling_usd: string;
+  days: PaceDay[];
+}
+
 export interface ProjectionPoint {
   date: string;
   balance_usd: string;

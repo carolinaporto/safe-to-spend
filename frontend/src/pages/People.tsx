@@ -6,6 +6,7 @@ import {
   Badge,
   Button,
   Card,
+  CardTitle,
   ErrorText,
   Field,
   FieldLabel,
@@ -35,8 +36,7 @@ import type { PersonRole } from "../lib/types";
 
 const ROLES: PersonRole[] = ["roommate", "parent", "other", "me"];
 
-const SectionTitle = styled.h2`
-  font-size: ${({ theme }) => theme.fontSize.lg};
+const SectionTitle = styled(CardTitle)`
   margin-bottom: ${({ theme }) => theme.space.md};
 `;
 

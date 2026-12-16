@@ -18,6 +18,7 @@ import type {
   IncomeSummary,
   MerchantRule,
   MonthBudget,
+  MonthPace,
   MonthSummary,
   Person,
   PersonBalance,
@@ -242,6 +243,13 @@ export function useCashflow(months = 12) {
       api<{ months: CashflowMonth[] }>(
         `/api/dashboard/cashflow?months=${months}`,
       ),
+  });
+}
+
+export function useMonthPace() {
+  return useQuery({
+    queryKey: ["dashboard", "month-pace"],
+    queryFn: () => api<MonthPace>("/api/dashboard/month-pace"),
   });
 }
 

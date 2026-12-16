@@ -31,3 +31,30 @@ export function shortMonth(iso: string): string {
   ];
   return `${names[Number(m) - 1]} ${y.slice(2)}`;
 }
+
+/** Short axis label for charts ("$1.2k", "−$800"). Display only — never
+ *  used for anything but tick text. */
+export function compactUsd(value: number): string {
+  const sign = value < 0 ? "−" : "";
+  const abs = Math.abs(value);
+  if (abs >= 1000) {
+    const k = abs / 1000;
+    return `${sign}$${k >= 10 ? k.toFixed(0) : k.toFixed(1).replace(/\.0$/, "")}k`;
+  }
+  return `${sign}$${abs.toFixed(0)}`;
+}
+
+/** Money without the cents, for big headline figures ("$23,773"). Works on
+ *  the API string, like formatMoney. */
+export function formatMoneyWhole(value: string, currency: string = "USD"): string {
+  return formatMoney(value, currency).replace(/\.\d{2}$/, "");
+}
+
+export function formatShortDate(iso: string): string {
+  const [, m, d] = iso.slice(0, 10).split("-");
+  const names = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+  ];
+  return `${names[Number(m) - 1]} ${Number(d)}`;
+}

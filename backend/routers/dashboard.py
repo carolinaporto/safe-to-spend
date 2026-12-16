@@ -13,7 +13,7 @@ from backend.money import ZERO, money
 from backend.schemas.common import ApiModel, MoneyStr
 from backend.services.balances import account_balances, net_worth
 from backend.services.cards import card_panels
-from backend.services.dates import add_months, month_start
+from backend.services.dates import add_months, month_end, month_start
 from backend.services.fx import convert_to_usd
 from backend.services.recurring import upcoming_occurrences
 from backend.services.runway import (
@@ -24,6 +24,7 @@ from backend.services.runway import (
 from backend.services.spending import (
     by_category,
     by_category_and_month,
+    daily_consumption,
     income_by_month,
     spend_by_nature_and_month,
     trailing_daily_burn,
@@ -260,6 +261,56 @@ def month_summary(
         spent_usd=spent,
         scheduled_usd=money(scheduled),
         categories=rows,
+    )
+
+
+# ---------------------------------------------------------------- month pace
+
+class PaceDay(ApiModel):
+    date: dt.date
+    spent_usd: MoneyStr | None  # None for days still to come
+    cumulative_usd: MoneyStr | None
+    pace_usd: MoneyStr  # what the plan allows by the end of this day
+
+
+class MonthPaceOut(ApiModel):
+    monthly_ceiling_usd: MoneyStr
+    days: list[PaceDay]
+
+
+@router.get("/month-pace", response_model=MonthPaceOut)
+def month_pace(db: Session = Depends(get_db)) -> MonthPaceOut:
+    """This month's pace spend day by day (same rules as ``mtd_spend``: setup
+    and recurring bills excluded), cumulated, next to the plan's straight
+    line up to the monthly ceiling."""
+    result = compute_overview(db)
+    db.commit()  # persist a default plan_config if it was just created
+    today = result.as_of
+    first, last = month_start(today), month_end(today)
+    per_day = result.monthly_ceiling_usd / Decimal(last.day)
+    spent = daily_consumption(
+        db, first, today, exclude_setup=True, exclude_recurring=True
+    )
+
+    days: list[PaceDay] = []
+    running = ZERO
+    for n in range(1, last.day + 1):
+        day = first.replace(day=n)
+        pace = money(per_day * Decimal(n))
+        if day > today:
+            days.append(
+                PaceDay(date=day, spent_usd=None, cumulative_usd=None, pace_usd=pace)
+            )
+            continue
+        amount = spent.get(day, ZERO)
+        running = money(running + amount)
+        days.append(
+            PaceDay(
+                date=day, spent_usd=amount, cumulative_usd=running, pace_usd=pace
+            )
+        )
+    return MonthPaceOut(
+        monthly_ceiling_usd=result.monthly_ceiling_usd, days=days
     )
 
 

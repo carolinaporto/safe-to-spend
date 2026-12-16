@@ -8,7 +8,7 @@ import { navItems } from "./nav";
 
 const Layout = styled.div`
   display: grid;
-  grid-template-columns: ${({ theme }) => theme.layout.sidebarWidth} 1fr;
+  grid-template-columns: ${({ theme }) => theme.layout.sidebarWidth} minmax(0, 1fr);
   min-height: 100%;
 
   @media (max-width: ${({ theme }) => theme.bp.md}) {
@@ -24,7 +24,10 @@ const Sidebar = styled.aside`
   gap: ${({ theme }) => theme.space.xs};
   padding: ${({ theme }) => theme.space.lg};
   background: ${({ theme }) => theme.color.surface};
-  border-right: 1px solid ${({ theme }) => theme.color.border};
+  border-right: 1px solid ${({ theme }) => theme.color.borderSoft};
+  position: sticky;
+  top: 0;
+  height: 100vh;
 
   @media (max-width: ${({ theme }) => theme.bp.md}) {
     display: none;
@@ -194,11 +197,10 @@ const Content = styled.div`
   min-width: 0;
 `;
 
+// Full width of whatever the sidebar leaves — no centred max-width column.
 const Main = styled.main`
-  padding: ${({ theme }) => theme.space.xxl};
+  padding: ${({ theme }) => `${theme.space.xl} ${theme.space.xxl}`};
   width: 100%;
-  max-width: ${({ theme }) => theme.layout.contentMaxWidth};
-  margin: 0 auto;
   min-width: 0;
 
   @media (max-width: ${({ theme }) => theme.bp.md}) {

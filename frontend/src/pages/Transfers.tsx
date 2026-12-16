@@ -7,11 +7,12 @@ import {
 import { useMemo, useState } from "react";
 import styled from "styled-components";
 
-import { ProviderRateChart, TransferCostChart } from "../components/charts";
+import { ConversionCostChart, TransferCostChart } from "../components/charts";
 import { DecimalInput } from "../components/DecimalInput";
 import {
   Button,
   Card,
+  CardTitle,
   ErrorText,
   Field,
   FieldLabel,
@@ -44,7 +45,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 const Grid = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
   gap: ${({ theme }) => theme.space.lg};
 `;
 
@@ -55,8 +56,7 @@ const FormGrid = styled.form`
   align-items: end;
 `;
 
-const SectionTitle = styled.h2`
-  font-size: ${({ theme }) => theme.fontSize.lg};
+const SectionTitle = styled(CardTitle)`
   margin-bottom: ${({ theme }) => theme.space.md};
 `;
 
@@ -64,6 +64,7 @@ const Stat = styled.div`
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.space.xxs};
+  margin-bottom: ${({ theme }) => theme.space.lg};
 `;
 
 const StatValue = styled.span`
@@ -163,7 +164,7 @@ export function Transfers() {
       <Grid>
         <Card>
           <Stat>
-            <Muted>Cumulative FX cost</Muted>
+            <SectionTitle>Cumulative FX cost</SectionTitle>
             <StatValue>
               {formatMoney(summary.data?.total_fx_cost_usd ?? "0", "USD")}
             </StatValue>
@@ -173,6 +174,32 @@ export function Transfers() {
               have cost you versus the mid-market rate
             </Muted>
           </Stat>
+          {summary.data && summary.data.providers.length > 0 && (
+            <TableScroll>
+              <Table>
+                <thead>
+                  <tr>
+                    <Th>Provider</Th>
+                    <Th $align="right">Count</Th>
+                    <Th $align="right">Avg rate</Th>
+                    <Th $align="right">FX cost</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {summary.data.providers.map((p) => (
+                    <tr key={p.provider}>
+                      <Td>{p.provider}</Td>
+                      <Td $align="right">{p.count}</Td>
+                      <Td $align="right">{p.avg_effective_rate}</Td>
+                      <Td $align="right">
+                        {formatMoney(p.fx_cost_usd, "USD")}
+                      </Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            </TableScroll>
+          )}
         </Card>
         <Card>
           <SectionTitle>Cost over time</SectionTitle>
@@ -180,38 +207,13 @@ export function Transfers() {
             <TransferCostChart transfers={transfers.data} />
           )}
         </Card>
-      </Grid>
-
-      {summary.data && summary.data.providers.length > 0 && (
         <Card>
-          <SectionTitle>Effective rate by provider</SectionTitle>
-          <ProviderRateChart providers={summary.data.providers} />
-          <TableScroll>
-            <Table>
-              <thead>
-                <tr>
-                  <Th>Provider</Th>
-                  <Th $align="right">Transfers</Th>
-                  <Th $align="right">Avg effective rate</Th>
-                  <Th $align="right">FX cost</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {summary.data.providers.map((p) => (
-                  <tr key={p.provider}>
-                    <Td>{p.provider}</Td>
-                    <Td $align="right">{p.count}</Td>
-                    <Td $align="right">{p.avg_effective_rate}</Td>
-                    <Td $align="right">
-                      {formatMoney(p.fx_cost_usd, "USD")}
-                    </Td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-          </TableScroll>
+          <SectionTitle>Cost per conversion</SectionTitle>
+          {transfers.data && (
+            <ConversionCostChart transfers={transfers.data} />
+          )}
         </Card>
-      )}
+      </Grid>
 
       {!meta.demo_mode && (
         <Card>
