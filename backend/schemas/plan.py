@@ -44,6 +44,7 @@ class MonthlyPlan(BaseModel):
     savings_account_id: int | None
     leftover_rule: LeftoverRule
     start_month: dt.date | None
+    started_on: dt.date | None = None
 
 
 class PlanOut(ApiModel):

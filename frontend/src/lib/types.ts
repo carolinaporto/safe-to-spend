@@ -380,19 +380,38 @@ export interface IncomeEntry {
   id: number;
   date: string;
   account_id: number;
+  category: string | null;
+  description: string | null;
   amount: string;
   currency: string;
-  amount_usd: string;
+  amount_base: string;
+  adds_to_pot: boolean;
 }
 
+/** In `currency`, and its value in the base currency. */
+export interface CurrencyAmount {
+  currency: string;
+  amount: string;
+  amount_base: string;
+}
+
+export interface CurrencyConversion {
+  from_currency: string;
+  to_currency: string;
+  amount_out: string;
+  amount_in: string;
+  fx_cost: string;
+  count: number;
+}
+
+/** Currency-neutral: base-currency amounts unless a field says otherwise. */
 export interface IncomeSummary {
-  total_funding_brl: string;
-  total_funding_usd: string;
-  converted_brl: string;
-  converted_usd: string;
-  still_in_brl: string;
-  still_in_brl_usd: string;
-  cumulative_fx_cost_usd: string;
+  base_currency: Currency;
+  total_income: string;
+  income_by_currency: CurrencyAmount[];
+  held: CurrencyAmount[];
+  conversions: CurrencyConversion[];
+  cumulative_fx_cost: string;
   entries: IncomeEntry[];
 }
 
@@ -447,6 +466,7 @@ export interface Plan {
     savings_account_id: number | null;
     leftover_rule: LeftoverRule;
     start_month: string | null;
+    started_on: string | null;
   };
 }
 
@@ -487,6 +507,8 @@ export interface BudgetMonth {
   savings_recorded: boolean;
   swept: string | null;
   sweep_pending: string;
+  /** The plan's first month, when it started after the 1st. */
+  started_mid_month_on: string | null;
 }
 
 export interface MonthlySummary {

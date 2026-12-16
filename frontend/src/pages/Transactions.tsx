@@ -16,6 +16,7 @@ import { useCallback, useMemo, useState } from "react";
 import styled from "styled-components";
 
 import { DecimalInput } from "../components/DecimalInput";
+import { PotToggle } from "../components/plan/PotToggle";
 import {
   Badge,
   Button,
@@ -43,6 +44,7 @@ import {
   suggestRule,
   useAccounts,
   useBulkCategorize,
+  useCanAddToPot,
   useCategories,
   useDeleteTransaction,
   useSaveMerchantRule,
@@ -306,6 +308,7 @@ export function Transactions() {
   const bulk = useBulkCategorize();
   const saveRule = useSaveMerchantRule();
   const meta = useMeta();
+  const canAddToPot = useCanAddToPot();
 
   const [rulePrompt, setRulePrompt] = useState<{
     merchantRaw: string;
@@ -467,7 +470,7 @@ export function Transactions() {
               </Muted>
             );
           }
-          return (
+          const edit = (
             <GhostButton
               type="button"
               aria-label={`Edit ${t.id}`}
@@ -476,10 +479,31 @@ export function Transactions() {
               <PencilSimple size={14} />
             </GhostButton>
           );
+          if (t.kind !== "income" || !canAddToPot) return edit;
+          return (
+            <Row $gap="xs">
+              <PotToggle
+                inPot={t.adds_to_pot}
+                disabled={update.isPending}
+                onToggle={() =>
+                  update.mutate({ id: t.id, adds_to_pot: !t.adds_to_pot })
+                }
+              />
+              {edit}
+            </Row>
+          );
         },
       }),
     ],
-    [accountName, categoriesById, categoryOptions, categorize, meta.demo_mode],
+    [
+      accountName,
+      categoriesById,
+      categoryOptions,
+      categorize,
+      meta.demo_mode,
+      canAddToPot,
+      update,
+    ],
   );
 
   const rows = page.data?.items ?? [];

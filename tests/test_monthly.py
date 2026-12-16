@@ -518,3 +518,20 @@ def test_pace_chart_follows_the_monthly_rules(
     assert pace["monthly_ceiling_usd"] == "2000.00"
     day = next(d for d in pace["days"] if d["date"] == today.isoformat())
     assert day["spent_usd"] == "60.00"
+
+
+def test_starting_mid_month_counts_the_month_in_full_and_says_so(
+    db: Session, checking, cats
+) -> None:
+    cfg = _plan(db, start=dt.date(2026, 1, 16))
+    months = _by_month(db, cfg, dt.date(2026, 2, 3))
+    jan, feb = months[JAN], months[dt.date(2026, 2, 1)]
+    assert jan.spendable_usd == Decimal("2000.00")  # not prorated
+    assert jan.started_mid_month_on == dt.date(2026, 1, 16)
+    assert feb.started_mid_month_on is None
+    assert feb.spendable_usd == Decimal("4000.00")  # January rolled over
+
+
+def test_starting_on_the_first_has_no_note(db: Session, checking) -> None:
+    cfg = _plan(db, start=JAN)
+    assert _by_month(db, cfg, dt.date(2026, 1, 3))[JAN].started_mid_month_on is None

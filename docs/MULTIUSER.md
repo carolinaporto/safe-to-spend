@@ -147,7 +147,9 @@ a server default). No env vars needed.
 
 Decisions taken while building (financial logic not covered above):
 - Months are calendar months. The first month of a monthly plan counts in
-  full, even when the plan starts mid-month.
+  full, even when the plan starts mid-month (not prorated: what was spent
+  before the start isn't recorded, so prorating would only be a guess). Home
+  says so on that first month.
 - Rollover carries a deficit too (overspending comes out of next month);
   sweep never carries a deficit and has nothing to move.
 - Monthly "spent" excludes recurring-rule bills and categories of nature
@@ -155,8 +157,16 @@ Decisions taken while building (financial logic not covered above):
 - In a stated-amount pot every expense since the start date counts
   (setup and bills included); others' shares are not mine.
 - Savings and sweeps are one-tap actions on Home (they need a source
-  account), recorded once per month; deleting the transfer lets it be
-  recorded again. Cross-currency moves convert at the day's rate.
+  account), recorded once per month (the month's row is locked while
+  recording). Those transfers can't be edited in Transfers — editing rebuilds
+  a transfer under a new id, which would lose the mark — only deleted, which
+  lets the month be recorded again. Cross-currency moves convert at the
+  day's rate.
+- The Income screen is currency-neutral: all income in the base currency
+  with what arrived in other currencies, money held in each other currency
+  (≈ base today), conversions by currency pair and their FX cost. In a pot
+  with a stated amount, each income there (and in Transactions) has an
+  "Add to pot" toggle.
 - Editing the plan changes the current month and later; past months keep the
   numbers they had.
 

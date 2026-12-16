@@ -74,5 +74,7 @@ class PlanConfig(UserOwned, Base):
         default=LeftoverRule.rollover,
         server_default=LeftoverRule.rollover.value,
     )
-    # First month (day 1) the monthly plan applies: rollover counts from here.
+    # The day the monthly plan started. Its month is the plan's first month
+    # (rollover counts from there) and counts in full even when this is not
+    # the 1st; Home says so.
     monthly_start: Mapped[dt.date | None] = mapped_column(Date)

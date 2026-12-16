@@ -110,6 +110,8 @@ class MonthOut(ApiModel):
     savings_recorded: bool
     swept: MoneyStr | None
     sweep_pending: MoneyStr
+    # The plan's first month, when it started after the 1st (counts in full).
+    started_mid_month_on: dt.date | None
 
 
 class SavingsPointOut(ApiModel):
@@ -144,6 +146,7 @@ def _month(f: monthly.MonthFigures) -> MonthOut:
         savings_recorded=f.savings_recorded,
         swept=f.swept_usd,
         sweep_pending=f.sweep_pending_usd,
+        started_mid_month_on=f.started_mid_month_on,
     )
 
 

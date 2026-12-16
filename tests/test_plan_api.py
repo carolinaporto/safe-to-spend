@@ -322,3 +322,83 @@ def test_budget_months_and_plans_are_scoped_per_user(
         owner_row_id = owner_rows[0].id
         s.expunge_all()
         assert s.get(BudgetMonth, owner_row_id) is None
+
+
+def test_a_recorded_savings_move_cannot_be_edited_into_a_double_record(
+    client: TestClient, other_headers
+) -> None:
+    """Editing a transfer rebuilds it under a new id; for the month's savings
+    move that would lose the "already moved" mark. So it's refused, and the
+    month can't be recorded twice. Deleting it un-records the month."""
+    _ok(client.put("/api/plan", json=MONTHLY, headers=other_headers))
+    acct = _account(client, other_headers, currency="BRL", opening_balance="9000.00")
+    moved = _ok(
+        client.post(
+            "/api/plan/savings", json={"from_account_id": acct["id"]}, headers=other_headers
+        ),
+        201,
+    )
+    plan = _ok(client.get("/api/plan", headers=other_headers))
+    edit = client.patch(
+        f"/api/transfers/{moved['transfer_id']}",
+        json={
+            "date": TODAY.isoformat(),
+            "from_account_id": acct["id"],
+            "to_account_id": plan["monthly"]["savings_account_id"],
+            "amount_out": "900.00",
+            "amount_in": "900.00",
+        },
+        headers=other_headers,
+    )
+    assert edit.status_code == 409
+    assert "savings for" in edit.json()["detail"]
+
+    again = client.post(
+        "/api/plan/savings", json={"from_account_id": acct["id"]}, headers=other_headers
+    )
+    assert again.status_code == 409
+    transfers = _ok(client.get("/api/transfers", headers=other_headers))
+    assert len(transfers) == 1
+    assert _ok(client.get("/api/plan/month", headers=other_headers))["total_saved"] == "1000.00"
+
+    # Ordinary transfers stay editable.
+    other = _ok(
+        client.post(
+            "/api/transfers",
+            json={
+                "date": TODAY.isoformat(),
+                "from_account_id": acct["id"],
+                "to_account_id": plan["monthly"]["savings_account_id"],
+                "amount_out": "10.00",
+                "amount_in": "10.00",
+            },
+            headers=other_headers,
+        ),
+        201,
+    )
+    assert (
+        client.patch(
+            f"/api/transfers/{other['id']}",
+            json={
+                "date": TODAY.isoformat(),
+                "from_account_id": acct["id"],
+                "to_account_id": plan["monthly"]["savings_account_id"],
+                "amount_out": "20.00",
+                "amount_in": "20.00",
+            },
+            headers=other_headers,
+        ).status_code
+        == 200
+    )
+
+    assert client.delete(
+        f"/api/transfers/{moved['transfer_id']}", headers=other_headers
+    ).status_code == 204
+    month = _ok(client.get("/api/plan/month", headers=other_headers))
+    assert month["current"]["savings_recorded"] is False
+    _ok(
+        client.post(
+            "/api/plan/savings", json={"from_account_id": acct["id"]}, headers=other_headers
+        ),
+        201,
+    )

@@ -360,6 +360,13 @@ export function useSavePlan() {
   });
 }
 
+/** True when income can be explicitly added to the pot: pot mode with a
+ *  stated amount (with a pot made of balances, income already counts). */
+export function useCanAddToPot(): boolean {
+  const plan = usePlan();
+  return plan.data?.mode === "pot" && plan.data.pot.source === "amount";
+}
+
 /** The monthly mode's month, past months and savings. Only fetched in the
  *  monthly mode (the endpoint answers 409 otherwise). */
 export function useMonthlySummary(enabled: boolean) {

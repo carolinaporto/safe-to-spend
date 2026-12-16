@@ -4,7 +4,7 @@
 import { useState } from "react";
 import styled from "styled-components";
 
-import { formatMoney, shortMonth } from "../../lib/format";
+import { formatMoney, formatShortDate, shortMonth } from "../../lib/format";
 import type { Account, BudgetMonth, MonthlySummary } from "../../lib/types";
 import { DecimalInput } from "../DecimalInput";
 import {
@@ -111,6 +111,14 @@ export function MonthBreakdown({ month }: { month: BudgetMonth }) {
           {formatMoney(month.leftover)}
         </TotalLine>
       </Lines>
+      {month.started_mid_month_on && (
+        <Note>
+          You started on {formatShortDate(month.started_mid_month_on)}, mid-month.
+          This month still counts in full: anything you spent before then isn't
+          recorded, so the daily pace may look generous. From next month on,
+          the numbers are exact.
+        </Note>
+      )}
       {(neg(month.base_spendable) || month.base_spendable === "0.00") && (
         <ErrorText>
           Fixed costs and savings take all of your income: there's nothing left

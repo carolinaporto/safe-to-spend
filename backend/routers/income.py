@@ -18,19 +18,39 @@ class IncomeEntry(BaseModel):
     id: int
     date: dt.date
     account_id: int
+    category: str | None
+    description: str | None
     amount: MoneyStr
     currency: str
-    amount_usd: MoneyStr
+    amount_base: MoneyStr
+    adds_to_pot: bool
+
+
+class CurrencyAmount(BaseModel):
+    currency: str
+    amount: MoneyStr  # in ``currency``
+    amount_base: MoneyStr  # in the base currency
+
+
+class Conversion(BaseModel):
+    from_currency: str
+    to_currency: str
+    amount_out: MoneyStr
+    amount_in: MoneyStr
+    fx_cost: MoneyStr  # base currency
+    count: int
 
 
 class IncomeSummaryOut(BaseModel):
-    total_funding_brl: MoneyStr
-    total_funding_usd: MoneyStr
-    converted_brl: MoneyStr
-    converted_usd: MoneyStr
-    still_in_brl: MoneyStr
-    still_in_brl_usd: MoneyStr
-    cumulative_fx_cost_usd: MoneyStr
+    """Currency-neutral: amounts are in ``base_currency`` unless a field
+    says otherwise."""
+
+    base_currency: str
+    total_income: MoneyStr
+    income_by_currency: list[CurrencyAmount]
+    held: list[CurrencyAmount]
+    conversions: list[Conversion]
+    cumulative_fx_cost: MoneyStr
     entries: list[IncomeEntry]
 
 

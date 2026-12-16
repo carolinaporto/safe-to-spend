@@ -102,9 +102,9 @@ def ensure_months(
     stay frozen.
     """
     current = month_start(today)
-    if config.monthly_start is None or config.monthly_start > current:
-        config.monthly_start = current
-    start = config.monthly_start
+    if config.monthly_start is None or config.monthly_start > today:
+        config.monthly_start = today
+    start = month_start(config.monthly_start)
 
     def load() -> dict[dt.date, BudgetMonth]:
         return {
@@ -164,6 +164,9 @@ class MonthFigures:
     swept_usd: Decimal | None
     sweep_transfer_id: int | None
     sweep_pending_usd: Decimal  # > 0: a sweep still to be recorded
+    # Set on the plan's first month when it started after the 1st: that
+    # month still counts in full (see compute docs), and Home says so.
+    started_mid_month_on: dt.date | None = None
 
 
 def _transfer_exists(db: Session, transfer_id: int | None) -> bool:
@@ -177,6 +180,7 @@ def month_figures(
     chain is walked from the plan's first month."""
     rows = ensure_months(db, config, today)
     current = month_start(today)
+    started = config.monthly_start
     out: list[MonthFigures] = []
     carry = ZERO
     for row in rows:
@@ -218,6 +222,13 @@ def month_figures(
                 swept_usd=money(row.swept_usd) if swept and row.swept_usd else None,
                 sweep_transfer_id=row.sweep_transfer_id if swept else None,
                 sweep_pending_usd=pending,
+                started_mid_month_on=(
+                    started
+                    if started is not None
+                    and started.day > 1
+                    and month_start(started) == row.month
+                    else None
+                ),
             )
         )
         carry = carry_out
@@ -318,13 +329,37 @@ def _require_monthly(config: PlanConfig) -> None:
 def _month_row(
     db: Session, config: PlanConfig, month: dt.date, today: dt.date
 ) -> BudgetMonth:
+    """The month's row, locked for the rest of the transaction so two
+    concurrent requests can't both record the same month's move."""
     rows = ensure_months(db, config, today)
     for row in rows:
         if row.month == month:
-            return row
+            return db.execute(
+                select(BudgetMonth)
+                .where(BudgetMonth.id == row.id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            ).scalar_one()
     raise HTTPException(
         status.HTTP_422_UNPROCESSABLE_CONTENT, "that month isn't part of your plan"
     )
+
+
+def savings_move_of(db: Session, transfer_id: int) -> str | None:
+    """If the transfer records a month's savings or leftover sweep, a plain
+    description of it ("your savings for December 2026"), else None."""
+    row = db.execute(
+        select(BudgetMonth).where(
+            (BudgetMonth.savings_transfer_id == transfer_id)
+            | (BudgetMonth.sweep_transfer_id == transfer_id)
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        return None
+    what = (
+        "your savings" if row.savings_transfer_id == transfer_id else "the leftover"
+    )
+    return f"{what} for {row.month:%B %Y}"
 
 
 def record_savings(
@@ -378,6 +413,12 @@ def sweep_leftover(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "a month's leftover can be swept once the month is over",
         )
+    if config.monthly_start and month < month_start(config.monthly_start):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "that month isn't part of your plan",
+        )
+    row = _month_row(db, config, month, today)
     figures = {f.month: f for f in month_figures(db, config, today)}
     fig = figures.get(month)
     if fig is None:
@@ -396,7 +437,6 @@ def sweep_leftover(
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "nothing was left that month"
         )
-    row = _month_row(db, config, month, today)
     transfer = _move_to_savings(
         db,
         config,

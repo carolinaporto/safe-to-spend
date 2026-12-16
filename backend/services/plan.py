@@ -108,7 +108,10 @@ def plan_out(db: Session, config: PlanConfig) -> PlanOut:
             savings_amount=config.monthly_savings_usd,
             savings_account_id=config.savings_account_id,
             leftover_rule=config.leftover_rule,
-            start_month=config.monthly_start,
+            start_month=(
+                month_start(config.monthly_start) if config.monthly_start else None
+            ),
+            started_on=config.monthly_start,
         ),
     )
 
@@ -229,7 +232,7 @@ def update_plan(
 
     if config.mode == BudgetMode.monthly and previous_mode != BudgetMode.monthly:
         # Rollover counts from the month the user (re)starts the monthly plan.
-        config.monthly_start = month_start(today)
+        config.monthly_start = today
     if config.mode is not None and previous_mode is None:
         ensure_default_categories(db)
     db.flush()
