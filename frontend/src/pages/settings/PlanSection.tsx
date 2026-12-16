@@ -21,8 +21,9 @@ import {
   Muted,
   Row,
 } from "../../components/ui";
-import { tMaybe, useT } from "../../i18n";
-import { errorMessage } from "../../i18n/errors";
+import { useT } from "../../i18n";
+import { getLocale } from "../../i18n";
+import { errorText, type UiError } from "../../i18n/errors";
 import { useMeta } from "../../lib/meta";
 import {
   draftFromPlan,
@@ -62,7 +63,7 @@ export function PlanSection() {
   const save = useSavePlan();
   const meta = useMeta();
   const [draft, setDraft] = useState<PlanDraft | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
@@ -86,10 +87,10 @@ export function PlanSection() {
       return;
     }
     try {
-      await save.mutateAsync(draftToUpdate(draft));
+      await save.mutateAsync({ ...draftToUpdate(draft), locale: getLocale() });
       setSaved(true);
     } catch (err) {
-      setError(err ? errorMessage(err) : t("settings.couldNotSave"));
+      setError(err ?? "settings.couldNotSave");
     }
   }
 
@@ -127,7 +128,7 @@ export function PlanSection() {
           <MonthlyEquation draft={draft} />
         </div>
       )}
-      {error && <ErrorText role="alert">{tMaybe(error)}</ErrorText>}
+      {error != null && <ErrorText role="alert">{errorText(error)}</ErrorText>}
       {!disabled && (
         <Actions>
           <Button type="submit" disabled={save.isPending}>

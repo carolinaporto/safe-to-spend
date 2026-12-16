@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 
 import { planProblemKey } from "../../components/plan/PlanFields";
 import type { TKey } from "../../i18n";
-import { errorMessage } from "../../i18n/errors";
+import { getLocale } from "../../i18n";
+import type { UiError } from "../../i18n/errors";
 import {
   draftFromPlan,
   draftProblem,
@@ -28,8 +29,8 @@ export function useOnboarding() {
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<PlanDraft | null>(null);
   // A translation key (rendered with tMaybe) or an already-translated API
-  // error from errorMessage().
-  const [error, setError] = useState<string | null>(null);
+  // error (translated when shown).
+  const [error, setError] = useState<UiError>(null);
 
   // Seed the draft once from the server's (blank) plan.
   useEffect(() => {
@@ -56,10 +57,10 @@ export function useOnboarding() {
         return;
       }
       try {
-        const saved = await save.mutateAsync(draftToUpdate(draft));
+        const saved = await save.mutateAsync({ ...draftToUpdate(draft), locale: getLocale() });
         setDraft(draftFromPlan(saved));
       } catch (err) {
-        setError(err ? errorMessage(err) : "onboarding.couldNotSave");
+        setError(err ?? "onboarding.couldNotSave");
         return;
       }
     }
