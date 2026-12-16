@@ -10,7 +10,7 @@ are subtracted (invariant 8). Gifts on external cards count in the category
 import datetime as dt
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import String, cast, func, select
 from sqlalchemy.orm import Session
 
 from backend.models.category import Category
@@ -249,7 +249,13 @@ def spend_by_nature_and_month(
     db: Session, date_from: dt.date, date_to: dt.date
 ) -> list[tuple[str, str, Decimal]]:
     stmt = (
-        select(_MONTH, func.coalesce(Category.nature, "uncategorized"), _SUM)
+        select(
+            _MONTH,
+            # Cast first: Postgres would try to read "uncategorized" as a
+            # value of the category_nature enum and fail.
+            func.coalesce(cast(Category.nature, String), "uncategorized"),
+            _SUM,
+        )
         .join(Category, Category.id == Transaction.category_id, isouter=True)
         .where(
             *_expense_where(exclude_from_budget_only=False),

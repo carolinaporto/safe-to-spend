@@ -74,8 +74,9 @@ def test_onboarding_into_the_monthly_mode(client: TestClient, other_headers) -> 
 
     cats = _ok(client.get("/api/categories", headers=other_headers))
     natures = {c["name"]: c["nature"] for c in cats}
-    assert natures["Rent"] == "fixed"
-    assert natures["Groceries"] == "essential"
+    # Portuguese by default: the app opens in pt-BR.
+    assert natures["Aluguel"] == "fixed"
+    assert natures["Mercado"] == "essential"
 
     month = _ok(client.get("/api/plan/month", headers=other_headers))
     assert month["base_currency"] == "BRL"
@@ -402,3 +403,13 @@ def test_a_recorded_savings_move_cannot_be_edited_into_a_double_record(
         ),
         201,
     )
+
+
+def test_starter_categories_follow_the_ui_language(
+    client: TestClient, other_headers
+) -> None:
+    _ok(client.put("/api/plan", json={**MONTHLY, "locale": "en"}, headers=other_headers))
+    cats = _ok(client.get("/api/categories", headers=other_headers))
+    natures = {c["name"]: c["nature"] for c in cats}
+    assert natures["Rent"] == "fixed"
+    assert "Aluguel" not in natures
