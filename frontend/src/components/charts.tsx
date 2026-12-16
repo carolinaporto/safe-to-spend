@@ -3,10 +3,9 @@ import {
   AreaChart,
   Bar,
   BarChart,
-  Cell,
-  Legend,
-  Pie,
-  PieChart,
+  CartesianGrid,
+  ComposedChart,
+  Line,
   ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
@@ -16,17 +15,28 @@ import {
 } from "recharts";
 import { useTheme } from "styled-components";
 
-import { formatMoney, shortMonth, toPlotNumber } from "../lib/format";
+import {
+  compactUsd,
+  formatDate,
+  formatMoney,
+  formatShortDate,
+  shortMonth,
+  toPlotNumber,
+} from "../lib/format";
 import type { Theme } from "../theme";
 import type {
   CashflowMonth,
-  CategorySpend,
+  MonthPace,
   Projection,
-  ProviderSummary,
   Transfer,
 } from "../lib/types";
 
-const NATURE_ORDER = ["essential", "discretionary", "setup", "fee"] as const;
+export const NATURE_ORDER = [
+  "essential",
+  "discretionary",
+  "setup",
+  "fee",
+] as const;
 
 // Recharts is styled through props, not CSS — these read from the theme.
 // contentStyle is the wrapper; itemStyle / labelStyle carry the text colour
@@ -37,28 +47,127 @@ const tooltip = (theme: Theme) => ({
     border: `1px solid ${theme.color.border}`,
     borderRadius: 8,
     color: theme.color.text,
+    fontSize: 12,
+    padding: "6px 10px",
   },
-  itemStyle: { color: theme.color.text },
-  labelStyle: { color: theme.color.textMuted },
+  itemStyle: { color: theme.color.text, padding: 0 },
+  labelStyle: { color: theme.color.textMuted, marginBottom: 2 },
+  cursor: { stroke: theme.color.border, fill: theme.color.surfaceRaised },
+});
+
+// Quiet axes: no axis line, no tick marks, faint labels.
+const axis = (theme: Theme) => ({
+  stroke: theme.color.textFaint,
+  fontSize: theme.chart.axisFont,
+  tickLine: false,
+  axisLine: false,
+});
+
+const grid = (theme: Theme) => ({
+  stroke: theme.color.borderSoft,
+  vertical: false,
 });
 
 const usd = (v: number | string) => formatMoney(String(v), "USD");
 
-const legendLabel = (theme: Theme) => (value: string) => (
-  <span style={{ color: theme.color.textMuted }}>{value}</span>
-);
+// --------------------------------------------------------------- month pace
 
-// A stable-ish colour for a category slice: the category's own colour if set,
-// otherwise its position in the theme palette so adjacent slices differ.
-function sliceColor(
-  row: CategorySpend,
-  index: number,
-  palette: readonly string[],
-): string {
-  return row.color || palette[index % palette.length];
+/** This month's cumulative pace spend against the plan's straight line to
+ *  the monthly ceiling. Where the solid line sits above the dashed one you
+ *  are ahead of plan. */
+export function MonthPaceChart({
+  data,
+  height,
+}: {
+  data: MonthPace;
+  height?: number;
+}) {
+  const theme = useTheme();
+  const points = data.days.map((d) => ({
+    date: d.date,
+    spent:
+      d.cumulative_usd === null ? null : toPlotNumber(d.cumulative_usd),
+    plan: toPlotNumber(d.pace_usd),
+  }));
+  const last = [...points].reverse().find((p) => p.spent !== null);
+  const over = last != null && last.spent! > last.plan;
+  const line = over ? theme.color.danger : theme.color.success;
+
+  return (
+    <ResponsiveContainer width="100%" height={height ?? theme.chart.heightSm}>
+      <ComposedChart
+        data={points}
+        margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
+      >
+        <defs>
+          <linearGradient id="pace" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={line} stopOpacity={0.28} />
+            <stop offset="100%" stopColor={line} stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid {...grid(theme)} />
+        <XAxis
+          dataKey="date"
+          {...axis(theme)}
+          tickFormatter={(d: string) => String(Number(d.slice(8, 10)))}
+          interval="preserveStartEnd"
+          minTickGap={24}
+        />
+        <YAxis
+          {...axis(theme)}
+          width={theme.chart.axisWidth}
+          tickFormatter={compactUsd}
+        />
+        <Tooltip
+          {...tooltip(theme)}
+          formatter={(v, name) => [usd(v as number), name]}
+          labelFormatter={(l) => formatDate(String(l))}
+        />
+        <ReferenceLine
+          y={toPlotNumber(data.monthly_ceiling_usd)}
+          stroke={theme.color.textFaint}
+          strokeDasharray="2 4"
+          label={{
+            value: "ceiling",
+            position: "insideTopLeft",
+            fill: theme.color.textFaint,
+            fontSize: 10,
+          }}
+        />
+        <Line
+          type="linear"
+          dataKey="plan"
+          name="Plan"
+          stroke={theme.color.textFaint}
+          strokeDasharray="4 4"
+          strokeWidth={1.5}
+          dot={false}
+          activeDot={false}
+        />
+        <Area
+          type="stepAfter"
+          dataKey="spent"
+          name="Spent"
+          stroke={line}
+          strokeWidth={2}
+          fill="url(#pace)"
+          connectNulls={false}
+          dot={false}
+        />
+      </ComposedChart>
+    </ResponsiveContainer>
+  );
 }
 
-export function ProjectionChart({ data }: { data: Projection }) {
+// ---------------------------------------------------------------- projection
+
+export function ProjectionChart({
+  data,
+  height,
+}: {
+  data: Projection;
+  height?: number;
+}) {
   const theme = useTheme();
   const points = data.points.map((p) => ({
     date: p.date,
@@ -70,14 +179,14 @@ export function ProjectionChart({ data }: { data: Projection }) {
     : null;
 
   return (
-    <ResponsiveContainer width="100%" height={260}>
-      <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
+    <ResponsiveContainer width="100%" height={height ?? theme.chart.height}>
+      <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
         <defs>
           <linearGradient id="proj" x1="0" y1="0" x2="0" y2="1">
             <stop
               offset="0%"
               stopColor={theme.color.primary}
-              stopOpacity={0.35}
+              stopOpacity={0.3}
             />
             <stop
               offset="100%"
@@ -86,37 +195,33 @@ export function ProjectionChart({ data }: { data: Projection }) {
             />
           </linearGradient>
         </defs>
+        <CartesianGrid {...grid(theme)} />
         <XAxis
           dataKey="date"
+          {...axis(theme)}
           tickFormatter={shortMonth}
-          stroke={theme.color.textFaint}
-          fontSize={12}
           minTickGap={40}
         />
         <YAxis
-          stroke={theme.color.textFaint}
-          fontSize={12}
-          width={64}
-          tickFormatter={(v) => formatMoney(String(v), "USD")}
+          {...axis(theme)}
+          width={theme.chart.axisWidth}
+          tickFormatter={compactUsd}
         />
         <Tooltip
           {...tooltip(theme)}
-          formatter={usd}
-          labelFormatter={(l) => shortMonth(String(l))}
+          formatter={(v) => [usd(v as number), "Balance"]}
+          labelFormatter={(l) => formatDate(String(l))}
         />
         <ReferenceLine y={0} stroke={theme.color.border} />
         {data.committed_costs.map((c) => (
           <ReferenceLine
             key={`${c.due_date}-${c.label}`}
-            x={c.due_date}
+            x={
+              points.find((p) => p.date >= c.due_date)?.date ?? c.due_date
+            }
             stroke={theme.color.warning}
+            strokeOpacity={0.6}
             strokeDasharray="3 3"
-            label={{
-              value: c.label,
-              position: "insideTopRight",
-              fill: theme.color.textMuted,
-              fontSize: 10,
-            }}
           />
         ))}
         <Area
@@ -140,40 +245,58 @@ export function ProjectionChart({ data }: { data: Projection }) {
   );
 }
 
-export function CategoryDonut({ rows }: { rows: CategorySpend[] }) {
-  const theme = useTheme();
-  const data = rows
-    .filter((r) => toPlotNumber(r.amount_usd) > 0)
-    .map((r, i) => ({
-      name: r.name,
-      value: toPlotNumber(r.amount_usd),
-      fill: sliceColor(r, i, theme.chartPalette),
-    }));
+// ------------------------------------------------------------------ cashflow
 
-  if (data.length === 0) return null;
+export function CashflowChart({
+  months,
+  height,
+}: {
+  months: CashflowMonth[];
+  height?: number;
+}) {
+  const theme = useTheme();
+  const data = months.map((m) => ({
+    month: m.month,
+    essential: toPlotNumber(m.essential),
+    discretionary: toPlotNumber(m.discretionary),
+    setup: toPlotNumber(m.setup),
+    fee: toPlotNumber(m.fee),
+  }));
 
   return (
-    <ResponsiveContainer width="100%" height={260}>
-      <PieChart>
-        <Pie
-          data={data}
-          dataKey="value"
-          nameKey="name"
-          innerRadius={62}
-          outerRadius={96}
-          paddingAngle={1}
-          stroke={theme.color.surface}
-        >
-          {data.map((d) => (
-            <Cell key={d.name} fill={d.fill} />
-          ))}
-        </Pie>
-        <Tooltip {...tooltip(theme)} formatter={usd} />
-        <Legend formatter={legendLabel(theme)} />
-      </PieChart>
+    <ResponsiveContainer width="100%" height={height ?? theme.chart.height}>
+      <BarChart
+        data={data}
+        margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
+        barCategoryGap="28%"
+      >
+        <CartesianGrid {...grid(theme)} />
+        <XAxis dataKey="month" {...axis(theme)} tickFormatter={shortMonth} />
+        <YAxis
+          {...axis(theme)}
+          width={theme.chart.axisWidth}
+          tickFormatter={compactUsd}
+        />
+        <Tooltip
+          {...tooltip(theme)}
+          formatter={(v, name) => [usd(v as number), name]}
+          labelFormatter={(l) => shortMonth(String(l))}
+        />
+        {NATURE_ORDER.map((nature, i) => (
+          <Bar
+            key={nature}
+            dataKey={nature}
+            stackId="spend"
+            fill={theme.nature[nature]}
+            radius={i === NATURE_ORDER.length - 1 ? [3, 3, 0, 0] : 0}
+          />
+        ))}
+      </BarChart>
     </ResponsiveContainer>
   );
 }
+
+// ------------------------------------------------------------------ transfers
 
 export function TransferCostChart({ transfers }: { transfers: Transfer[] }) {
   const theme = useTheme();
@@ -187,32 +310,34 @@ export function TransferCostChart({ transfers }: { transfers: Transfer[] }) {
   if (data.length === 0) return null;
 
   return (
-    <ResponsiveContainer width="100%" height={260}>
-      <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
+    <ResponsiveContainer width="100%" height={theme.chart.heightSm}>
+      <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
         <defs>
           <linearGradient id="fxcost" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={theme.color.warning} stopOpacity={0.35} />
+            <stop offset="0%" stopColor={theme.color.warning} stopOpacity={0.3} />
             <stop offset="100%" stopColor={theme.color.warning} stopOpacity={0} />
           </linearGradient>
         </defs>
+        <CartesianGrid {...grid(theme)} />
         <XAxis
           dataKey="date"
-          tickFormatter={shortMonth}
-          stroke={theme.color.textFaint}
-          fontSize={12}
+          {...axis(theme)}
+          tickFormatter={formatShortDate}
           minTickGap={40}
         />
         <YAxis
-          stroke={theme.color.textFaint}
-          fontSize={12}
-          width={64}
-          tickFormatter={(v) => formatMoney(String(v), "USD")}
+          {...axis(theme)}
+          width={theme.chart.axisWidth}
+          tickFormatter={compactUsd}
         />
-        <Tooltip {...tooltip(theme)} formatter={usd} />
+        <Tooltip
+          {...tooltip(theme)}
+          formatter={(v) => [usd(v as number), "Cumulative FX cost"]}
+          labelFormatter={(l) => formatDate(String(l))}
+        />
         <Area
-          type="monotone"
+          type="stepAfter"
           dataKey="cumulative"
-          name="Cumulative FX cost"
           stroke={theme.color.warning}
           strokeWidth={2}
           fill="url(#fxcost)"
@@ -222,84 +347,39 @@ export function TransferCostChart({ transfers }: { transfers: Transfer[] }) {
   );
 }
 
-export function ProviderRateChart({
-  providers,
-}: {
-  providers: ProviderSummary[];
-}) {
+/** FX cost of each currency conversion (same-currency moves like ATM
+ *  withdrawals have no FX cost and are left out). */
+export function ConversionCostChart({ transfers }: { transfers: Transfer[] }) {
   const theme = useTheme();
-  const data = providers.map((p) => ({
-    provider: p.provider,
-    rate: toPlotNumber(p.avg_effective_rate),
-  }));
+  const data = [...transfers]
+    .filter((t) => t.currency_out !== t.currency_in)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((t) => ({
+      label: `${formatShortDate(t.date)}${t.provider ? ` · ${t.provider}` : ""}`,
+      cost: toPlotNumber(t.fx_cost_usd),
+    }));
 
   if (data.length === 0) return null;
 
   return (
-    <ResponsiveContainer width="100%" height={220}>
-      <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
-        <XAxis
-          dataKey="provider"
-          stroke={theme.color.textFaint}
-          fontSize={12}
-        />
+    <ResponsiveContainer width="100%" height={theme.chart.heightSm}>
+      <BarChart
+        data={data}
+        margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
+        barCategoryGap="30%"
+      >
+        <CartesianGrid {...grid(theme)} />
+        <XAxis dataKey="label" {...axis(theme)} minTickGap={16} />
         <YAxis
-          stroke={theme.color.textFaint}
-          fontSize={12}
-          width={64}
-          domain={["auto", "auto"]}
+          {...axis(theme)}
+          width={theme.chart.axisWidth}
+          tickFormatter={compactUsd}
         />
         <Tooltip
           {...tooltip(theme)}
-          cursor={{ fill: theme.color.surfaceRaised }}
+          formatter={(v) => [usd(v as number), "FX cost"]}
         />
-        <Bar dataKey="rate" name="Avg effective rate" fill={theme.color.primary} />
-      </BarChart>
-    </ResponsiveContainer>
-  );
-}
-
-export function CashflowChart({ months }: { months: CashflowMonth[] }) {
-  const theme = useTheme();
-  const data = months.map((m) => ({
-    month: m.month,
-    essential: toPlotNumber(m.essential),
-    discretionary: toPlotNumber(m.discretionary),
-    setup: toPlotNumber(m.setup),
-    fee: toPlotNumber(m.fee),
-    income: toPlotNumber(m.income),
-  }));
-
-  return (
-    <ResponsiveContainer width="100%" height={260}>
-      <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
-        <XAxis
-          dataKey="month"
-          tickFormatter={shortMonth}
-          stroke={theme.color.textFaint}
-          fontSize={12}
-        />
-        <YAxis
-          stroke={theme.color.textFaint}
-          fontSize={12}
-          width={64}
-          tickFormatter={(v) => formatMoney(String(v), "USD")}
-        />
-        <Tooltip
-          {...tooltip(theme)}
-          cursor={{ fill: theme.color.surfaceRaised }}
-          formatter={usd}
-          labelFormatter={(l) => shortMonth(String(l))}
-        />
-        <Legend formatter={legendLabel(theme)} />
-        {NATURE_ORDER.map((nature) => (
-          <Bar
-            key={nature}
-            dataKey={nature}
-            stackId="spend"
-            fill={theme.nature[nature]}
-          />
-        ))}
+        <Bar dataKey="cost" fill={theme.color.warning} radius={[3, 3, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
   );

@@ -1,7 +1,11 @@
-import styled from "styled-components";
+import styled, { useTheme } from "styled-components";
+
+import { TransferCostChart } from "../components/charts";
+import { SplitBar } from "../components/dashboard";
 
 import {
   Card,
+  CardTitle,
   Muted,
   PageTitle,
   Stack,
@@ -11,7 +15,11 @@ import {
   Th,
 } from "../components/ui";
 import { formatDate, formatMoney } from "../lib/format";
-import { useAccounts, useIncomeSummary } from "../lib/queries";
+import {
+  useAccounts,
+  useIncomeSummary,
+  useTransfers,
+} from "../lib/queries";
 
 const StatGrid = styled.div`
   display: grid;
@@ -25,10 +33,7 @@ const Stat = styled(Card)`
   gap: ${({ theme }) => theme.space.xs};
 `;
 
-const StatLabel = styled.span`
-  color: ${({ theme }) => theme.color.textMuted};
-  font-size: ${({ theme }) => theme.fontSize.sm};
-`;
+const StatLabel = styled(CardTitle).attrs({ as: "span" })``;
 
 const StatValue = styled.span<{ $tone?: "warning" }>`
   font-size: ${({ theme }) => theme.fontSize.xl};
@@ -38,14 +43,21 @@ const StatValue = styled.span<{ $tone?: "warning" }>`
     $tone === "warning" ? theme.color.warning : theme.color.text};
 `;
 
-const SectionTitle = styled.h2`
-  font-size: ${({ theme }) => theme.fontSize.lg};
+const Halves = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: ${({ theme }) => theme.space.lg};
+`;
+
+const SectionTitle = styled(CardTitle)`
   margin-bottom: ${({ theme }) => theme.space.md};
 `;
 
 export function Income() {
+  const theme = useTheme();
   const summary = useIncomeSummary();
   const accounts = useAccounts();
+  const transfers = useTransfers();
 
   if (summary.isLoading) return <Muted>Loading…</Muted>;
   if (summary.isError || !summary.data)
@@ -84,6 +96,38 @@ export function Income() {
           <Muted>lost to spread &amp; fees converting BRL → USD</Muted>
         </Stat>
       </StatGrid>
+
+      <Halves>
+        <Card>
+          <SectionTitle>BRL: converted vs still in BRL</SectionTitle>
+          <SplitBar
+            parts={[
+              {
+                key: "converted",
+                label: "Converted to USD",
+                value: s.converted_brl,
+                currency: "BRL",
+                color: theme.color.primary,
+              },
+              {
+                key: "still",
+                label: "Still in BRL",
+                value: s.still_in_brl,
+                currency: "BRL",
+                color: theme.allocation.reserve,
+              },
+            ]}
+          />
+        </Card>
+        <Card>
+          <SectionTitle>FX cost over time</SectionTitle>
+          {transfers.data && transfers.data.length > 0 ? (
+            <TransferCostChart transfers={transfers.data} />
+          ) : (
+            <Muted>No conversions yet.</Muted>
+          )}
+        </Card>
+      </Halves>
 
       <Card>
         <SectionTitle>Funding entries</SectionTitle>

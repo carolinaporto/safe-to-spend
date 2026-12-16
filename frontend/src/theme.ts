@@ -8,15 +8,16 @@
 export const theme = {
   color: {
     // Surfaces
-    bg: "#0f1115",
-    surface: "#171a21",
-    surfaceRaised: "#1e222b",
-    border: "#2b303b",
+    bg: "#0b0d11",
+    surface: "#12151b",
+    surfaceRaised: "#1a1e26",
+    border: "#232833",
+    borderSoft: "#1b1f28",
 
     // Text
-    text: "#e7e9ee",
-    textMuted: "#9aa2b1",
-    textFaint: "#6b7280",
+    text: "#e9ebf0",
+    textMuted: "#959cab",
+    textFaint: "#5f6674",
 
     // Brand / interactive
     primary: "#4f8cff",
@@ -40,8 +41,16 @@ export const theme = {
     essential: "#4f8cff",
     discretionary: "#a371f7",
     setup: "#f0883e",
-    fee: "#d29922",
+    fee: "#e3b341",
     income: "#3fb950",
+  },
+
+  // Neutral stops for "where the money goes" style breakdowns.
+  allocation: {
+    reserve: "#39c5cf",
+    committed: "#f0883e",
+    recurring: "#a371f7",
+    free: "#3fb950",
   },
 
   // Distinct palette for per-category charts (donut/bars) so slices are
@@ -74,6 +83,14 @@ export const theme = {
     xl: "1.5rem",
     xxl: "2rem",
     xxxl: "3rem",
+  },
+
+  // Chart geometry (Recharts takes numbers, not CSS lengths).
+  chart: {
+    height: 260,
+    heightSm: 200,
+    axisFont: 11,
+    axisWidth: 52,
   },
 
   radius: {
@@ -113,12 +130,14 @@ export const theme = {
   shadow: {
     sm: "0 1px 2px rgba(0, 0, 0, 0.4)",
     md: "0 4px 12px rgba(0, 0, 0, 0.35)",
+    // Faint inner highlight on cards — depth without a drop shadow.
+    card: "inset 0 1px 0 rgba(255, 255, 255, 0.025)",
     lg: "0 12px 32px rgba(0, 0, 0, 0.45)",
   },
 
   layout: {
-    sidebarWidth: "14.5rem",
-    contentMaxWidth: "70rem",
+    sidebarWidth: "13.5rem",
+    asideWidth: "23rem",
     bottomNavHeight: "3.75rem",
   },
 

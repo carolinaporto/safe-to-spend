@@ -277,3 +277,42 @@ def test_projection_flags_a_zero_crossing_when_broke(
     ).json()
     assert body["zero_crossing_date"] is not None
     assert len(body["points"]) >= 2
+
+
+def test_month_pace_cumulates_to_mtd_spend(
+    api_client: TestClient,
+    auth_headers: dict,
+    account: Account,
+    groceries: Category,
+    db: Session,
+) -> None:
+    today = dt.date.today()
+    first = today.replace(day=1)
+    _txn(db, account, kind=TransactionKind.expense,
+         direction=TransactionDirection.out, amount="12.50", on=first,
+         category=groceries)
+    _txn(db, account, kind=TransactionKind.expense,
+         direction=TransactionDirection.out, amount="7.25", on=today,
+         category=groceries)
+    # A transfer leg never counts as spending.
+    _txn(db, account, kind=TransactionKind.transfer,
+         direction=TransactionDirection.out, amount="500.00", on=today,
+         group=uuid.uuid4())
+
+    body = api_client.get(
+        "/api/dashboard/month-pace", headers=auth_headers
+    ).json()
+    overview = api_client.get(
+        "/api/dashboard/overview", headers=auth_headers
+    ).json()
+
+    days = body["days"]
+    assert days[0]["date"] == first.isoformat()
+    assert len(days) == overview["month_progress"]["total_days"]
+    by_date = {d["date"]: d for d in days}
+    assert by_date[today.isoformat()]["cumulative_usd"] == overview["mtd_spend_usd"]
+    assert Decimal(overview["mtd_spend_usd"]) == Decimal("19.75")
+    # The plan line ends at the ceiling; future days carry no spend yet.
+    assert days[-1]["pace_usd"] == body["monthly_ceiling_usd"]
+    future = [d for d in days if d["date"] > today.isoformat()]
+    assert all(d["cumulative_usd"] is None for d in future)

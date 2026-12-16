@@ -7,6 +7,7 @@ import {
   Badge,
   Button,
   Card,
+  CardTitle,
   ErrorText,
   Field,
   FieldLabel,
@@ -79,9 +80,7 @@ const Section = styled(Card)`
   gap: ${({ theme }) => theme.space.lg};
 `;
 
-const SectionTitle = styled.h2`
-  font-size: ${({ theme }) => theme.fontSize.lg};
-`;
+const SectionTitle = styled(CardTitle)``;
 
 const AddForm = styled.form`
   display: grid;

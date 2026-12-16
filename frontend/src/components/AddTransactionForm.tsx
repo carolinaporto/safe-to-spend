@@ -16,6 +16,7 @@ import { DecimalInput, normalizeDecimalInput } from "./DecimalInput";
 import {
   Button,
   Card,
+  CardTitle,
   ErrorText,
   Field,
   FieldLabel,
@@ -38,7 +39,8 @@ const schema = z.object({
   date: z.string().min(1),
 });
 
-type FormValues = z.infer<typeof schema>;
+type FormValues = z.output<typeof schema>;
+type FormInput = z.input<typeof schema>;
 
 const Amount = styled(DecimalInput)`
   font-size: ${({ theme }) => theme.fontSize.xl};
@@ -67,10 +69,7 @@ const KindOption = styled.button<{ $active: boolean }>`
   cursor: pointer;
 `;
 
-const Title = styled.h2`
-  font-size: ${({ theme }) => theme.fontSize.md};
-  color: ${({ theme }) => theme.color.textMuted};
-  font-weight: ${({ theme }) => theme.fontWeight.medium};
+const Title = styled(CardTitle)`
   margin-bottom: ${({ theme }) => theme.space.md};
 `;
 
@@ -130,7 +129,7 @@ export function AddTransactionForm() {
     setValue,
     reset,
     formState: { errors, isSubmitting },
-  } = useForm<FormValues>({
+  } = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       amount: "",

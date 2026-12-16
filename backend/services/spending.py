@@ -64,6 +64,22 @@ def _others_shares_by_category(
     return {cid: money(amount) for cid, amount in rows}
 
 
+def _pace_filters(stmt, *, exclude_setup: bool, exclude_recurring: bool):
+    if exclude_setup:
+        setup_ids = select(Category.id).where(
+            Category.nature == CategoryNature.setup
+        )
+        stmt = stmt.where(
+            Transaction.category_id.is_(None)
+            | Transaction.category_id.notin_(setup_ids)
+        )
+    if exclude_recurring:
+        # Recurring bills are reserved from `available` up front (spec 4.5),
+        # so they must not also count against the monthly pace.
+        stmt = stmt.where(Transaction.recurring_id.is_(None))
+    return stmt
+
+
 def total_consumption(
     db: Session,
     date_from: dt.date,
@@ -77,23 +93,55 @@ def total_consumption(
         Transaction.date >= date_from,
         Transaction.date <= date_to,
     )
-    if exclude_setup:
-        setup_ids = select(Category.id).where(
-            Category.nature == CategoryNature.setup
-        )
-        stmt = stmt.where(
-            Transaction.category_id.is_(None)
-            | Transaction.category_id.notin_(setup_ids)
-        )
-    if exclude_recurring:
-        # Recurring bills are reserved from `available` up front (spec 4.5),
-        # so they must not also count against the monthly pace.
-        stmt = stmt.where(Transaction.recurring_id.is_(None))
+    stmt = _pace_filters(
+        stmt, exclude_setup=exclude_setup, exclude_recurring=exclude_recurring
+    )
     gross = money(db.scalar(stmt) or ZERO)
     others = sum(
         _others_shares_by_category(db, date_from, date_to).values(), ZERO
     )
     return money(gross - others)
+
+
+def daily_consumption(
+    db: Session,
+    date_from: dt.date,
+    date_to: dt.date,
+    *,
+    exclude_setup: bool = False,
+    exclude_recurring: bool = False,
+) -> dict[dt.date, Decimal]:
+    """:func:`total_consumption` broken down per day, in two grouped queries.
+    Summing the values over a range gives exactly ``total_consumption`` for
+    that range."""
+    stmt = (
+        select(Transaction.date, _SUM)
+        .where(
+            *_expense_where(exclude_from_budget_only=True),
+            Transaction.date >= date_from,
+            Transaction.date <= date_to,
+        )
+        .group_by(Transaction.date)
+    )
+    stmt = _pace_filters(
+        stmt, exclude_setup=exclude_setup, exclude_recurring=exclude_recurring
+    )
+    out = {day: money(amount) for day, amount in db.execute(stmt).all()}
+
+    share_stmt = (
+        select(Transaction.date, _SHARE_SUM)
+        .join(ExpenseShare, ExpenseShare.transaction_id == Transaction.id)
+        .where(
+            Transaction.kind == TransactionKind.expense,
+            ExpenseShare.i_owe.is_(False),
+            Transaction.date >= date_from,
+            Transaction.date <= date_to,
+        )
+        .group_by(Transaction.date)
+    )
+    for day, share in db.execute(share_stmt).all():
+        out[day] = money(out.get(day, ZERO) - share)
+    return out
 
 
 def by_category(

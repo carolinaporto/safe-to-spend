@@ -6,10 +6,11 @@ type SpaceKey = keyof Theme["space"];
 
 export const Card = styled.div`
   background: ${({ theme }) => theme.color.surface};
-  border: 1px solid ${({ theme }) => theme.color.border};
+  border: 1px solid ${({ theme }) => theme.color.borderSoft};
   border-radius: ${({ theme }) => theme.radius.lg};
   padding: ${({ theme }) => theme.space.xl};
-  box-shadow: ${({ theme }) => theme.shadow.sm};
+  box-shadow: ${({ theme }) => theme.shadow.card};
+  min-width: 0;
 
   @media (max-width: ${({ theme }) => theme.bp.sm}) {
     padding: ${({ theme }) => theme.space.lg};
@@ -70,6 +71,8 @@ export const ErrorText = styled.p`
 
 export const PageTitle = styled.h1`
   font-size: ${({ theme }) => theme.fontSize.xl};
+  font-weight: ${({ theme }) => theme.fontWeight.semibold};
+  letter-spacing: -0.01em;
   margin-bottom: ${({ theme }) => theme.space.lg};
 
   @media (max-width: ${({ theme }) => theme.bp.sm}) {
@@ -162,7 +165,10 @@ export const Table = styled.table`
 export const Th = styled.th<{ $align?: "left" | "right" | "center" }>`
   text-align: ${({ $align }) => $align ?? "left"};
   padding: ${({ theme }) => `${theme.space.sm} ${theme.space.md}`};
-  color: ${({ theme }) => theme.color.textMuted};
+  color: ${({ theme }) => theme.color.textFaint};
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   font-weight: ${({ theme }) => theme.fontWeight.medium};
   border-bottom: 1px solid ${({ theme }) => theme.color.border};
   white-space: nowrap;
@@ -175,8 +181,9 @@ export const Th = styled.th<{ $align?: "left" | "right" | "center" }>`
 export const Td = styled.td<{ $align?: "left" | "right" | "center" }>`
   text-align: ${({ $align }) => $align ?? "left"};
   padding: ${({ theme }) => `${theme.space.sm} ${theme.space.md}`};
-  border-bottom: 1px solid ${({ theme }) => theme.color.border};
+  border-bottom: 1px solid ${({ theme }) => theme.color.borderSoft};
   overflow-wrap: break-word;
+  font-variant-numeric: tabular-nums;
 
   @media (max-width: ${({ theme }) => theme.bp.sm}) {
     padding: ${({ theme }) => `${theme.space.xs} ${theme.space.sm}`};
@@ -188,4 +195,23 @@ export const TableScroll = styled.div`
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
+`;
+
+/** Small uppercase heading used at the top of every dashboard card. */
+export const CardTitle = styled.h2`
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  font-weight: ${({ theme }) => theme.fontWeight.semibold};
+  color: ${({ theme }) => theme.color.textMuted};
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+`;
+
+/** Title on the left, controls / a link on the right. */
+export const CardHead = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.space.md};
+  min-height: 1.75rem;
+  margin-bottom: ${({ theme }) => theme.space.md};
 `;

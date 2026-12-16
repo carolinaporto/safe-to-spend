@@ -10,7 +10,6 @@ import {
   GhostButton,
   Muted,
   PageTitle,
-  Row,
   Stack,
 } from "../components/ui";
 import { ApiError } from "../lib/api";
@@ -27,13 +26,13 @@ function shiftMonth(month: string, delta: number): string {
 
 const Line = styled.div`
   display: grid;
-  grid-template-columns: 1.4fr 7rem 5.5rem 1fr 7rem;
+  grid-template-columns: minmax(10rem, 18rem) 7rem 4.5rem minmax(0, 1fr) 12rem;
   gap: ${({ theme }) => theme.space.md};
   align-items: center;
   padding: ${({ theme }) => `${theme.space.sm} 0`};
 
   & + & {
-    border-top: 1px solid ${({ theme }) => theme.color.border};
+    border-top: 1px solid ${({ theme }) => theme.color.borderSoft};
   }
 
   @media (max-width: ${({ theme }) => theme.bp.sm}) {
@@ -70,7 +69,7 @@ const Name = styled.span<{ $strong?: boolean }>`
 `;
 
 const Bar = styled.div`
-  height: 8px;
+  height: 0.375rem;
   border-radius: ${({ theme }) => theme.radius.pill};
   background: ${({ theme }) => theme.color.surfaceRaised};
   overflow: hidden;
@@ -79,15 +78,51 @@ const Bar = styled.div`
 const BarFill = styled.div<{ $pct: number; $over: boolean }>`
   height: 100%;
   width: ${({ $pct }) => Math.min(100, Math.max(0, $pct))}%;
-  background: ${({ theme, $over }) =>
-    $over ? theme.color.danger : theme.color.success};
+  border-radius: inherit;
+  background: ${({ theme, $over, $pct }) =>
+    $over
+      ? theme.color.danger
+      : $pct >= 85
+        ? theme.color.warning
+        : theme.color.success};
 `;
 
 const Remaining = styled.span<{ $negative: boolean }>`
   text-align: right;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
   color: ${({ theme, $negative }) =>
     $negative ? theme.color.danger : theme.color.textMuted};
+`;
+
+const Toolbar = styled.div`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.space.sm};
+`;
+
+const Grow = styled.div`
+  flex: 1;
+`;
+
+const MonthName = styled.strong`
+  min-width: 4.5rem;
+  text-align: center;
+`;
+
+const ToggleUnused = styled.button`
+  margin-top: ${({ theme }) => theme.space.md};
+  border: none;
+  background: none;
+  padding: 0;
+  color: ${({ theme }) => theme.color.textMuted};
+  font-size: ${({ theme }) => theme.fontSize.sm};
+  cursor: pointer;
+
+  &:hover {
+    color: ${({ theme }) => theme.color.text};
+  }
 `;
 
 const SmallInput = styled(DecimalInput)`
@@ -109,6 +144,7 @@ export function Budget() {
   const meta = useMeta();
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [error, setError] = useState<string | null>(null);
+  const [showUnused, setShowUnused] = useState(false);
 
   useEffect(() => {
     if (!data) return;
@@ -143,6 +179,9 @@ export function Budget() {
   const rows = [...data.lines].sort(
     (a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name),
   );
+  // Categories with no budget and no spend this month are folded away.
+  const unusedCount = rows.filter((l) => rank(l) === 3).length;
+  const visible = showUnused ? rows : rows.filter((l) => rank(l) < 3);
 
   async function persist() {
     setError(null);
@@ -175,7 +214,7 @@ export function Budget() {
     <Stack $gap="lg">
       <PageTitle>Budget</PageTitle>
 
-      <Row $gap="md">
+      <Toolbar>
         <GhostButton
           type="button"
           onClick={() => setMonth(shiftMonth(month, -1))}
@@ -183,7 +222,7 @@ export function Budget() {
         >
           <CaretLeft size={16} />
         </GhostButton>
-        <strong>{shortMonth(`${month}-01`)}</strong>
+        <MonthName>{shortMonth(`${month}-01`)}</MonthName>
         <GhostButton
           type="button"
           onClick={() => setMonth(shiftMonth(month, 1))}
@@ -191,15 +230,25 @@ export function Budget() {
         >
           <CaretRight size={16} />
         </GhostButton>
+        <Grow />
         {!meta.demo_mode && (
-          <GhostButton type="button" onClick={copyPrevious}>
-            <Copy size={16} /> Copy last month
-          </GhostButton>
+          <>
+            <GhostButton type="button" onClick={copyPrevious}>
+              <Copy size={16} /> Copy last month
+            </GhostButton>
+            <Button
+              type="button"
+              disabled={!dirty || save.isPending}
+              onClick={persist}
+            >
+              {save.isPending ? "Saving…" : "Save budget"}
+            </Button>
+          </>
         )}
-      </Row>
+      </Toolbar>
 
       <Card>
-        {rows.map((line) => {
+        {visible.map((line) => {
           const d = drafts[key(line)] ?? {
             amount: line.amount_usd,
             rollover: line.rollover,
@@ -257,17 +306,16 @@ export function Budget() {
             </Line>
           );
         })}
+        {unusedCount > 0 && (
+          <ToggleUnused type="button" onClick={() => setShowUnused((v) => !v)}>
+            {showUnused
+              ? "Hide unused categories"
+              : `Show ${unusedCount} unused categor${unusedCount === 1 ? "y" : "ies"}`}
+          </ToggleUnused>
+        )}
       </Card>
 
       {error && <ErrorText>{error}</ErrorText>}
-
-      {!meta.demo_mode && (
-        <Row>
-          <Button type="button" disabled={!dirty || save.isPending} onClick={persist}>
-            {save.isPending ? "Saving…" : "Save budget"}
-          </Button>
-        </Row>
-      )}
     </Stack>
   );
 }
