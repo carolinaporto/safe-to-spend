@@ -1,7 +1,8 @@
 """Account balances — always computed, never stored (spec invariant 5).
 
     balance_native = opening_balance + Σ(inflows) − Σ(outflows)   [as of a date]
-    balance_usd    = balance_native converted to USD at that date's rate
+    balance_usd    = balance_native converted to the user's base currency at
+                     that date's rate (the ``_usd`` name is historical)
 """
 
 import datetime as dt
@@ -15,7 +16,7 @@ from backend.models.account import Account
 from backend.models.enums import TransactionDirection
 from backend.models.transaction import Transaction
 from backend.money import ONE, ZERO, money
-from backend.services.fx import convert_to_usd, get_rate
+from backend.services.fx import base_currency, convert_to_base, get_rate
 
 
 def _signed_movement(db: Session, as_of: dt.date) -> dict[int, Decimal]:
@@ -60,9 +61,9 @@ def balance_in_usd(
     native_balance: Decimal,
     on_date: dt.date | None = None,
 ) -> Decimal:
-    return convert_to_usd(
+    return convert_to_base(
         db, native_balance, currency, on_date or dt.date.today()
-    ).amount_usd
+    ).amount_base
 
 
 @dataclass
@@ -75,9 +76,9 @@ class AccountBalance:
 def account_balances(
     db: Session, as_of: dt.date | None = None
 ) -> list[AccountBalance]:
-    """Every account with its native and USD balance, ordered for display.
-
-    Each currency's rate to USD is resolved once, not per account.
+    """Every account with its native and base-currency balance, ordered for
+    display. Each currency's rate to the base is resolved once, not per
+    account.
     """
     as_of = as_of or dt.date.today()
     native = native_balances(db, as_of)
@@ -87,9 +88,10 @@ def account_balances(
         .all()
     )
 
-    rates: dict[str, Decimal] = {"USD": ONE}
-    for currency in {a.currency.value for a in accounts} - {"USD"}:
-        rates[currency] = get_rate(db, as_of, currency, "USD") or ONE
+    base = base_currency(db)
+    rates: dict[str, Decimal] = {base: ONE}
+    for currency in {a.currency.value for a in accounts} - {base}:
+        rates[currency] = get_rate(db, as_of, currency, base) or ONE
 
     rows: list[AccountBalance] = []
     for account in accounts:
@@ -105,5 +107,5 @@ def account_balances(
 
 
 def net_worth(rows: list[AccountBalance]) -> Decimal:
-    """Σ USD balances of owned accounts (external accounts excluded)."""
+    """Σ base-currency balances of owned accounts (external accounts excluded)."""
     return money(sum((r.usd for r in rows if r.account.is_owned), ZERO))

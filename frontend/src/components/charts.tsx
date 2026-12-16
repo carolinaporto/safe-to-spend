@@ -35,6 +35,7 @@ export const NATURE_ORDER = [
   "essential",
   "discretionary",
   "setup",
+  "fixed",
   "fee",
 ] as const;
 
@@ -68,7 +69,7 @@ const grid = (theme: Theme) => ({
   vertical: false,
 });
 
-const usd = (v: number | string) => formatMoney(String(v), "USD");
+const usd = (v: number | string) => formatMoney(String(v));
 
 // --------------------------------------------------------------- month pace
 
@@ -260,6 +261,7 @@ export function CashflowChart({
     essential: toPlotNumber(m.essential),
     discretionary: toPlotNumber(m.discretionary),
     setup: toPlotNumber(m.setup),
+    fixed: toPlotNumber(m.fixed),
     fee: toPlotNumber(m.fee),
   }));
 

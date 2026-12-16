@@ -266,7 +266,7 @@ export function Budget() {
                 {toPlotNumber(line.rollover_in_usd) > 0 && (
                   <Muted as="span">
                     {" "}
-                    +{formatMoney(line.rollover_in_usd, "USD")} rolled over
+                    +{formatMoney(line.rollover_in_usd)} rolled over
                   </Muted>
                 )}
               </Name>
@@ -300,8 +300,8 @@ export function Budget() {
                 <BarFill $pct={pct} $over={over && (hasBudget || spent > 0)} />
               </Bar>
               <Remaining $negative={over && spent > 0}>
-                {formatMoney(line.spent_usd, "USD")}
-                {hasBudget && ` / ${formatMoney(d.amount, "USD")}`}
+                {formatMoney(line.spent_usd)}
+                {hasBudget && ` / ${formatMoney(d.amount)}`}
               </Remaining>
             </Line>
           );

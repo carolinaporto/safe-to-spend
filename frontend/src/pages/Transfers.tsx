@@ -166,7 +166,7 @@ export function Transfers() {
           <Stat>
             <SectionTitle>Cumulative FX cost</SectionTitle>
             <StatValue>
-              {formatMoney(summary.data?.total_fx_cost_usd ?? "0", "USD")}
+              {formatMoney(summary.data?.total_fx_cost_usd ?? "0")}
             </StatValue>
             <Muted>
               across {summary.data?.count ?? 0} transfer
@@ -192,7 +192,7 @@ export function Transfers() {
                       <Td $align="right">{p.count}</Td>
                       <Td $align="right">{p.avg_effective_rate}</Td>
                       <Td $align="right">
-                        {formatMoney(p.fx_cost_usd, "USD")}
+                        {formatMoney(p.fx_cost_usd)}
                       </Td>
                     </tr>
                   ))}
@@ -358,7 +358,7 @@ export function Transfers() {
                   </Td>
                   <Td $align="right">{t.effective_rate}</Td>
                   <Td $align="right">{t.market_rate}</Td>
-                  <Td $align="right">{formatMoney(t.fx_cost_usd, "USD")}</Td>
+                  <Td $align="right">{formatMoney(t.fx_cost_usd)}</Td>
                   <Td $align="right">
                     {!meta.demo_mode && (
                       <Row $gap="xs">

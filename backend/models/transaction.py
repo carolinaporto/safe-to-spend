@@ -41,6 +41,9 @@ class Transaction(UserOwned, Base):
     # Positive, in the account's currency.
     amount: Mapped[Money]
     currency: Mapped[str] = mapped_column(String(3))
+    # ``fx_rate_to_usd`` / ``amount_usd``: the rate to, and the amount in, the
+    # user's **base currency** (USD or BRL, ``PlanConfig.base_currency``). The
+    # names predate per-user currencies and are kept (no renames).
     fx_rate_to_usd: Mapped[Rate] = mapped_column(default=Decimal("1"))
     amount_usd: Mapped[Money]
 
@@ -56,6 +59,11 @@ class Transaction(UserOwned, Base):
     is_shared: Mapped[bool] = mapped_column(default=False)
     is_reimbursable: Mapped[bool] = mapped_column(default=False)
     excluded_from_my_budget: Mapped[bool] = mapped_column(default=False)
+    # Pot mode with a stated amount: this income was explicitly added to the
+    # pot (money received mid-period). Ignored in every other mode.
+    adds_to_pot: Mapped[bool] = mapped_column(
+        default=False, server_default="false"
+    )
 
     transfer_group_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     recurring_id: Mapped[int | None] = mapped_column(

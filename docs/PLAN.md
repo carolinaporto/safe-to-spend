@@ -165,11 +165,30 @@ category_id, merchant_clean, priority INT, hit_count INT
 ```
 
 ### `plan_config`
-Single row.
+One row per user (multi-user M1). Since M3 it also holds the user's base
+currency and budget mode — see §4.7 and `docs/MULTIUSER.md`.
 ```
-academic_year_start, academic_year_end,
-emergency_reserve_usd, committed_costs JSONB
+academic_year_start, academic_year_end,      -- the pot's window
+emergency_reserve_usd, committed_costs JSONB,
+mode (pot|monthly|NULL = not onboarded), base_currency (USD|BRL),
+pot_source (balances|amount), pot_amount_usd,
+monthly_income_usd, monthly_fixed_costs JSONB, monthly_savings_usd,
+savings_account_id, leftover_rule (rollover|sweep), monthly_start
 ```
+
+### `budget_months`
+One row per user per month of a monthly plan: the plan's numbers frozen once
+the month is over, plus the ids of the savings / leftover-sweep transfers.
+```
+month, income_usd, fixed_costs_usd, savings_usd, leftover_rule,
+savings_transfer_id, sweep_transfer_id, swept_usd
+```
+
+**Money column names.** Every `*_usd` column (`transactions.amount_usd`,
+`fx_rate_to_usd`, `expense_shares.share_amount_usd`, `budgets.amount_usd`,
+`transfers.fx_cost_usd`, the plan's amounts…) holds the amount in the
+**user's base currency** — USD or BRL. The names predate per-user currencies
+and are kept so production can migrate before the code is deployed.
 
 ### `import_batches`
 ```
@@ -181,7 +200,8 @@ id, account_id, filename, row_count, imported_count, duplicate_count, created_at
 ## 4. Business logic
 
 ### 4.1 Currency conversion
-- BRL amounts convert to USD using the `fx_rates` entry for the transaction date; fall back to the most recent prior rate.
+- Amounts in another currency convert to the user's **base currency** (USD or BRL, per user since M3) using the `fx_rates` entry for the transaction date; fall back to the most recent prior rate (either direction of the pair).
+- The base currency can change only while the user has no transactions or budgets; after that it is locked (stored amounts were converted on their own dates).
 - Rate source: Frankfurter (`https://api.frankfurter.dev`), ECB data, no API key. Fallback: `open.er-api.com`.
 - Daily cron at 09:00 UTC stores USD↔BRL.
 - If rate lookup fails, persist using the last known rate and set `needs_review = true`.
@@ -257,6 +277,38 @@ Rules:
 - Recurring bills are reserved from `available` up front, so their generated transactions are excluded from the monthly pace and from the trailing burn rate (no double counting).
 - Expected future income is never counted in `available` — recurring rules flagged `is_income` are ignored by `future_recurring_costs`.
 
+### 4.7 Budget modes (multi-user M3)
+Each user picks one mode (and can switch in Settings).
+
+**Pot** — "I have X to spend until date Y". §4.5 with the pot as its first
+term. `pot_source = balances`: the pot is `net_worth` (the original model;
+money arriving in an account joins it). `pot_source = amount`:
+```
+pot = pot_amount + Σ income flagged adds_to_pot (start..today)
+      − Σ my consumption (start..today, setup and bills included)
+```
+Money received mid-period only joins a stated pot when explicitly added
+("Add to the pot" on Home, or `adds_to_pot` on an income). Fixed costs are
+reserved off the top as dated committed costs. Home also shows a weekly
+allowance (`daily_rate × 7`).
+
+**Monthly** — "I receive Z, W goes to fixed costs, Q to savings, G is left".
+```
+G            = income − Σ fixed costs − savings         (may be ≤ 0)
+spendable(m) = G(m) + carry_in(m)
+spent(m)     = my consumption in month m, excluding recurring-rule bills and
+               categories of nature `fixed` (already off the top)
+leftover(m)  = spendable(m) − spent(m)
+carry_in(m)  = leftover(m−1) if month m−1's rule was rollover, else 0
+```
+- Leftover rule (user setting, frozen per month): *rollover* carries the
+  leftover, surplus or deficit, into next month; *sweep* moves a positive
+  leftover to savings (one tap on Home) and next month starts from zero.
+- Savings are real transfers into the savings account; "total saved" is the
+  balance of the savings account(s) (the destination + every `investment`
+  account), never a typed number.
+- Pace as in §4.5 with `monthly_ceiling = spendable`.
+
 ### 4.6 Credit cards
 Category spending uses accrual (purchase date). Balance projection and runway use cash (due date), with open statements already deducted from net worth. The cards panel shows current balance, closed statement, due date, and an alert within 5 days of the due date.
 
@@ -291,7 +343,9 @@ Optional: a "paste receipt text" field that sends the text to the Anthropic API 
 
 **Income** — Funding entries in BRL, total received, amount already converted, amount still in BRL, cumulative FX cost against the total.
 
-**Settings** — Accounts, categories, merchant rules, recurring rules, academic year dates, emergency reserve, committed costs.
+**Settings** — Plan (base currency, budget mode and its numbers), accounts, categories, merchant rules, recurring rules.
+
+**Welcome** (`/welcome`) — first-run wizard for a user with no plan: base currency → budget mode → that mode's numbers → accounts and cards → Home.
 
 ---
 

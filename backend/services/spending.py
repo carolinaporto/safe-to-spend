@@ -57,6 +57,20 @@ def _shares_query(date_from: dt.date, date_to: dt.date):
     )
 
 
+def _shares_total_query(date_from: dt.date, date_to: dt.date):
+    return (
+        select(_SHARE_SUM)
+        .select_from(Transaction)
+        .join(ExpenseShare, ExpenseShare.transaction_id == Transaction.id)
+        .where(
+            Transaction.kind == TransactionKind.expense,
+            ExpenseShare.i_owe.is_(False),
+            Transaction.date >= date_from,
+            Transaction.date <= date_to,
+        )
+    )
+
+
 def _others_shares_by_category(
     db: Session, date_from: dt.date, date_to: dt.date
 ) -> dict[int | None, Decimal]:
@@ -64,14 +78,30 @@ def _others_shares_by_category(
     return {cid: money(amount) for cid, amount in rows}
 
 
-def _pace_filters(stmt, *, exclude_setup: bool, exclude_recurring: bool):
+# Others' slices of a shared expense are subtracted from my consumption. In
+# the pot's pace (setup / recurring excluded) they have always been subtracted
+# whatever the expense's category or origin; that is kept as is so the pot's
+# numbers don't move. The monthly budget (``exclude_fixed``) filters the
+# slices exactly like the expenses: a shared rent taken off the top must not
+# reduce what's counted as spent from the month's money.
+def _pace_filters(
+    stmt,
+    *,
+    exclude_setup: bool,
+    exclude_recurring: bool,
+    exclude_fixed: bool = False,
+):
+    natures = []
     if exclude_setup:
-        setup_ids = select(Category.id).where(
-            Category.nature == CategoryNature.setup
-        )
+        natures.append(CategoryNature.setup)
+    if exclude_fixed:
+        # Monthly mode: fixed bills are taken off the top of the month.
+        natures.append(CategoryNature.fixed)
+    if natures:
+        skipped = select(Category.id).where(Category.nature.in_(natures))
         stmt = stmt.where(
             Transaction.category_id.is_(None)
-            | Transaction.category_id.notin_(setup_ids)
+            | Transaction.category_id.notin_(skipped)
         )
     if exclude_recurring:
         # Recurring bills are reserved from `available` up front (spec 4.5),
@@ -87,6 +117,7 @@ def total_consumption(
     *,
     exclude_setup: bool = False,
     exclude_recurring: bool = False,
+    exclude_fixed: bool = False,
 ) -> Decimal:
     stmt = select(_SUM).where(
         *_expense_where(exclude_from_budget_only=True),
@@ -94,12 +125,21 @@ def total_consumption(
         Transaction.date <= date_to,
     )
     stmt = _pace_filters(
-        stmt, exclude_setup=exclude_setup, exclude_recurring=exclude_recurring
+        stmt,
+        exclude_setup=exclude_setup,
+        exclude_recurring=exclude_recurring,
+        exclude_fixed=exclude_fixed,
     )
     gross = money(db.scalar(stmt) or ZERO)
-    others = sum(
-        _others_shares_by_category(db, date_from, date_to).values(), ZERO
-    )
+    share_stmt = _shares_total_query(date_from, date_to)
+    if exclude_fixed:
+        share_stmt = _pace_filters(
+            share_stmt,
+            exclude_setup=exclude_setup,
+            exclude_recurring=exclude_recurring,
+            exclude_fixed=exclude_fixed,
+        )
+    others = money(db.scalar(share_stmt) or ZERO)
     return money(gross - others)
 
 
@@ -110,6 +150,7 @@ def daily_consumption(
     *,
     exclude_setup: bool = False,
     exclude_recurring: bool = False,
+    exclude_fixed: bool = False,
 ) -> dict[dt.date, Decimal]:
     """:func:`total_consumption` broken down per day, in two grouped queries.
     Summing the values over a range gives exactly ``total_consumption`` for
@@ -123,9 +164,12 @@ def daily_consumption(
         )
         .group_by(Transaction.date)
     )
-    stmt = _pace_filters(
-        stmt, exclude_setup=exclude_setup, exclude_recurring=exclude_recurring
-    )
+    filters = {
+        "exclude_setup": exclude_setup,
+        "exclude_recurring": exclude_recurring,
+        "exclude_fixed": exclude_fixed,
+    }
+    stmt = _pace_filters(stmt, **filters)
     out = {day: money(amount) for day, amount in db.execute(stmt).all()}
 
     share_stmt = (
@@ -139,6 +183,8 @@ def daily_consumption(
         )
         .group_by(Transaction.date)
     )
+    if exclude_fixed:
+        share_stmt = _pace_filters(share_stmt, **filters)
     for day, share in db.execute(share_stmt).all():
         out[day] = money(out.get(day, ZERO) - share)
     return out

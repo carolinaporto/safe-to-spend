@@ -36,6 +36,7 @@ import {
   formatDate,
   formatMoney,
   formatShortDate,
+  getBaseCurrency,
 } from "../lib/format";
 import {
   useBudget,
@@ -50,6 +51,7 @@ import {
   useTransactions,
 } from "../lib/queries";
 import type { TrafficLight } from "../lib/types";
+import { MonthlyCards, PotCard } from "./home/PlanCards";
 
 const currentMonth = () => new Date().toISOString().slice(0, 7);
 
@@ -191,7 +193,7 @@ const HeroValue = styled.span<{ $tone: Tone }>`
 
 const Facts = styled.dl`
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
   gap: ${({ theme }) => theme.space.md};
   margin-top: auto;
   padding-top: ${({ theme }) => theme.space.lg};
@@ -494,6 +496,7 @@ export function Home() {
     return <Muted>Could not load the dashboard.</Muted>;
 
   const o = overview.data;
+  const monthly = o.mode === "monthly";
   const overPace = neg(o.daily_allowance_usd);
   const tone: Tone = overPace ? "danger" : LIGHT_TOKEN[o.traffic_light];
   const progressPct =
@@ -547,17 +550,21 @@ export function Home() {
           </StatusPill>
           <Eyebrow>Safe to spend today</Eyebrow>
           <HeroValue $tone={tone}>
-            {formatMoney(o.daily_allowance_usd, "USD")}
+            {formatMoney(o.daily_allowance_usd)}
           </HeroValue>
           <Facts>
             <Fact>
               <dt>Daily pace</dt>
-              <dd>{formatMoney(o.daily_rate_usd, "USD")}</dd>
+              <dd>{formatMoney(o.daily_rate_usd)}</dd>
+            </Fact>
+            <Fact>
+              <dt>Per week</dt>
+              <dd>{formatMoney(o.weekly_rate_usd)}</dd>
             </Fact>
             <Fact>
               <dt>Left this month</dt>
               <FactValue $negative={neg(o.remaining_month_usd)}>
-                {formatMoney(o.remaining_month_usd, "USD")}
+                {formatMoney(o.remaining_month_usd)}
               </FactValue>
             </Fact>
             <Fact>
@@ -565,7 +572,7 @@ export function Home() {
               <FactValue
                 $negative={tone !== "success"}
               >
-                {formatMoney(o.projected_month_end_spend_usd, "USD")}
+                {formatMoney(o.projected_month_end_spend_usd)}
               </FactValue>
             </Fact>
           </Facts>
@@ -609,44 +616,115 @@ export function Home() {
 
       <Split>
         <Column>
-          <Stats>
-            <Stat>
-              <CardTitle>Net worth</CardTitle>
-              <StatValue $negative={neg(o.net_worth_usd)}>
-                {formatMoney(o.net_worth_usd, "USD")}
-              </StatValue>
-              <StatNote>all accounts, in USD</StatNote>
-            </Stat>
-            <Stat>
-              <CardTitle>Free to spend</CardTitle>
-              <StatValue $negative={neg(o.available_usd)}>
-                {formatMoney(o.available_usd, "USD")}
-              </StatValue>
-              <StatNote>until {formatDate(o.academic_year_end)}</StatNote>
-            </Stat>
-            <Stat>
-              <CardTitle>Monthly ceiling</CardTitle>
-              <StatValue $negative={neg(o.monthly_ceiling_usd)}>
-                {formatMoney(o.monthly_ceiling_usd, "USD")}
-              </StatValue>
-              <StatNote>{o.months_remaining} months left</StatNote>
-            </Stat>
-            <Stat>
-              <CardTitle>Spent this month</CardTitle>
-              <StatValue>{formatMoney(o.mtd_spend_usd, "USD")}</StatValue>
-              <StatNote>excl. setup & recurring bills</StatNote>
-            </Stat>
-          </Stats>
+          {monthly ? (
+            <Stats>
+              <Stat>
+                <CardTitle>To spend this month</CardTitle>
+                <StatValue $negative={neg(o.monthly_ceiling_usd)}>
+                  {formatMoney(o.monthly_ceiling_usd)}
+                </StatValue>
+                <StatNote>after fixed costs and savings</StatNote>
+              </Stat>
+              <Stat>
+                <CardTitle>Spent this month</CardTitle>
+                <StatValue>{formatMoney(o.mtd_spend_usd)}</StatValue>
+                <StatNote>excl. fixed & recurring bills</StatNote>
+              </Stat>
+              <Stat>
+                <CardTitle>Left this month</CardTitle>
+                <StatValue $negative={neg(o.remaining_month_usd)}>
+                  {formatMoney(o.remaining_month_usd)}
+                </StatValue>
+                <StatNote>{o.days_remaining_in_month} days to go</StatNote>
+              </Stat>
+              <Stat>
+                <CardTitle>Net worth</CardTitle>
+                <StatValue $negative={neg(o.net_worth_usd)}>
+                  {formatMoney(o.net_worth_usd)}
+                </StatValue>
+                <StatNote>all accounts, in {getBaseCurrency()}</StatNote>
+              </Stat>
+            </Stats>
+          ) : (
+            <Stats>
+              {o.pot_source === "amount" && o.pot_usd && (
+                <Stat>
+                  <CardTitle>In the pot</CardTitle>
+                  <StatValue $negative={neg(o.pot_usd)}>
+                    {formatMoney(o.pot_usd)}
+                  </StatValue>
+                  <StatNote>started with {formatMoney(o.pot_amount_usd ?? "0.00")}</StatNote>
+                </Stat>
+              )}
+              <Stat>
+                <CardTitle>Net worth</CardTitle>
+                <StatValue $negative={neg(o.net_worth_usd)}>
+                  {formatMoney(o.net_worth_usd)}
+                </StatValue>
+                <StatNote>all accounts, in {getBaseCurrency()}</StatNote>
+              </Stat>
+              <Stat>
+                <CardTitle>Free to spend</CardTitle>
+                <StatValue $negative={neg(o.available_usd)}>
+                  {formatMoney(o.available_usd)}
+                </StatValue>
+                <StatNote>until {formatDate(o.academic_year_end)}</StatNote>
+              </Stat>
+              <Stat>
+                <CardTitle>Monthly ceiling</CardTitle>
+                <StatValue $negative={neg(o.monthly_ceiling_usd)}>
+                  {formatMoney(o.monthly_ceiling_usd)}
+                </StatValue>
+                <StatNote>{o.months_remaining} months left</StatNote>
+              </Stat>
+              <Stat>
+                <CardTitle>Spent this month</CardTitle>
+                <StatValue>{formatMoney(o.mtd_spend_usd)}</StatValue>
+                <StatNote>excl. setup & recurring bills</StatNote>
+              </Stat>
+            </Stats>
+          )}
 
-          <Card>
-            <CardHead>
-              <CardTitle>Where your net worth goes</CardTitle>
-              <HeadRight>{formatMoney(o.net_worth_usd, "USD")}</HeadRight>
-            </CardHead>
-            <AllocationBar o={o} />
-          </Card>
-
-          <TwoOne>
+          {monthly ? (
+            <>
+              <Halves>
+                <MonthlyCards />
+              </Halves>
+            <Card>
+              <CardHead>
+                <CardTitle>Budget · {monthLabel(currentMonth(), "short")}</CardTitle>
+                <MoreLink to="/budget">
+                  Edit <ArrowRight size={12} />
+                </MoreLink>
+              </CardHead>
+              {ceilingLine && ceilingLine.amount_usd !== "0.00" && (
+                <BigLine>
+                  <BigNum>{formatMoney(ceilingLine.spent_usd)}</BigNum>
+                  <Muted as="span">
+                    of {formatMoney(ceilingLine.amount_usd)}
+                  </Muted>
+                </BigLine>
+              )}
+              {budgetLines.some(
+                (l) => l.category_id !== null && l.amount_usd !== "0.00",
+              ) ? (
+                <BudgetStatus lines={budgetLines} />
+              ) : (
+                <Muted>No category budgets set for this month.</Muted>
+              )}
+            </Card>
+            </>
+          ) : (
+            <>
+              <PotCard o={o} />
+              <Card>
+                <CardHead>
+                  <CardTitle>Where your net worth goes</CardTitle>
+                  <HeadRight>{formatMoney(o.net_worth_usd)}</HeadRight>
+                </CardHead>
+                <AllocationBar o={o} />
+              </Card>
+              <TwoOne>
             <Card>
               <CardHead>
                 <CardTitle>Balance to year end</CardTitle>
@@ -662,7 +740,7 @@ export function Home() {
                   )}
                   {projection.data && (
                     <span>
-                      burn {formatMoney(projection.data.daily_burn_usd, "USD")}
+                      burn {formatMoney(projection.data.daily_burn_usd)}
                       /day
                     </span>
                   )}
@@ -670,7 +748,6 @@ export function Home() {
               </CardHead>
               {projection.data && <ProjectionChart data={projection.data} />}
             </Card>
-
             <Card>
               <CardHead>
                 <CardTitle>Budget · {monthLabel(currentMonth(), "short")}</CardTitle>
@@ -680,9 +757,9 @@ export function Home() {
               </CardHead>
               {ceilingLine && ceilingLine.amount_usd !== "0.00" && (
                 <BigLine>
-                  <BigNum>{formatMoney(ceilingLine.spent_usd, "USD")}</BigNum>
+                  <BigNum>{formatMoney(ceilingLine.spent_usd)}</BigNum>
                   <Muted as="span">
-                    of {formatMoney(ceilingLine.amount_usd, "USD")}
+                    of {formatMoney(ceilingLine.amount_usd)}
                   </Muted>
                 </BigLine>
               )}
@@ -694,7 +771,9 @@ export function Home() {
                 <Muted>No category budgets set for this month.</Muted>
               )}
             </Card>
-          </TwoOne>
+              </TwoOne>
+            </>
+          )}
 
           <Halves>
             <Card>
@@ -727,12 +806,12 @@ export function Home() {
               </CardHead>
               <BigLine>
                 <BigNum>
-                  {formatMoney(monthView.data?.spent_usd ?? "0.00", "USD")}
+                  {formatMoney(monthView.data?.spent_usd ?? "0.00")}
                 </BigNum>
                 <Muted as="span">spent</Muted>
                 {monthView.data && monthView.data.scheduled_usd !== "0.00" && (
                   <Muted as="span">
-                    + {formatMoney(monthView.data.scheduled_usd, "USD")}{" "}
+                    + {formatMoney(monthView.data.scheduled_usd)}{" "}
                     scheduled
                   </Muted>
                 )}
@@ -786,12 +865,12 @@ export function Home() {
                       <AcctBalance $negative={neg(a.balance)}>
                         {formatMoney(a.balance, a.currency)}
                       </AcctBalance>
-                      {a.currency !== "USD" && (
-                        <ItemSub>≈ {formatMoney(a.balance_usd, "USD")}</ItemSub>
+                      {a.currency !== getBaseCurrency() && (
+                        <ItemSub>≈ {formatMoney(a.balance_usd)}</ItemSub>
                       )}
                       {card?.due_date && (
                         <ItemSub>
-                          stmt {formatMoney(card.statement_balance_usd, "USD")}{" "}
+                          stmt {formatMoney(card.statement_balance_usd)}{" "}
                           · due {formatShortDate(card.due_date)}
                         </ItemSub>
                       )}
@@ -826,8 +905,8 @@ export function Home() {
                     icon={Warning}
                     tone="danger"
                     title={`${l.name} over budget`}
-                    sub={`${formatMoney(l.spent_usd, "USD")} of ${formatMoney(l.amount_usd, "USD")}`}
-                    amount={`+${formatMoney(abs(l.remaining_usd), "USD")}`}
+                    sub={`${formatMoney(l.spent_usd)} of ${formatMoney(l.amount_usd)}`}
+                    amount={`+${formatMoney(abs(l.remaining_usd))}`}
                     to="/budget"
                   />
                 ))}
@@ -838,7 +917,7 @@ export function Home() {
                     tone={c.alert ? "warning" : undefined}
                     title={`${c.name} statement`}
                     sub={`due ${formatShortDate(c.due_date!)} · in ${c.days_until_due} day${c.days_until_due === 1 ? "" : "s"}`}
-                    amount={formatMoney(c.statement_balance_usd, "USD")}
+                    amount={formatMoney(c.statement_balance_usd)}
                   />
                 ))}
                 {upcomingCosts.map((c) => (
@@ -847,7 +926,7 @@ export function Home() {
                     icon={CalendarBlank}
                     title={c.label || "Committed cost"}
                     sub={`due ${formatDate(c.due_date)}`}
-                    amount={formatMoney(c.amount_usd, "USD")}
+                    amount={formatMoney(c.amount_usd)}
                   />
                 ))}
                 {owedToMe.map((b) => (
@@ -857,7 +936,7 @@ export function Home() {
                     tone="success"
                     title={`${b.name} owes you`}
                     sub="settle in People"
-                    amount={formatMoney(b.net_usd, "USD")}
+                    amount={formatMoney(b.net_usd)}
                     to="/people"
                   />
                 ))}
@@ -868,7 +947,7 @@ export function Home() {
                     tone="warning"
                     title={`You owe ${b.name}`}
                     sub="settle in People"
-                    amount={formatMoney(abs(b.net_usd), "USD")}
+                    amount={formatMoney(abs(b.net_usd))}
                     to="/people"
                   />
                 ))}

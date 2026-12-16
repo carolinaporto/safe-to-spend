@@ -23,10 +23,12 @@ from backend.models.budget import Budget
 from backend.models.category import Category
 from backend.models.enums import (
     AccountKind,
+    BudgetMode,
     CategoryNature,
     Currency,
     MerchantMatchType,
     PersonRole,
+    PotSource,
     RecurringFrequency,
     TransactionDirection,
     TransactionKind,
@@ -43,7 +45,7 @@ from backend.models.transfer import Transfer
 from backend.money import money
 from backend.reset import wipe_ledger
 from backend.services.dates import add_months
-from backend.services.fx import convert_to_usd
+from backend.services.fx import convert_to_base
 from backend.services.transfers import TransferInput, build_transfer
 from backend.services.users import ensure_owner
 from backend.tenancy import scope_to_user
@@ -234,7 +236,7 @@ def _add_txn(
     merchant: str,
     notes: str = "",
 ) -> None:
-    conversion = convert_to_usd(db, amount, account.currency.value, day)
+    conversion = convert_to_base(db, amount, account.currency.value, day)
     db.add(
         Transaction(
             date=day,
@@ -267,7 +269,7 @@ def _add_shared_rent(
     """Full rent on my account; each roommate's third is an expense_share, so
     my reported spend is just my own slice."""
     full = MY_RENT_SHARE * (len(roommates) + 1)
-    conversion = convert_to_usd(db, full, account.currency.value, day)
+    conversion = convert_to_base(db, full, account.currency.value, day)
     txn = Transaction(
         date=day,
         account_id=account.id,
@@ -302,7 +304,7 @@ def _add_owe_purchase(
 ) -> None:
     """A purchase on someone else's card that I intend to pay back — counts
     as my spending and as a liability against the card's owner."""
-    conversion = convert_to_usd(db, amount, account.currency.value, day)
+    conversion = convert_to_base(db, amount, account.currency.value, day)
     db.add(
         Transaction(
             date=day,
@@ -389,7 +391,7 @@ def _seed_transactions(
 
         fund_day = max(START, month.replace(day=2))
         if fund_day <= END:
-            rate = convert_to_usd(db, Decimal("1"), "BRL", fund_day).rate
+            rate = convert_to_base(db, Decimal("1"), "BRL", fund_day).rate
             brl_out = Decimal("14000.00")
             # Wise keeps a slice: land a touch less than the mid-market value.
             usd_in = (brl_out * rate * Decimal("0.992")).quantize(Decimal("0.01"))
@@ -539,6 +541,9 @@ MONTHLY_BUDGET = {
 def _seed_plan_config(db: Session) -> None:
     db.add(
         PlanConfig(
+            mode=BudgetMode.pot,
+            base_currency="USD",
+            pot_source=PotSource.balances,
             academic_year_start=START,
             academic_year_end=add_months(END, 7).replace(day=20),
             emergency_reserve_usd=Decimal("1500.00"),

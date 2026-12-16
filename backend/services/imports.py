@@ -19,7 +19,7 @@ from backend.models.enums import (
 )
 from backend.models.import_batch import ImportBatch
 from backend.models.transaction import Transaction
-from backend.services.fx import convert_to_usd
+from backend.services.fx import convert_to_base
 from backend.services.merchant_rules import (
     bump_hit_counts,
     load_rules,
@@ -128,8 +128,8 @@ def build_preview(
         category_id = rule.category_id if rule else None
         merchant_clean = rule.merchant_clean if rule else None
 
-        conversion = convert_to_usd(db, row.amount, row.currency, row.date)
-        fx_stale = row.currency != "USD" and conversion.stale
+        conversion = convert_to_base(db, row.amount, row.currency, row.date)
+        fx_stale = conversion.stale
 
         if is_dup:
             status = DUPLICATE

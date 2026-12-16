@@ -2,7 +2,7 @@ import { CheckCircle } from "@phosphor-icons/react";
 import { useMemo } from "react";
 import styled from "styled-components";
 
-import { formatDate, formatMoney } from "../lib/format";
+import { formatDate, formatMoney, getBaseCurrency } from "../lib/format";
 import {
   useAccounts,
   useCategories,
@@ -96,8 +96,8 @@ export function ReviewQueue() {
                     {t.direction === "in" ? "+" : "−"}
                     {formatMoney(t.amount, t.currency)}
                   </Amount>
-                  {t.currency !== "USD" && (
-                    <> (≈ {formatMoney(t.amount_usd, "USD")})</>
+                  {t.currency !== getBaseCurrency() && (
+                    <> (≈ {formatMoney(t.amount_usd)})</>
                   )}
                 </Muted>
               </Meta>

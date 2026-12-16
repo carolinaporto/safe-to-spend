@@ -36,13 +36,15 @@ export const theme = {
     focusRing: "#4f8cff",
   },
 
-  // Per-category-nature colours (spec section 3: essential/discretionary/setup/fee/income)
+  // Per-category-nature colours (spec section 3: essential/discretionary/setup/fee/income, plus
+  // fixed: bills taken off the top in the monthly budget mode)
   nature: {
     essential: "#4f8cff",
     discretionary: "#a371f7",
     setup: "#f0883e",
     fee: "#e3b341",
     income: "#3fb950",
+    fixed: "#39c5cf",
   },
 
   // Neutral stops for "where the money goes" style breakdowns.

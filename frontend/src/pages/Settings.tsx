@@ -1,5 +1,5 @@
 import { PencilSimple, Plus, TrashSimple } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import styled from "styled-components";
 
 import { DecimalInput } from "../components/DecimalInput";
@@ -24,8 +24,9 @@ import {
   Th,
 } from "../components/ui";
 import { ApiError } from "../lib/api";
-import { formatMoney } from "../lib/format";
+import { formatMoney, getBaseCurrency } from "../lib/format";
 import { useMeta } from "../lib/meta";
+import { PlanSection } from "./settings/PlanSection";
 import {
   useAccounts,
   useCategories,
@@ -35,19 +36,16 @@ import {
   useDeleteRecurringRule,
   useMerchantRules,
   usePeople,
-  usePlanConfig,
   useRecurringRules,
   useRunRecurringRule,
   useSaveAccount,
   useSaveCategory,
   useSaveMerchantRule,
-  useSavePlanConfig,
   useSaveRecurringRule,
 } from "../lib/queries";
 import type {
   Account,
   CategoryNature,
-  CommittedCost,
   RecurringFrequency,
   RecurringRule,
 } from "../lib/types";
@@ -55,6 +53,7 @@ import type {
 const NATURES: CategoryNature[] = [
   "essential",
   "discretionary",
+  "fixed",
   "setup",
   "fee",
   "income",
@@ -69,6 +68,8 @@ const NATURE_HELP: Record<CategoryNature, string> = {
     "Optional — you could skip it. Restaurants, coffee, clothes, streaming, trips. Counts toward your pace; first thing to cut when money is tight.",
   setup:
     "One-time move-in costs — furniture, deposit, electronics. Tracked, but left OUT of the daily allowance so a big week doesn't wreck the number.",
+  fixed:
+    "Bills you pay every month — rent, utilities, subscriptions. In a monthly budget they come off the top, so they never eat into what's left to spend.",
   fee: "Bank and currency costs — card fees, IOF, FX spread.",
   income:
     "Money coming in — funding, salary/stipend, reimbursements, refunds.",
@@ -87,17 +88,6 @@ const AddForm = styled.form`
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.75rem), 1fr));
   gap: ${({ theme }) => theme.space.sm};
   align-items: end;
-`;
-
-const CostRow = styled.div`
-  display: grid;
-  grid-template-columns: 1fr 7.5rem 10rem auto;
-  gap: ${({ theme }) => theme.space.sm};
-  align-items: center;
-
-  @media (max-width: ${({ theme }) => theme.bp.sm}) {
-    grid-template-columns: 1fr 1fr;
-  }
 `;
 
 const NatureGroup = styled.div`
@@ -143,19 +133,19 @@ const ChipButton = styled.button<{ $danger?: boolean }>`
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-const BLANK_ACCOUNT = {
+const blankAccount = () => ({
   name: "",
   institution: "",
   kind: "checking",
-  currency: "USD",
+  currency: getBaseCurrency(),
   opening_balance: "0",
   opening_date: today(),
   statement_day: "",
   due_day: "",
   owner_person_id: "",
-};
+});
 
-function AccountsSection() {
+export function AccountsSection() {
   const accounts = useAccounts();
   const people = usePeople();
   const save = useSaveAccount();
@@ -163,7 +153,7 @@ function AccountsSection() {
   const meta = useMeta();
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [draft, setDraft] = useState(BLANK_ACCOUNT);
+  const [draft, setDraft] = useState(blankAccount);
 
   function startEdit(a: Account) {
     setEditingId(a.id);
@@ -183,7 +173,7 @@ function AccountsSection() {
 
   function cancelEdit() {
     setEditingId(null);
-    setDraft(BLANK_ACCOUNT);
+    setDraft(blankAccount());
     setError(null);
   }
 
@@ -212,7 +202,7 @@ function AccountsSection() {
           kind: draft.kind,
           currency: draft.currency,
         });
-        setDraft(BLANK_ACCOUNT);
+        setDraft(blankAccount());
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not save");
@@ -317,7 +307,7 @@ function AccountsSection() {
             disabled={editingId !== null}
             onChange={(e) => setDraft({ ...draft, kind: e.target.value })}
           >
-            {["checking", "savings", "credit_card", "cash", "external"].map(
+            {["checking", "savings", "investment", "credit_card", "cash", "external"].map(
               (k) => (
                 <option key={k} value={k}>
                   {k.replace("_", " ")}
@@ -528,169 +518,6 @@ function CategoriesSection() {
   );
 }
 
-function PlanSection() {
-  const { data } = usePlanConfig();
-  const save = useSavePlanConfig();
-  const meta = useMeta();
-  const [error, setError] = useState<string | null>(null);
-  const [form, setForm] = useState({
-    academic_year_start: "",
-    academic_year_end: "",
-    emergency_reserve_usd: "",
-  });
-  const [costs, setCosts] = useState<CommittedCost[]>([]);
-
-  useEffect(() => {
-    if (!data) return;
-    setForm({
-      academic_year_start: data.academic_year_start,
-      academic_year_end: data.academic_year_end,
-      emergency_reserve_usd: data.emergency_reserve_usd,
-    });
-    setCosts(data.committed_costs);
-  }, [data]);
-
-  async function persist(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    if (!form.academic_year_start || !form.academic_year_end) {
-      setError("Set both the start and end dates.");
-      return;
-    }
-    try {
-      await save.mutateAsync({
-        academic_year_start: form.academic_year_start,
-        academic_year_end: form.academic_year_end,
-        emergency_reserve_usd: form.emergency_reserve_usd.trim() || "0",
-        committed_costs: costs.filter(
-          (c) => c.label.trim() && c.amount_usd.trim() && c.due_date,
-        ),
-      });
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not save");
-    }
-  }
-
-  if (!data) return null;
-
-  return (
-    <Section as="form" onSubmit={persist}>
-      <SectionTitle>Plan</SectionTitle>
-      <AddForm as="div">
-        <Field>
-          <FieldLabel>Academic year start</FieldLabel>
-          <Input
-            type="date"
-            disabled={meta.demo_mode}
-            value={form.academic_year_start}
-            onChange={(e) =>
-              setForm({ ...form, academic_year_start: e.target.value })
-            }
-          />
-        </Field>
-        <Field>
-          <FieldLabel>Academic year end</FieldLabel>
-          <Input
-            type="date"
-            disabled={meta.demo_mode}
-            value={form.academic_year_end}
-            onChange={(e) =>
-              setForm({ ...form, academic_year_end: e.target.value })
-            }
-          />
-        </Field>
-        <Field>
-          <FieldLabel>Emergency reserve (USD)</FieldLabel>
-          <DecimalInput
-            disabled={meta.demo_mode}
-            value={form.emergency_reserve_usd}
-            onChange={(e) =>
-              setForm({ ...form, emergency_reserve_usd: e.target.value })
-            }
-          />
-        </Field>
-      </AddForm>
-
-      <div>
-        <FieldLabel>Future committed costs</FieldLabel>
-        <Stack $gap="sm">
-          {costs.map((cost, i) => (
-            <CostRow key={i}>
-              <Input
-                placeholder="Label"
-                disabled={meta.demo_mode}
-                value={cost.label}
-                onChange={(e) =>
-                  setCosts(
-                    costs.map((c, j) =>
-                      j === i ? { ...c, label: e.target.value } : c,
-                    ),
-                  )
-                }
-              />
-              <DecimalInput
-                placeholder="USD"
-                disabled={meta.demo_mode}
-                value={cost.amount_usd}
-                onChange={(e) =>
-                  setCosts(
-                    costs.map((c, j) =>
-                      j === i ? { ...c, amount_usd: e.target.value } : c,
-                    ),
-                  )
-                }
-              />
-              <Input
-                type="date"
-                disabled={meta.demo_mode}
-                value={cost.due_date}
-                onChange={(e) =>
-                  setCosts(
-                    costs.map((c, j) =>
-                      j === i ? { ...c, due_date: e.target.value } : c,
-                    ),
-                  )
-                }
-              />
-              {!meta.demo_mode && (
-                <GhostButton
-                  type="button"
-                  aria-label="Remove cost"
-                  onClick={() => setCosts(costs.filter((_, j) => j !== i))}
-                >
-                  <TrashSimple size={14} />
-                </GhostButton>
-              )}
-            </CostRow>
-          ))}
-          {!meta.demo_mode && (
-            <GhostButton
-              type="button"
-              onClick={() =>
-                setCosts([
-                  ...costs,
-                  { label: "", amount_usd: "", due_date: form.academic_year_end },
-                ])
-              }
-            >
-              <Plus size={14} /> Add committed cost
-            </GhostButton>
-          )}
-        </Stack>
-      </div>
-
-      {error && <ErrorText>{error}</ErrorText>}
-      {!meta.demo_mode && (
-        <Row>
-          <Button type="submit" disabled={save.isPending}>
-            Save plan
-          </Button>
-        </Row>
-      )}
-    </Section>
-  );
-}
-
 function MerchantRulesSection() {
   const rules = useMerchantRules();
   const categories = useCategories();
@@ -857,7 +684,7 @@ function RecurringRulesSection() {
     account_id: "",
     category_id: "",
     amount: "",
-    currency: "USD",
+    currency: getBaseCurrency(),
     frequency: "monthly",
     day_of_month: "1",
     start_date: today(),
@@ -894,7 +721,7 @@ function RecurringRulesSection() {
       account_id: "",
       category_id: "",
       amount: "",
-      currency: "USD",
+      currency: getBaseCurrency(),
       frequency: "monthly",
       day_of_month: "1",
       start_date: today(),
