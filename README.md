@@ -87,7 +87,8 @@ To use the app for real, start from an empty ledger instead of the seed:
 python -m backend.reset              # wipes accounts/transactions/budgets/…
 ```
 
-Then add your accounts and academic-year plan in **Settings**. Don't run
+Then sign in: the first-run wizard asks for your currency, how you budget
+(a pot until a date, or a monthly budget) and your accounts. Don't run
 `backend.seed` again afterwards — it would erase your data and refill fakes.
 
 ---

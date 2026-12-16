@@ -1,6 +1,6 @@
 # Multi-user — plan
 
-Status: **M0 shipped; M1 built (branch `feat/multi-user-m1`), 2026-12-16.** Supersedes the "single-user, never
+Status: **M0 shipped; M1 merged; M3 built (branch `feat/modos-de-orcamento`), 2026-12-16.** Supersedes the "single-user, never
 multi-user" rule in `PLAN.md` §1/Phase 0 and `DEMO.md`.
 
 ## Why
@@ -61,30 +61,84 @@ PR #1. No migration.
 ### Phase M2 — Invites and onboarding
 - Admin screen (owner only): create an invite (name + email), get a link,
   see pending/used invites, revoke.
-- Invite page: set password → account created → first-run setup:
-  base currency, budget mode, first accounts and cards, default categories.
+- Invite page: set password → account created → sent to `/`, where the
+  first-run setup built in M3 takes over (base currency, budget mode, first
+  accounts and cards, default categories).
 - Settings: change password, log out everywhere (bumps `token_version`).
 - Forgotten password: the owner issues a fresh reset link from the admin
   screen (no email service).
 - Rate limiting on login stays per IP, plus per email.
 
-### Phase M3 — BRL and the monthly budget
-- Per-user **base currency** (BRL or USD). Reports, budgets and the dashboard
-  show the user's base currency; transactions in another currency convert at
-  the day's ECB rate, as USD does today.
-- **Budget mode** per user:
-  - *Until a date* (today's behaviour): ceiling derived from what's available
-    and the months left.
-  - *Monthly*: the user sets how much she wants to spend per month; daily
-    rate, daily allowance, traffic light and pace chart work from that.
-- Open questions to settle before coding this phase (financial logic — not
-  to be improvised):
-  1. In monthly mode, is the ceiling a number she types, or income minus
-     fixed bills minus a savings goal?
-  2. Does unspent money roll over to next month?
-  3. Do recurring bills (rent, subscriptions) still come off the top?
-  4. Column naming: rename `*_usd` to `*_base`, or keep names and document
-     that they hold the user's base currency.
+### Phase M3 — Budget modes and base currency
+**Built on branch `feat/modos-de-orcamento` (2026-12-16).** Migration
+`f3c9a7b1d2e4` (down: `e2b8c4d6f1a3`), additive only.
+
+**Base currency.** Per user, USD or BRL (`plan_config.base_currency`).
+Transactions in any supported currency keep working: they convert into the
+user's base currency at the day's ECB rate when written, as USD did before.
+- *Column names:* no renames. Every `*_usd` column (and the `_usd` fields of
+  the API) now means **"amount in the user's base currency"**. Documented in
+  the models, `services/fx.py` and `PLAN.md` §3. A rename to `*_base` can come
+  later as an expand/contract migration if it's worth it.
+- *Changing it:* allowed while the user has no transactions or budgets
+  (onboarding, a fresh start). After that it is **locked** with a clear
+  message: each stored amount was converted on its own date, and re-pricing
+  typed amounts (shares, budgets, the plan) at some other rate would silently
+  change history.
+
+**Budget mode** (`plan_config.mode`; NULL = not onboarded yet):
+- **Pot** — "I have X to spend until date Y". Generalises the academic-year
+  model. The pot is either the account balances (`pot_source = balances`,
+  today's computation) or a stated amount (`pot_source = amount`) plus income
+  explicitly *added to the pot* minus what's spent since the start date.
+  Fixed costs are reserved off the top (dated committed costs, recurring
+  bills). Home shows the allowance per day and per week and whether the pace
+  is on track.
+- **Monthly** — "I receive Z, W goes to fixed costs, Q to savings, G is
+  left": G = Z − W − Q. Home shows G for the month, spent so far, what's left
+  and the daily pace. Leftover at month end: the user chooses *rollover* (into
+  next month's G) or *sweep* (to savings, restart from zero). Savings are
+  real transfers into a savings/investment account (new account kind
+  `investment`); the total saved is that account's balance over time.
+  Each month's plan numbers are frozen in `budget_months` once it's over.
+
+Answers to the open questions (from the owner):
+1. Monthly ceiling = income − fixed costs − savings (not a typed number).
+2. Leftover: the user's choice, rollover or sweep.
+3. Fixed costs come off the top in both modes.
+4. Keep the column names; they hold the base currency.
+
+**Onboarding.** A signed-in user with no plan is sent to `/welcome`: base
+currency → budget mode (both explained side by side, with an example) →
+that mode's numbers → accounts and cards → Home. Settings → Plan edits all
+of it and switches modes (each mode keeps its numbers). A new user with no
+categories gets a starter set, including `fixed` ones (Rent, Utilities,
+Subscriptions, Insurance).
+
+**The owner's existing data.** The migration turns every existing plan into
+a USD pot funded by the account balances — exactly the old computation — so
+her dashboard doesn't move. `tests/test_owner_migration.py` seeds the
+realistic data set, takes the schema back to `e2b8c4d6f1a3`, migrates
+forward and checks every number against a frozen copy of the pre-M3 code.
+
+**Deploy.** Run `alembic upgrade head` on Neon before merging (additive:
+the code in production ignores the new columns; every new NOT NULL column has
+a server default). No env vars needed.
+
+Decisions taken while building (financial logic not covered above):
+- Months are calendar months. The first month of a monthly plan counts in
+  full, even when the plan starts mid-month.
+- Rollover carries a deficit too (overspending comes out of next month);
+  sweep never carries a deficit and has nothing to move.
+- Monthly "spent" excludes recurring-rule bills and categories of nature
+  `fixed` (they're already in W), and includes setup purchases.
+- In a stated-amount pot every expense since the start date counts
+  (setup and bills included); others' shares are not mine.
+- Savings and sweeps are one-tap actions on Home (they need a source
+  account), recorded once per month; deleting the transfer lets it be
+  recorded again. Cross-currency moves convert at the day's rate.
+- Editing the plan changes the current month and later; past months keep the
+  numbers they had.
 
 ### Phase M4 — Brazilian banks
 - CSV/OFX import for the banks they use (likely Nubank and/or Itaú — to
