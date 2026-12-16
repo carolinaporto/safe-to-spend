@@ -154,7 +154,9 @@ def test_external_card_split_with_roommates(
             "account_id": dads_card.id,
             "kind": "expense",
             "amount": "300.00",
-            "date": TODAY.isoformat(),
+            # The overview's "this month" is the real calendar month, so the
+            # purchase must land in it (a fixed date breaks once it passes).
+            "date": dt.date.today().isoformat(),
             "category_id": rent.id,
             "external_treatment": "owe",
             "shares": [
