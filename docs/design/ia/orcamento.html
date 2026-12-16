@@ -1,0 +1,117 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orçamento</title><style>
+:root{
+  --bg:#ECE9E3;--s1:#F6F4F0;--s2:#E4E0D8;--line:#D5D0C6;--border:#8C867B;
+  --tx:#2A2B2E;--tx-3:#4A4945;--tx-2:#5C5B55;
+  --lime:#4F6B12;--on-lime:#F6F4F0;--done:#B7C38E;--future:#DDD8CE;
+  --amber:#7E5200;--amber-fill:#E3B15A;--red:#A03C30;--red-fill:#B34B3B;
+  --bar:#55544E;--n1:#2F5E8C;--n2:#6A4A9C;--n3:#8A5A00;--n4:#2E7A72;--n5:#6E6400;
+  --mono:"JetBrains Mono","SF Mono",ui-monospace,Menlo,monospace;
+  --sans:"Inter Tight","Inter",system-ui,-apple-system,"Helvetica Neue",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);color:var(--tx);background:var(--bg);-webkit-font-smoothing:antialiased;font-size:14px}
+.mono,.num{font-family:var(--mono);font-variant-numeric:tabular-nums slashed-zero}
+.k{font:600 11px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--tx-2)}
+.muted{color:var(--tx-2)} .faint{color:var(--tx-2);font-size:12px}
+.pos{color:var(--lime)} .neg{color:var(--red)} .warn{color:var(--amber)}
+/* top bar */
+.top{height:60px;display:flex;align-items:center;gap:28px;padding:0 32px;border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0}
+.brand{display:flex;align-items:center;gap:8px;font:700 12px var(--mono);letter-spacing:.12em;color:var(--lime)}
+.brand i{display:inline-block;width:4px;background:var(--lime);border-radius:1px}
+.brand i:nth-child(1){height:6px;opacity:.45}.brand i:nth-child(2){height:10px;opacity:.7}.brand i:nth-child(3){height:14px}
+.nav{display:flex;gap:4px}
+.nav a{font:500 14px var(--sans);padding:8px 14px;border-radius:6px;color:var(--tx-3);text-decoration:none}
+.nav a.on{background:var(--s2);color:var(--tx);font-weight:700}
+.top .sp{flex:1}
+.btn{font:700 14px var(--sans);border-radius:6px;padding:9px 16px;border:1px solid var(--border);background:transparent;color:var(--tx)}
+.btn.pri{background:var(--lime);color:var(--on-lime);border-color:var(--lime)}
+.btn.sm{padding:6px 10px;font-size:12px}
+.avatar{width:32px;height:32px;border-radius:6px;background:var(--s2);display:grid;place-items:center;font:700 12px var(--mono)}
+/* page */
+.page{padding:28px 32px 48px}
+h1.pt{font:900 26px/1 var(--sans);text-transform:uppercase;letter-spacing:-.02em}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:20px 22px;min-width:0}
+.ct{font:800 13px/1.2 var(--sans);text-transform:uppercase;letter-spacing:.01em;margin-bottom:14px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ct a{font:500 12px var(--sans);text-transform:none;color:var(--tx-2);text-decoration:none}
+.g{display:grid;gap:16px}
+/* hero */
+.score{font-family:var(--mono);font-weight:700;letter-spacing:-.06em;line-height:.9;font-size:96px;white-space:nowrap}
+.score .cur{font-size:.26em;letter-spacing:0;color:var(--tx-2);margin-right:.25em;vertical-align:1.6em}
+.score .c{font-size:.34em;color:var(--tx-2);letter-spacing:-.02em}
+.tag{display:inline-block;font:700 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:4px 8px;border-radius:3px}
+.tag.ok{background:var(--lime);color:var(--on-lime)} .tag.w{background:var(--amber-fill);color:var(--tx)} .tag.r{background:var(--red-fill);color:var(--on-lime)}
+.sq{display:grid;grid-template-columns:repeat(31,1fr);gap:3px;margin:8px 0 6px}
+.sq b{aspect-ratio:1;border-radius:2px;background:var(--future)}
+.sq b.d{background:var(--done)} .sq b.o{background:var(--red-fill)} .sq b.t{background:var(--lime);outline:2px solid var(--lime);outline-offset:1px}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}
+.facts dt{font-size:12px;color:var(--tx-2)} .facts dd{font:600 15px var(--mono);margin-top:4px}
+/* tiles */
+.tiles{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tile{background:var(--s1);padding:14px 18px}
+.tile .v{font:700 22px/1.15 var(--mono);letter-spacing:-.03em;margin:6px 0 4px;white-space:nowrap}
+.tile .n{font:12px var(--mono);color:var(--tx-2)}
+/* equation */
+.eq{font-size:14px}
+.eq .r{display:grid;grid-template-columns:18px 1fr auto;padding:7px 0;border-bottom:1px dashed var(--line)}
+.eq .r.tot{border-bottom:1px solid var(--tx);font-weight:700}
+.eq .r .op{font-family:var(--mono);color:var(--tx-2)} .eq .r .v{font-family:var(--mono)}
+/* bars */
+.bars .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin-bottom:12px;font-size:13px}
+.bars .tr{grid-column:1/-1;height:6px;background:var(--future);border-radius:2px;overflow:hidden}
+.bars .tr i{display:block;height:100%;background:var(--lime)}
+.bars .tr i.w{background:var(--amber-fill)} .bars .tr i.r{background:var(--red-fill)}
+/* chart stub */
+.chart{position:relative;height:200px;border-bottom:1px solid var(--line)}
+.chart svg{width:100%;height:100%}
+.cols{display:flex;align-items:flex-end;gap:14px;height:170px;padding:0 6px;border-bottom:1px solid var(--line)}
+.cols div{flex:1;display:flex;flex-direction:column-reverse;max-width:56px;margin:0 auto}
+.cols span{display:block}
+.xl{display:flex;justify-content:space-around;font:11px var(--mono);color:var(--tx-2);margin-top:6px}
+/* lists */
+.li{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+.li:last-child{border-bottom:0}
+.ico{width:28px;height:28px;border-radius:6px;background:var(--s2);display:grid;place-items:center;font:700 11px var(--mono);color:var(--tx-3)}
+.li .s{font-size:12px;color:var(--tx-2);margin-top:2px}
+.amt{font:600 13px var(--mono);white-space:nowrap}
+/* table */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--tx-2);text-align:left;padding:8px 10px;border-bottom:1px solid var(--tx);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.r,th.r{text-align:right} td.num{font-family:var(--mono)}
+tr.sel td{background:var(--s2)}
+.chip{display:inline-block;font:600 11px var(--mono);padding:3px 7px;border-radius:3px;background:var(--s2);color:var(--tx-3)}
+.chip.c1{box-shadow:inset 3px 0 0 var(--n1)} .chip.c2{box-shadow:inset 3px 0 0 var(--n2)} .chip.c4{box-shadow:inset 3px 0 0 var(--n4)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:18px 0 16px}
+.tabs a{font:600 13px var(--sans);padding:10px 14px;color:var(--tx-2);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs a.on{color:var(--tx);border-color:var(--lime)}
+.tabs a .n{font:600 11px var(--mono);background:var(--amber-fill);color:var(--tx);border-radius:3px;padding:1px 5px;margin-left:6px}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.field label{font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--tx-2)}
+.inp{height:38px;border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:0 12px;display:flex;align-items:center;font-size:14px}
+.inp.big{height:56px;font:700 26px var(--mono);justify-content:flex-end}
+.note{font-size:13px;line-height:1.55;color:var(--tx-3);max-width:68ch}
+.side-nav a{display:block;padding:9px 12px;border-radius:6px;font:500 14px var(--sans);color:var(--tx-3);text-decoration:none}
+.side-nav a.on{background:var(--s1);color:var(--tx);font-weight:700;box-shadow:inset 3px 0 0 var(--lime)}
+.side-nav .grp{font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--tx-2);padding:16px 12px 6px}
+.wide-only{display:none}
+@media (min-width:1800px){.wide-only{display:block}.narrow-only{display:none}}
+.ann{position:fixed;right:16px;bottom:16px;background:var(--tx);color:var(--s1);font:600 12px var(--mono);padding:8px 12px;border-radius:6px;letter-spacing:.04em}
+</style></head><body><header class="top"><div class="brand"><span><i></i> <i></i> <i></i></span>SAFE-TO-SPEND</div>
+<nav class="nav"><a class="">Início</a><a class="">Lançamentos</a><a class="on">Orçamento</a><a class="">Ajustes</a></nav><div class="sp"></div><button class="btn pri">+ Gasto ▾</button><div class="avatar">B</div></header><main class="page">
+<div style="display:flex;align-items:center;gap:12px;margin-bottom:20px"><h1 class="pt">Orçamento</h1><div class="inp mono" style="margin-left:16px">‹ dezembro de 2026 ›</div><div style="flex:1"></div><button class="btn">Copiar mês passado</button><button class="btn pri">Salvar</button></div>
+<div class="g olay">
+<div class="g" style="align-content:start"><div class="card"><div class="ct">Plano do mês</div><div class="eq"><div class="r "><span class="op"></span><span>Renda</span><span class="v ">R$ 8.500,00</span></div><div class="r "><span class="op">−</span><span>Custos fixos</span><span class="v ">R$ 3.150,00</span></div><div class="r "><span class="op">−</span><span>Poupança</span><span class="v ">R$ 1.200,00</span></div><div class="r tot"><span class="op">=</span><span>Para gastar</span><span class="v ">R$ 4.150,00</span></div><div class="r "><span class="op">−</span><span>Já distribuído</span><span class="v ">R$ 3.750,00</span></div><div class="r tot"><span class="op">=</span><span>Sem destino</span><span class="v warn">R$ 400,00</span></div></div></div>
+<div class="card"><div class="ct">Custos fixos<a>Editar plano →</a></div><div class="li"><div class="ico">AL</div><div>Aluguel</div><span class="amt">R$ 2.800,00</span></div><div class="li"><div class="ico">LI</div><div>Luz e internet</div><span class="amt">R$ 350,00</span></div></div></div>
+<div class="card"><div class="ct">Limites por categoria<span class="faint mono">gasto / limite</span></div><div class="blist"><div class="brow"><span>Mercado</span><div class="inp num" style="height:32px;justify-content:flex-end">900,00</div><label class="faint"><input type="checkbox" > levar sobra</label><div class="tr"><i class="w" style="width:90%"></i></div><span class="amt ">R$ 812,40 <span class="faint">/ R$ 900,00</span></span></div><div class="brow"><span>Restaurantes</span><div class="inp num" style="height:32px;justify-content:flex-end">500,00</div><label class="faint"><input type="checkbox" > levar sobra</label><div class="tr"><i class="w" style="width:97%"></i></div><span class="amt ">R$ 486,20 <span class="faint">/ R$ 500,00</span></span></div><div class="brow"><span>Transporte</span><div class="inp num" style="height:32px;justify-content:flex-end">500,00</div><label class="faint"><input type="checkbox" > levar sobra</label><div class="tr"><i class="" style="width:62%"></i></div><span class="amt ">R$ 312,90 <span class="faint">/ R$ 500,00</span></span></div><div class="brow"><span>Farmácia</span><div class="inp num" style="height:32px;justify-content:flex-end">200,00</div><label class="faint"><input type="checkbox" > levar sobra</label><div class="tr"><i class="w" style="width:99%"></i></div><span class="amt ">R$ 198,00 <span class="faint">/ R$ 200,00</span></span></div><div class="brow"><span>Lazer</span><div class="inp num" style="height:32px;justify-content:flex-end">300,00</div><label class="faint"><input type="checkbox" checked> levar sobra</label><div class="tr"><i class="r" style="width:100%"></i></div><span class="amt neg">R$ 344,10 <span class="faint">/ R$ 300,00</span></span></div><div class="brow"><span>Casa</span><div class="inp num" style="height:32px;justify-content:flex-end">500,00</div><label class="faint"><input type="checkbox" > levar sobra</label><div class="tr"><i class="" style="width:31%"></i></div><span class="amt ">R$ 156,30 <span class="faint">/ R$ 500,00</span></span></div><div class="brow"><span>Assinaturas</span><div class="inp num" style="height:32px;justify-content:flex-end">120,00</div><label class="faint"><input type="checkbox" > levar sobra</label><div class="tr"><i class="" style="width:82%"></i></div><span class="amt ">R$ 98,70 <span class="faint">/ R$ 120,00</span></span></div><div class="brow"><span>Roupas</span><div class="inp num" style="height:32px;justify-content:flex-end">250,00</div><label class="faint"><input type="checkbox" > levar sobra</label><div class="tr"><i class="" style="width:0%"></i></div><span class="amt ">R$ 0,00 <span class="faint">/ R$ 250,00</span></span></div><div class="brow"><span>Presentes</span><div class="inp num" style="height:32px;justify-content:flex-end">300,00</div><label class="faint"><input type="checkbox" checked> levar sobra</label><div class="tr"><i class="" style="width:70%"></i></div><span class="amt ">R$ 210,00 <span class="faint">/ R$ 300,00</span></span></div><div class="brow"><span>Pets</span><div class="inp num" style="height:32px;justify-content:flex-end">180,00</div><label class="faint"><input type="checkbox" > levar sobra</label><div class="tr"><i class="" style="width:51%"></i></div><span class="amt ">R$ 92,60 <span class="faint">/ R$ 180,00</span></span></div><div class="brow"><span>Educação</span><div class="inp num" style="height:32px;justify-content:flex-end">0,00</div><label class="faint"><input type="checkbox" > levar sobra</label><div class="tr"><i class="" style="width:0%"></i></div><span class="amt ">R$ 0,00 <span class="faint">/ R$ 0,00</span></span></div><div class="brow"><span>Saúde</span><div class="inp num" style="height:32px;justify-content:flex-end">0,00</div><label class="faint"><input type="checkbox" > levar sobra</label><div class="tr"><i class="" style="width:0%"></i></div><span class="amt ">R$ 0,00 <span class="faint">/ R$ 0,00</span></span></div></div></div>
+<div class="g wide-only" style="align-content:start;gap:16px"><div class="tiles" style="grid-template-columns:repeat(1,1fr)"><div class="tile"><div class="k">Distribuído</div><div class="v ">R$ 3.750,00</div><div class="n">de R$ 4.150,00</div></div><div class="tile"><div class="k">Gasto</div><div class="v ">R$ 2.711,20</div><div class="n">65% do distribuído</div></div><div class="tile"><div class="k">Acima do limite</div><div class="v neg">1 categoria</div><div class="n">Lazer</div></div></div><div class="card"><div class="ct">Mês passado</div><div class="note">Novembro fechou com R$ 186,40 de sobra, que entrou em dezembro como “levar sobra” em Lazer e Presentes.</div></div></div>
+</div></main>
+<style>
+.olay{grid-template-columns:340px minmax(0,1fr);align-items:start}
+.blist .brow{display:grid;grid-template-columns:minmax(120px,1fr) 110px 110px minmax(160px,2fr) 210px;gap:14px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
+.blist .tr{height:6px;background:var(--future);border-radius:2px;overflow:hidden} .blist .tr i{display:block;height:100%;background:var(--lime)} .blist .tr i.w{background:var(--amber-fill)} .blist .tr i.r{background:var(--red-fill)}
+.blist{columns:1}
+@media (min-width:1800px){.olay{grid-template-columns:360px minmax(0,1fr) 320px}
+ .blist{display:grid;grid-template-columns:1fr 1fr;column-gap:32px}
+ .blist .brow{grid-template-columns:minmax(100px,1fr) 96px minmax(80px,1fr) 190px;} .blist .brow label{display:none}}
+</style><div class="ann">Orçamento · <span class="w1440">1440</span></div>
+<script>document.querySelector('.ann span').textContent = innerWidth + ' px';</script></body></html>

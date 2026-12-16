@@ -1,0 +1,135 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Início · Mensal</title><style>
+:root{
+  --bg:#ECE9E3;--s1:#F6F4F0;--s2:#E4E0D8;--line:#D5D0C6;--border:#8C867B;
+  --tx:#2A2B2E;--tx-3:#4A4945;--tx-2:#5C5B55;
+  --lime:#4F6B12;--on-lime:#F6F4F0;--done:#B7C38E;--future:#DDD8CE;
+  --amber:#7E5200;--amber-fill:#E3B15A;--red:#A03C30;--red-fill:#B34B3B;
+  --bar:#55544E;--n1:#2F5E8C;--n2:#6A4A9C;--n3:#8A5A00;--n4:#2E7A72;--n5:#6E6400;
+  --mono:"JetBrains Mono","SF Mono",ui-monospace,Menlo,monospace;
+  --sans:"Inter Tight","Inter",system-ui,-apple-system,"Helvetica Neue",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);color:var(--tx);background:var(--bg);-webkit-font-smoothing:antialiased;font-size:14px}
+.mono,.num{font-family:var(--mono);font-variant-numeric:tabular-nums slashed-zero}
+.k{font:600 11px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--tx-2)}
+.muted{color:var(--tx-2)} .faint{color:var(--tx-2);font-size:12px}
+.pos{color:var(--lime)} .neg{color:var(--red)} .warn{color:var(--amber)}
+/* top bar */
+.top{height:60px;display:flex;align-items:center;gap:28px;padding:0 32px;border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0}
+.brand{display:flex;align-items:center;gap:8px;font:700 12px var(--mono);letter-spacing:.12em;color:var(--lime)}
+.brand i{display:inline-block;width:4px;background:var(--lime);border-radius:1px}
+.brand i:nth-child(1){height:6px;opacity:.45}.brand i:nth-child(2){height:10px;opacity:.7}.brand i:nth-child(3){height:14px}
+.nav{display:flex;gap:4px}
+.nav a{font:500 14px var(--sans);padding:8px 14px;border-radius:6px;color:var(--tx-3);text-decoration:none}
+.nav a.on{background:var(--s2);color:var(--tx);font-weight:700}
+.top .sp{flex:1}
+.btn{font:700 14px var(--sans);border-radius:6px;padding:9px 16px;border:1px solid var(--border);background:transparent;color:var(--tx)}
+.btn.pri{background:var(--lime);color:var(--on-lime);border-color:var(--lime)}
+.btn.sm{padding:6px 10px;font-size:12px}
+.avatar{width:32px;height:32px;border-radius:6px;background:var(--s2);display:grid;place-items:center;font:700 12px var(--mono)}
+/* page */
+.page{padding:28px 32px 48px}
+h1.pt{font:900 26px/1 var(--sans);text-transform:uppercase;letter-spacing:-.02em}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:20px 22px;min-width:0}
+.ct{font:800 13px/1.2 var(--sans);text-transform:uppercase;letter-spacing:.01em;margin-bottom:14px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ct a{font:500 12px var(--sans);text-transform:none;color:var(--tx-2);text-decoration:none}
+.g{display:grid;gap:16px}
+/* hero */
+.score{font-family:var(--mono);font-weight:700;letter-spacing:-.06em;line-height:.9;font-size:96px;white-space:nowrap}
+.score .cur{font-size:.26em;letter-spacing:0;color:var(--tx-2);margin-right:.25em;vertical-align:1.6em}
+.score .c{font-size:.34em;color:var(--tx-2);letter-spacing:-.02em}
+.tag{display:inline-block;font:700 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:4px 8px;border-radius:3px}
+.tag.ok{background:var(--lime);color:var(--on-lime)} .tag.w{background:var(--amber-fill);color:var(--tx)} .tag.r{background:var(--red-fill);color:var(--on-lime)}
+.sq{display:grid;grid-template-columns:repeat(31,1fr);gap:3px;margin:8px 0 6px}
+.sq b{aspect-ratio:1;border-radius:2px;background:var(--future)}
+.sq b.d{background:var(--done)} .sq b.o{background:var(--red-fill)} .sq b.t{background:var(--lime);outline:2px solid var(--lime);outline-offset:1px}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}
+.facts dt{font-size:12px;color:var(--tx-2)} .facts dd{font:600 15px var(--mono);margin-top:4px}
+/* tiles */
+.tiles{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tile{background:var(--s1);padding:14px 18px}
+.tile .v{font:700 22px/1.15 var(--mono);letter-spacing:-.03em;margin:6px 0 4px;white-space:nowrap}
+.tile .n{font:12px var(--mono);color:var(--tx-2)}
+/* equation */
+.eq{font-size:14px}
+.eq .r{display:grid;grid-template-columns:18px 1fr auto;padding:7px 0;border-bottom:1px dashed var(--line)}
+.eq .r.tot{border-bottom:1px solid var(--tx);font-weight:700}
+.eq .r .op{font-family:var(--mono);color:var(--tx-2)} .eq .r .v{font-family:var(--mono)}
+/* bars */
+.bars .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin-bottom:12px;font-size:13px}
+.bars .tr{grid-column:1/-1;height:6px;background:var(--future);border-radius:2px;overflow:hidden}
+.bars .tr i{display:block;height:100%;background:var(--lime)}
+.bars .tr i.w{background:var(--amber-fill)} .bars .tr i.r{background:var(--red-fill)}
+/* chart stub */
+.chart{position:relative;height:200px;border-bottom:1px solid var(--line)}
+.chart svg{width:100%;height:100%}
+.cols{display:flex;align-items:flex-end;gap:14px;height:170px;padding:0 6px;border-bottom:1px solid var(--line)}
+.cols div{flex:1;display:flex;flex-direction:column-reverse;max-width:56px;margin:0 auto}
+.cols span{display:block}
+.xl{display:flex;justify-content:space-around;font:11px var(--mono);color:var(--tx-2);margin-top:6px}
+/* lists */
+.li{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+.li:last-child{border-bottom:0}
+.ico{width:28px;height:28px;border-radius:6px;background:var(--s2);display:grid;place-items:center;font:700 11px var(--mono);color:var(--tx-3)}
+.li .s{font-size:12px;color:var(--tx-2);margin-top:2px}
+.amt{font:600 13px var(--mono);white-space:nowrap}
+/* table */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--tx-2);text-align:left;padding:8px 10px;border-bottom:1px solid var(--tx);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.r,th.r{text-align:right} td.num{font-family:var(--mono)}
+tr.sel td{background:var(--s2)}
+.chip{display:inline-block;font:600 11px var(--mono);padding:3px 7px;border-radius:3px;background:var(--s2);color:var(--tx-3)}
+.chip.c1{box-shadow:inset 3px 0 0 var(--n1)} .chip.c2{box-shadow:inset 3px 0 0 var(--n2)} .chip.c4{box-shadow:inset 3px 0 0 var(--n4)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:18px 0 16px}
+.tabs a{font:600 13px var(--sans);padding:10px 14px;color:var(--tx-2);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs a.on{color:var(--tx);border-color:var(--lime)}
+.tabs a .n{font:600 11px var(--mono);background:var(--amber-fill);color:var(--tx);border-radius:3px;padding:1px 5px;margin-left:6px}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.field label{font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--tx-2)}
+.inp{height:38px;border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:0 12px;display:flex;align-items:center;font-size:14px}
+.inp.big{height:56px;font:700 26px var(--mono);justify-content:flex-end}
+.note{font-size:13px;line-height:1.55;color:var(--tx-3);max-width:68ch}
+.side-nav a{display:block;padding:9px 12px;border-radius:6px;font:500 14px var(--sans);color:var(--tx-3);text-decoration:none}
+.side-nav a.on{background:var(--s1);color:var(--tx);font-weight:700;box-shadow:inset 3px 0 0 var(--lime)}
+.side-nav .grp{font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--tx-2);padding:16px 12px 6px}
+.wide-only{display:none}
+@media (min-width:1800px){.wide-only{display:block}.narrow-only{display:none}}
+.ann{position:fixed;right:16px;bottom:16px;background:var(--tx);color:var(--s1);font:600 12px var(--mono);padding:8px 12px;border-radius:6px;letter-spacing:.04em}
+</style></head><body><header class="top"><div class="brand"><span><i></i> <i></i> <i></i></span>SAFE-TO-SPEND</div>
+<nav class="nav"><a class="on">Início</a><a class="">Lançamentos</a><a class="">Orçamento</a><a class="">Ajustes</a></nav><div class="sp"></div><button class="btn pri">+ Gasto ▾</button><div class="avatar">B</div></header><main class="page"><div class="g layout">
+<section class="hero-row g"><div class="card"><div class="faint">quarta-feira, 16 de dezembro</div>
+<div class="k" style="margin:14px 0 10px">Livre hoje</div>
+<div class="score"><span class="cur">R$</span>75<span class="c">,21</span></div>
+<div style="margin:14px 0 18px"><span class="tag ok">No ritmo</span></div>
+<div class="k">Dia 16 de 31 · faltam 16 dias</div><div class="sq"><b class="d"></b><b class="d"></b><b class="d"></b><b class="o"></b><b class="d"></b><b class="d"></b><b class="d"></b><b class="d"></b><b class="o"></b><b class="d"></b><b class="d"></b><b class="d"></b><b class="o"></b><b class="d"></b><b class="d"></b><b class="t"></b><b class=""></b><b class=""></b><b class=""></b><b class=""></b><b class=""></b><b class=""></b><b class=""></b><b class=""></b><b class=""></b><b class=""></b><b class=""></b><b class=""></b><b class=""></b><b class=""></b><b class=""></b></div>
+<div class="faint mono" style="display:flex;gap:16px"><span>■ dentro do plano</span><span class="neg">■ acima de R$ 133,87/dia</span></div>
+<dl class="facts"><div><dt>Ritmo por dia</dt><dd class="">R$ 133,87</dd></div><div><dt>Por semana</dt><dd class="">R$ 937,10</dd></div><div><dt>Resta no mês</dt><dd class="">R$ 1.203,30</dd></div></dl></div><div class="card"><div class="ct">Este mês × plano<span class="faint mono">— gasto  - - plano</span></div>
+<div class="chart"><svg viewBox="0 0 600 200" preserveAspectRatio="none">
+<line x1="0" y1="200" x2="600" y2="40" stroke="#5C5B55" stroke-dasharray="5 5"/>
+<line x1="0" y1="40" x2="600" y2="40" stroke="#8C867B" stroke-dasharray="2 4"/>
+<polyline points="0,190 20,182 40,178 60,178 80,174 100,171 120,164 140,152 160,148 180,138 200,126 220,122 240,110 260,102 280,99 300,96" fill="none" stroke="#4F6B12" stroke-width="2.5"/></svg></div>
+<div class="xl"><span>1</span><span>8</span><span>16</span><span>24</span><span>31</span></div></div><div class="card"><div class="ct">O dinheiro do mês</div><div class="eq"><div class="r "><span class="op"></span><span>Renda</span><span class="v ">R$ 8.500,00</span></div><div class="r "><span class="op">−</span><span>Custos fixos</span><span class="v ">R$ 3.150,00</span></div><div class="r "><span class="op">−</span><span>Poupança</span><span class="v ">R$ 1.200,00</span></div><div class="r tot"><span class="op">=</span><span>Para gastar no mês</span><span class="v ">R$ 4.150,00</span></div><div class="r "><span class="op">−</span><span>Gasto até agora</span><span class="v ">R$ 2.946,70</span></div><div class="r tot"><span class="op">=</span><span>Sobra</span><span class="v pos">R$ 1.203,30</span></div></div></div></section>
+<section class="main g"><div class="tiles" style="grid-template-columns:repeat(4,1fr)"><div class="tile"><div class="k">Para gastar no mês</div><div class="v ">R$ 4.150,00</div><div class="n">depois de fixos e poupança</div></div><div class="tile"><div class="k">Gasto no mês</div><div class="v ">R$ 2.946,70</div><div class="n">sem fixos</div></div><div class="tile"><div class="k">Resta no mês</div><div class="v pos">R$ 1.203,30</div><div class="n">faltam 16 dias</div></div><div class="tile"><div class="k">Patrimônio</div><div class="v ">R$ 18.640,22</div><div class="n">todas as contas</div></div></div><div class="g two"><div class="card"><div class="ct">Orçamento · dez.<a>Editar →</a></div><div class="bars"><div class="row"><span>Mercado</span><span class="amt ">R$ 812,40 <span class="faint">/ R$ 900,00</span></span><div class="tr"><i class="" style="width:90%"></i></div></div><div class="row"><span>Restaurantes</span><span class="amt ">R$ 486,20 <span class="faint">/ R$ 500,00</span></span><div class="tr"><i class="w" style="width:97%"></i></div></div><div class="row"><span>Transporte</span><span class="amt ">R$ 312,90 <span class="faint">/ R$ 500,00</span></span><div class="tr"><i class="" style="width:62%"></i></div></div><div class="row"><span>Farmácia</span><span class="amt ">R$ 198,00 <span class="faint">/ R$ 200,00</span></span><div class="tr"><i class="w" style="width:99%"></i></div></div><div class="row"><span>Lazer</span><span class="amt neg">R$ 344,10 <span class="faint">/ R$ 300,00</span></span><div class="tr"><i class="r" style="width:100%"></i></div></div><div class="row"><span>Casa</span><span class="amt ">R$ 156,30 <span class="faint">/ R$ 500,00</span></span><div class="tr"><i class="" style="width:31%"></i></div></div></div></div><div class="card"><div class="ct">Gastos por mês<a>Lançamentos →</a></div><div class="cols"><div><span style="height:60px;background:var(--n1)"></span><span style="height:20px;background:var(--n2)"></span><span style="height:10px;background:var(--n4)"></span></div><div><span style="height:90px;background:var(--n1)"></span><span style="height:24px;background:var(--n2)"></span><span style="height:8px;background:var(--n4)"></span></div><div><span style="height:104px;background:var(--n1)"></span><span style="height:16px;background:var(--n2)"></span><span style="height:18px;background:var(--n4)"></span></div><div><span style="height:80px;background:var(--n1)"></span><span style="height:30px;background:var(--n2)"></span><span style="height:6px;background:var(--n4)"></span></div><div><span style="height:96px;background:var(--n1)"></span><span style="height:22px;background:var(--n2)"></span><span style="height:12px;background:var(--n4)"></span></div><div><span style="height:58px;background:var(--n1)"></span><span style="height:18px;background:var(--n2)"></span><span style="height:8px;background:var(--n4)"></span></div></div><div class="xl"><span>jul</span><span>ago</span><span>set</span><span>out</span><span>nov</span><span>dez</span></div></div></div><div class="g two"><div class="card"><div class="ct">Poupança</div><div class="mono" style="font:700 28px var(--mono)">R$ 0,00</div><div class="faint" style="margin:4px 0 12px">de R$ 1.200,00 planejados · <span class="tag w">pendente</span></div><button class="btn pri" style="width:100%">Guardar R$ 1.200,00 agora</button></div><div class="card"><div class="ct">Dinheiro<a>Contas →</a></div><div class="li"><div class="ico">NU</div><div>Nubank<div class="s">conta corrente</div></div><span class="amt">R$ 6.412,10</span></div><div class="li"><div class="ico">IT</div><div>Itaú<div class="s">conta corrente</div></div><span class="amt">R$ 3.986,02</span></div><div class="li"><div class="ico">RS</div><div>Reserva<div class="s">investimento</div></div><span class="amt">R$ 8.242,10</span></div><div class="faint" style="margin-top:8px">Câmbio este ano: R$ 0,00 · tudo em BRL</div></div></div></section>
+<aside class="rail g"><div class="card"><div class="ct">Atenção</div><div class="li"><div class="ico">!</div><div>4 lançamentos para revisar<div class="s">Lançamentos → Para revisar</div></div><span class="amt "></span></div><div class="li"><div class="ico">NU</div><div>Fatura Nubank<div class="s">vence 20 de dez. · em 4 dias</div></div><span class="amt ">R$ 1.284,90</span></div><div class="li"><div class="ico">MA</div><div>Marina te deve<div class="s">acerte em Lançamentos → Pessoas</div></div><span class="amt pos">R$ 390,00</span></div><div class="li"><div class="ico">LZ</div><div>Lazer passou do limite<div class="s">R$ 344,10 de R$ 300,00</div></div><span class="amt neg">+R$ 44,10</span></div></div><div class="narrow-only"><div class="card"><div class="ct">Novo lançamento</div>
+<div class="inp big">0,00</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 12px"><button class="btn">Gasto</button><button class="btn" style="border-color:var(--line)">Entrada</button></div>
+<div class="field"><label>Onde</label><div class="inp muted">ex.: Padaria Real</div></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div class="field"><label>Conta</label><div class="inp">Nubank</div></div><div class="field"><label>Categoria</label><div class="inp">Mercado</div></div></div>
+<button class="btn pri" style="width:100%">Salvar</button></div></div><div class="wide-only g" style="gap:16px"><div class="card"><div class="ct">Novo lançamento</div>
+<div class="inp big">0,00</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 12px"><button class="btn">Gasto</button><button class="btn" style="border-color:var(--line)">Entrada</button></div>
+<div class="field"><label>Onde</label><div class="inp muted">ex.: Padaria Real</div></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div class="field"><label>Conta</label><div class="inp">Nubank</div></div><div class="field"><label>Categoria</label><div class="inp">Mercado</div></div></div>
+<button class="btn pri" style="width:100%">Salvar</button></div><div class="card"><div class="ct">Últimos lançamentos<a>Ver todos →</a></div><div class="li"><div class="ico">PA</div><div>Padaria Real<div class="s">16/12 · Mercado</div></div><span class="amt ">−R$ 23,40</span></div><div class="li"><div class="ico">UB</div><div>Uber<div class="s">16/12 · Transporte</div></div><span class="amt ">−R$ 18,90</span></div><div class="li"><div class="ico">IF</div><div>iFood<div class="s">15/12 · Restaurantes</div></div><span class="amt ">−R$ 64,50</span></div><div class="li"><div class="ico">DR</div><div>Drogasil<div class="s">15/12 · Farmácia</div></div><span class="amt ">−R$ 42,10</span></div><div class="li"><div class="ico">PÃ</div><div>Pão de Açúcar<div class="s">14/12 · Mercado</div></div><span class="amt ">−R$ 212,30</span></div><div class="li"><div class="ico">SA</div><div>Salário<div class="s">14/12 · Renda</div></div><span class="amt pos">+R$ 8.500,00</span></div></div></div></aside>
+</div></main>
+<style>
+.layout{grid-template-columns:minmax(0,1fr) 340px;grid-template-areas:"hero hero" "main rail"}
+.hero-row{grid-area:hero;grid-template-columns:minmax(440px,1.1fr) minmax(0,1fr) 340px}
+.main{grid-area:main;align-content:start} .rail{grid-area:rail;align-content:start}
+.two{grid-template-columns:1fr 1fr}
+@media (min-width:1800px){
+ .layout{grid-template-columns:minmax(0,1fr) 380px;grid-template-areas:"hero rail" "main rail"}
+ .hero-row{grid-template-columns:minmax(480px,1fr) minmax(0,1.1fr) 360px}
+ .main .two{grid-template-columns:1fr 1fr}
+}
+</style><div class="ann">Início · Mensal · <span class="w1440">1440</span></div>
+<script>document.querySelector('.ann span').textContent = innerWidth + ' px';</script></body></html>
