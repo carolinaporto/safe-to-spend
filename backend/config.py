@@ -61,6 +61,19 @@ class Settings(BaseSettings):
     # Circuit breaker: if failures across ALL IPs exceed this in the window,
     # lock the login endpoint entirely (mitigates a distributed spray).
     login_global_max_failures: int = 60
+    # Per-email lockout on top of the per-IP one (phase M2): slows a spray
+    # against one account from many IPs. Applies to any email typed, known or
+    # not, so it doesn't reveal who has an account.
+    login_email_max_failures: int = 10
+    # Failed invite / reset-link lookups per IP before that IP is locked out
+    # of the link endpoints for the window.
+    token_max_failures: int = 10
+
+    # Account links (phase M2).
+    password_min_length: int = 10
+    invite_default_days: int = 7
+    invite_max_days: int = 30
+    reset_link_hours: int = 24
 
     @field_validator("jwt_secret")
     @classmethod
