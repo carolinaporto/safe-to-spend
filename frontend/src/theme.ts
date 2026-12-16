@@ -300,6 +300,8 @@ const shared = {
     sm: "37.5em", // ~600px — collapse multi-column forms
     md: "48em", //   ~768px — switch to the mobile nav
     lg: "64em", //   ~1024px — collapse the dashboard side column
+    xl: "90em", //   ~1440px — wide: side panels next to the main column
+    xxl: "120em", // ~1920px — very wide: a third, fixed column
   },
 
   transition: {
