@@ -22,7 +22,7 @@ import {
 } from "../components/ui";
 import { ReviewQueue } from "../components/ReviewQueue";
 import { ApiError } from "../lib/api";
-import { formatDate, formatMoney } from "../lib/format";
+import { formatDate, formatMoney, getBaseCurrency } from "../lib/format";
 import {
   useAccounts,
   useCategories,
@@ -234,7 +234,7 @@ export function Import() {
                   <Th>Merchant</Th>
                   <Th>Category</Th>
                   <Th $align="right">Amount</Th>
-                  <Th $align="right">USD</Th>
+                  <Th $align="right">{getBaseCurrency()}</Th>
                 </tr>
               </thead>
               <tbody>
@@ -300,7 +300,7 @@ export function Import() {
                         {formatMoney(r.amount, r.currency)}
                       </Td>
                       <Td $align="right">
-                        {formatMoney(r.amount_usd, "USD")}
+                        {formatMoney(r.amount_usd)}
                       </Td>
                     </tr>
                   );

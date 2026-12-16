@@ -18,11 +18,15 @@ import type {
   IncomeSummary,
   MerchantRule,
   MonthBudget,
+  MonthlySummary,
   MonthPace,
   MonthSummary,
+  MovedToSavings,
   Person,
   PersonBalance,
+  Plan,
   PlanConfig,
+  PlanUpdate,
   Projection,
   RecurringRule,
   ReviewQueue,
@@ -320,8 +324,90 @@ export function useSavePlanConfig() {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["plan-config"] });
+      qc.invalidateQueries({ queryKey: ["plan"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
+  });
+}
+
+// -------------------------------------------------------------- the plan
+// Base currency, budget mode and its numbers (docs/MULTIUSER.md, M3).
+
+export function usePlan() {
+  return useQuery({
+    queryKey: ["plan"],
+    queryFn: () => api<Plan>("/api/plan"),
+  });
+}
+
+function invalidatePlan(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ["plan"] });
+  qc.invalidateQueries({ queryKey: ["plan-config"] });
+  qc.invalidateQueries({ queryKey: ["plan-month"] });
+  qc.invalidateQueries({ queryKey: ["categories"] });
+  invalidateLedger(qc);
+}
+
+export function useSavePlan() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: PlanUpdate) =>
+      api<Plan>("/api/plan", { method: "PUT", body: JSON.stringify(body) }),
+    onSuccess: (plan) => {
+      qc.setQueryData(["plan"], plan);
+      invalidatePlan(qc);
+    },
+  });
+}
+
+/** The monthly mode's month, past months and savings. Only fetched in the
+ *  monthly mode (the endpoint answers 409 otherwise). */
+export function useMonthlySummary(enabled: boolean) {
+  return useQuery({
+    queryKey: ["plan-month"],
+    queryFn: () => api<MonthlySummary>("/api/plan/month"),
+    enabled,
+  });
+}
+
+export function useRecordSavings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { from_account_id: number; month?: string }) =>
+      api<MovedToSavings>("/api/plan/savings", {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => invalidatePlan(qc),
+  });
+}
+
+export function useSweepLeftover() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { from_account_id: number; month: string }) =>
+      api<MovedToSavings>("/api/plan/sweep", {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => invalidatePlan(qc),
+  });
+}
+
+export function useAddToPot() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: {
+      account_id: number;
+      amount: string;
+      date?: string;
+      description?: string;
+    }) =>
+      api<Transaction>("/api/plan/pot-additions", {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => invalidatePlan(qc),
   });
 }
 

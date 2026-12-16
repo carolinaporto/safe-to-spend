@@ -150,15 +150,15 @@ export function People() {
                 <strong>{nameById.get(b.person_id) ?? b.name}</strong>
                 <NetValue $tone={t}>
                   {t === "outflow"
-                    ? `You owe ${formatMoney(b.i_owe_usd, "USD")}`
+                    ? `You owe ${formatMoney(b.i_owe_usd)}`
                     : t === "inflow"
-                      ? `Owes you ${formatMoney(b.owed_to_me_usd, "USD")}`
+                      ? `Owes you ${formatMoney(b.owed_to_me_usd)}`
                       : "Settled"}
                 </NetValue>
                 {t !== "muted" && (
                   <Muted>
-                    owed to you {formatMoney(b.owed_to_me_usd, "USD")} · you owe{" "}
-                    {formatMoney(b.i_owe_usd, "USD")}
+                    owed to you {formatMoney(b.owed_to_me_usd)} · you owe{" "}
+                    {formatMoney(b.i_owe_usd)}
                   </Muted>
                 )}
                 {!meta.demo_mode && t !== "muted" && (

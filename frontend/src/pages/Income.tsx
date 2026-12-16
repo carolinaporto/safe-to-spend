@@ -75,23 +75,23 @@ export function Income() {
       <StatGrid>
         <Stat>
           <StatLabel>Funding received</StatLabel>
-          <StatValue>{formatMoney(s.total_funding_usd, "USD")}</StatValue>
+          <StatValue>{formatMoney(s.total_funding_usd)}</StatValue>
           <Muted>{formatMoney(s.total_funding_brl, "BRL")} in BRL terms</Muted>
         </Stat>
         <Stat>
           <StatLabel>Converted to USD</StatLabel>
-          <StatValue>{formatMoney(s.converted_usd, "USD")}</StatValue>
+          <StatValue>{formatMoney(s.converted_usd)}</StatValue>
           <Muted>from {formatMoney(s.converted_brl, "BRL")}</Muted>
         </Stat>
         <Stat>
           <StatLabel>Still in BRL</StatLabel>
           <StatValue>{formatMoney(s.still_in_brl, "BRL")}</StatValue>
-          <Muted>≈ {formatMoney(s.still_in_brl_usd, "USD")}</Muted>
+          <Muted>≈ {formatMoney(s.still_in_brl_usd)}</Muted>
         </Stat>
         <Stat>
           <StatLabel>Cumulative FX cost</StatLabel>
           <StatValue $tone="warning">
-            {formatMoney(s.cumulative_fx_cost_usd, "USD")}
+            {formatMoney(s.cumulative_fx_cost_usd)}
           </StatValue>
           <Muted>lost to spread &amp; fees converting BRL → USD</Muted>
         </Stat>
@@ -155,7 +155,7 @@ export function Income() {
                     <Td $align="right">
                       {formatMoney(e.amount, e.currency)}
                     </Td>
-                    <Td $align="right">{formatMoney(e.amount_usd, "USD")}</Td>
+                    <Td $align="right">{formatMoney(e.amount_usd)}</Td>
                   </tr>
                 ))}
               </tbody>

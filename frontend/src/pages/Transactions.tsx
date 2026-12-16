@@ -36,7 +36,7 @@ import {
   Th,
 } from "../components/ui";
 import { ApiError, getToken } from "../lib/api";
-import { formatDate, formatMoney } from "../lib/format";
+import { formatDate, formatMoney, getBaseCurrency } from "../lib/format";
 import { useMeta } from "../lib/meta";
 import {
   filtersToParams,
@@ -447,10 +447,10 @@ export function Transactions() {
         },
       }),
       column.accessor("amount_usd", {
-        header: "USD",
+        header: getBaseCurrency(),
         cell: ({ row }) => (
           <Amount $in={row.original.direction === "in"}>
-            {formatMoney(row.original.amount_usd, "USD")}
+            {formatMoney(row.original.amount_usd)}
           </Amount>
         ),
       }),

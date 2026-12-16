@@ -11,7 +11,7 @@ import {
   useCreateTransaction,
   usePeople,
 } from "../lib/queries";
-import { formatMoney } from "../lib/format";
+import { formatMoney, getBaseCurrency } from "../lib/format";
 import { DecimalInput, normalizeDecimalInput } from "./DecimalInput";
 import {
   Button,
@@ -133,7 +133,7 @@ export function AddTransactionForm() {
     resolver: zodResolver(schema),
     defaultValues: {
       amount: "",
-      currency: "USD",
+      currency: getBaseCurrency() as "USD" | "BRL",
       account_id: 0,
       kind: "expense",
       merchant: "",
@@ -344,7 +344,7 @@ export function AddTransactionForm() {
             <SplitHead>
               <span>
                 You’ll owe {personName.get(ownerId) ?? "the owner"} the full{" "}
-                {formatMoney(String(amountNum || 0), "USD")}. Who splits it?
+                {formatMoney(String(amountNum || 0))}. Who splits it?
               </span>
               {Object.keys(splitWith).length > 0 && (
                 <LinkButton type="button" onClick={splitEvenly}>
@@ -382,7 +382,7 @@ export function AddTransactionForm() {
               );
             })}
             <MyShare $bad={myShare < -0.001}>
-              Your share: {formatMoney(myShare.toFixed(2), "USD")}
+              Your share: {formatMoney(myShare.toFixed(2))}
             </MyShare>
           </SplitBox>
         )}
