@@ -14,6 +14,9 @@ import { queryClient } from "../lib/queryClient";
 interface AuthState {
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
+  /** Start (or continue) a session with a token the API just issued:
+   *  after sign-up, a password reset or a password change. */
+  signInWithToken: (token: string) => void;
   logout: () => void;
 }
 
@@ -39,6 +42,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setTokenState(res.access_token);
   }, []);
 
+  const signInWithToken = useCallback((newToken: string) => {
+    forgetCachedData();
+    setToken(newToken);
+    setTokenState(newToken);
+  }, []);
+
   const logout = useCallback(() => {
     forgetCachedData();
     setToken(null);
@@ -56,8 +65,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthState>(
-    () => ({ isAuthenticated: Boolean(token), login, logout }),
-    [token, login, logout],
+    () => ({ isAuthenticated: Boolean(token), login, signInWithToken, logout }),
+    [token, login, signInWithToken, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
