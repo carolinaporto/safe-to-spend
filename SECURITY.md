@@ -1,13 +1,15 @@
 # Security
 
-A single-user personal-finance app. The whole threat model is: **nobody but
-the owner should ever see the numbers.**
+A personal-finance app for a few invited people. The whole threat model is:
+**nobody but the person whose numbers they are should ever see them** —
+not strangers, and not the other users.
 
 ## What protects the data
 
 | Layer | Where |
 |---|---|
-| Single-user auth — bcrypt password hash, no password stored | `backend/security.py`, `backend/routers/auth.py` |
+| Email + password login — bcrypt hashes in `users`, no password stored; unknown emails cost the same as wrong passwords | `backend/security.py`, `backend/routers/auth.py` |
+| Per-user isolation — every ledger row has a `user_id`; the session adds it to every query and checks every write and foreign key; another user's id answers 404 | `backend/tenancy.py`, `tests/test_isolation.py` |
 | Every `/api/*` data route requires a valid JWT; cron routes require `CRON_SECRET` | router `dependencies=[...]` |
 | JWT: HS256, 48 h lifetime, `iss` / `aud` / `ver` all verified; bump `TOKEN_VERSION` to revoke every token | `backend/security.py` |
 | Login brute-force throttle — per-IP lockout + a global circuit breaker, DB-backed | `backend/services/login_throttle.py` |
@@ -41,7 +43,7 @@ Set these on the Vercel project (Environment Variables):
 
 - **JWT possibly stolen** (shared device, XSS): change `TOKEN_VERSION` → redeploy. Every existing token is now rejected; you log in again.
 - **`JWT_SECRET` leaked**: rotate it → redeploy (also invalidates all tokens).
-- **Password leaked**: regenerate `APP_PASSWORD_HASH` with a new passphrase → redeploy.
+- **A user's password leaked**: set a new hash on her `users` row and bump her `token_version` (signs her out everywhere). Phase M2 adds a screen for this.
 - **`DATABASE_URL` leaked**: rotate it in Neon immediately.
 
 ## Local data safety

@@ -104,3 +104,31 @@ the Neon URL (same command as step 1) — Vercel does not migrate on deploy.
 
 See `SECURITY.md` → "If something leaks". Fastest kill switch for a stolen
 token: set `TOKEN_VERSION=2` in Vercel env and redeploy.
+
+## Going multi-user (M1, one time)
+
+The multi-user code needs the `users` table and a `user_id` on every ledger
+table. The migration is split so production never runs code against a
+schema it doesn't expect:
+
+1. **Before merging** the M1 PR, run step 1 against Neon. It adds the tables
+   and columns (nullable), creates your user and files every existing row
+   under it. The code still in production ignores the new columns.
+
+   ```bash
+   OWNER_EMAIL=you@example.com \
+   DATABASE_URL='<Neon pooled URL>' \
+   .venv/bin/alembic upgrade d7f3a1c2e9b4
+   ```
+
+   `APP_PASSWORD_HASH` comes from `.env` if not given, so your password stays
+   the same. From now on you log in with that email.
+2. Merge the PR; wait for Vercel to deploy; log in with email + password.
+3. Run step 2 (makes `user_id` mandatory):
+
+   ```bash
+   DATABASE_URL='<Neon pooled URL>' .venv/bin/alembic upgrade head
+   ```
+
+Add `OWNER_EMAIL` to the Vercel env vars as well (only read when the users
+table is empty, but keeps the config complete).

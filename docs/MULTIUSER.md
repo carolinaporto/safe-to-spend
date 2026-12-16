@@ -1,6 +1,6 @@
 # Multi-user — plan
 
-Status: **proposed, 2026-12-16.** Supersedes the "single-user, never
+Status: **M0 shipped; M1 built (branch `feat/multi-user-m1`), 2026-12-16.** Supersedes the "single-user, never
 multi-user" rule in `PLAN.md` §1/Phase 0 and `DEMO.md`.
 
 ## Why
