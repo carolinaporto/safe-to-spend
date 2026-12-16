@@ -9,7 +9,8 @@ import {
   SavingsCard,
 } from "../../components/plan/PlanCards";
 import { useToast } from "../../components/Toast";
-import { ApiError } from "../../lib/api";
+import { t } from "../../i18n";
+import { errorMessage } from "../../i18n/errors";
 import { formatMoney } from "../../lib/format";
 import {
   useAccounts,
@@ -19,9 +20,6 @@ import {
   useSweepLeftover,
 } from "../../lib/queries";
 import type { DashboardOverview } from "../../lib/types";
-
-const message = (err: unknown) =>
-  err instanceof ApiError ? err.message : "Something went wrong";
 
 export function MonthlyCards() {
   const summary = useMonthlySummary(true);
@@ -47,9 +45,13 @@ export function MonthlyCards() {
     setError(null);
     try {
       const moved = await action();
-      toast.success(`Moved ${formatMoney(moved.amount_in, moved.currency_in)} to savings`);
+      toast.success(
+        t("planCards.savings.moved", {
+          amount: formatMoney(moved.amount_in, moved.currency_in),
+        }),
+      );
     } catch (err) {
-      setError(message(err));
+      setError(errorMessage(err));
     }
   }
 
@@ -92,10 +94,10 @@ export function PotCard({ o }: { o: DashboardOverview }) {
         setError(null);
         try {
           await add.mutateAsync(body);
-          toast.success("Added to the pot");
+          toast.success(t("planCards.pot.added_toast"));
           return true;
         } catch (err) {
-          setError(message(err));
+          setError(errorMessage(err));
           return false;
         }
       }}

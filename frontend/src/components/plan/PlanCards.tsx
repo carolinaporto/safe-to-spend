@@ -1,12 +1,19 @@
 // Presentational cards for Home, one per budget mode. Data and actions come
-// in through props (see pages/home/usePlanCards).
+// in through props (see pages/home/PlanCards).
 
 import { useState } from "react";
 import styled from "styled-components";
 
-import { formatMoney, formatShortDate, shortMonth } from "../../lib/format";
+import { useT } from "../../i18n";
+import {
+  decimalSeparator,
+  formatMoney,
+  formatMonth,
+  formatShortDate,
+} from "../../lib/format";
 import type { Account, BudgetMonth, MonthlySummary } from "../../lib/types";
 import { DecimalInput } from "../DecimalInput";
+import { EquationList, StatusTag, type EquationLine } from "../placar";
 import {
   Button,
   Card,
@@ -18,38 +25,34 @@ import {
   FormGrid,
   Input,
   Muted,
+  Num,
   Row,
   Select,
   Stack,
 } from "../ui";
 
 const neg = (v: string) => v.trim().startsWith("-");
+const abs = (v: string) => v.replace("-", "");
 
 const Lines = styled.dl`
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: ${({ theme }) => `${theme.space.xs} ${theme.space.md}`};
   font-size: ${({ theme }) => theme.fontSize.sm};
-  font-variant-numeric: tabular-nums;
 
   dt {
     color: ${({ theme }) => theme.color.textMuted};
+    font-family: ${({ theme }) => theme.font.mono};
+    font-size: ${({ theme }) => theme.fontSize.xs};
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
   }
 
   dd {
     text-align: right;
+    font-family: ${({ theme }) => theme.font.mono};
+    font-variant-numeric: tabular-nums;
   }
-`;
-
-const TotalLine = styled.dd<{ $negative?: boolean }>`
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
-  color: ${({ theme, $negative }) =>
-    $negative ? theme.color.danger : theme.color.text};
-`;
-
-const Rule = styled.div`
-  grid-column: 1 / -1;
-  border-top: 1px solid ${({ theme }) => theme.color.borderSoft};
 `;
 
 const Action = styled.div`
@@ -58,8 +61,15 @@ const Action = styled.div`
   gap: ${({ theme }) => theme.space.sm};
   padding: ${({ theme }) => theme.space.md};
   border-radius: ${({ theme }) => theme.radius.md};
-  background: ${({ theme }) => theme.color.bg};
-  border: 1px solid ${({ theme }) => theme.color.borderSoft};
+  background: ${({ theme }) => theme.color.surfaceRaised};
+`;
+
+const ActionHead = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.space.sm};
 `;
 
 const Note = styled.p`
@@ -68,67 +78,74 @@ const Note = styled.p`
   font-size: ${({ theme }) => theme.fontSize.sm};
 `;
 
-const Big = styled.span`
-  font-size: ${({ theme }) => theme.fontSize.xl};
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
-  font-variant-numeric: tabular-nums;
+const Big = styled(Num)`
+  display: block;
+  font-size: ${({ theme }) => theme.fontSize.xxl};
+  font-weight: ${({ theme }) => theme.fontWeight.black};
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+`;
+
+const FullButton = styled(Button)`
+  @media (max-width: ${({ theme }) => theme.bp.sm}) {
+    width: 100%;
+  }
 `;
 
 /* --------------------------------------------------------- the month (G) */
 
 export function MonthBreakdown({ month }: { month: BudgetMonth }) {
+  const t = useT();
   const carried = month.carry_in !== "0.00";
+  const lines: EquationLine[] = [
+    { op: "", label: t("planCards.month.income"), value: month.income },
+    { op: "−", label: t("planCards.month.fixed"), value: month.fixed_costs },
+    { op: "−", label: t("planCards.month.savings"), value: month.savings },
+    ...(carried
+      ? [
+          {
+            op: neg(month.carry_in) ? ("−" as const) : ("+" as const),
+            label: neg(month.carry_in)
+              ? t("planCards.month.overspentLast")
+              : t("planCards.month.leftFromLast"),
+            value: abs(month.carry_in),
+          },
+        ]
+      : []),
+    {
+      op: "=",
+      label: t("planCards.month.toSpend"),
+      value: month.spendable,
+      tone: neg(month.spendable) ? "danger" : "neutral",
+    },
+    { op: "−", label: t("planCards.month.spent"), value: month.spent },
+    {
+      op: "=",
+      label: t("planCards.month.left"),
+      value: month.leftover,
+      tone: neg(month.leftover) ? "danger" : "success",
+    },
+  ];
   return (
     <Card>
       <CardHead>
-        <CardTitle>This month's money</CardTitle>
+        <CardTitle>{t("planCards.month.title")}</CardTitle>
       </CardHead>
-      <Lines>
-        <dt>Income</dt>
-        <dd>{formatMoney(month.income)}</dd>
-        <dt>Fixed costs</dt>
-        <dd>− {formatMoney(month.fixed_costs)}</dd>
-        <dt>Savings</dt>
-        <dd>− {formatMoney(month.savings)}</dd>
-        {carried && (
-          <>
-            <dt>{neg(month.carry_in) ? "Overspent last month" : "Left from last month"}</dt>
-            <dd>
-              {neg(month.carry_in) ? "− " : "+ "}
-              {formatMoney(month.carry_in.replace("-", ""))}
-            </dd>
-          </>
-        )}
-        <Rule />
-        <dt>To spend this month</dt>
-        <TotalLine $negative={neg(month.spendable)}>
-          {formatMoney(month.spendable)}
-        </TotalLine>
-        <dt>Spent so far</dt>
-        <dd>− {formatMoney(month.spent)}</dd>
-        <dt>Left</dt>
-        <TotalLine $negative={neg(month.leftover)}>
-          {formatMoney(month.leftover)}
-        </TotalLine>
-      </Lines>
+      <EquationList lines={lines} />
       {month.started_mid_month_on && (
         <Note>
-          You started on {formatShortDate(month.started_mid_month_on)}, mid-month.
-          This month still counts in full: anything you spent before then isn't
-          recorded, so the daily pace may look generous. From next month on,
-          the numbers are exact.
+          {t("planCards.month.midMonth", {
+            date: formatShortDate(month.started_mid_month_on),
+          })}
         </Note>
       )}
       {(neg(month.base_spendable) || month.base_spendable === "0.00") && (
-        <ErrorText>
-          Fixed costs and savings take all of your income: there's nothing left
-          to spend. Review your plan in Settings.
-        </ErrorText>
+        <ErrorText>{t("planCards.month.nothingLeft")}</ErrorText>
       )}
       <Note>
         {month.leftover_rule === "rollover"
-          ? "What's left at the end of the month rolls over into next month."
-          : "What's left at the end of the month goes to savings."}
+          ? t("planCards.month.rollover")
+          : t("planCards.month.sweep")}
       </Note>
     </Card>
   );
@@ -145,10 +162,15 @@ function AccountPicker({
   value: string;
   onChange: (v: string) => void;
 }) {
+  const t = useT();
   return (
     <Field>
-      <FieldLabel>From</FieldLabel>
-      <Select value={value} onChange={(e) => onChange(e.target.value)}>
+      <FieldLabel htmlFor="savings-from">{t("planCards.savings.from")}</FieldLabel>
+      <Select
+        id="savings-from"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
         {accounts.map((a) => (
           <option key={a.id} value={String(a.id)}>
             {a.name} ({a.currency})
@@ -177,6 +199,7 @@ export function SavingsCard({
   busy: boolean;
   error: string | null;
 }) {
+  const t = useT();
   const [from, setFrom] = useState(
     sourceAccounts[0] ? String(sourceAccounts[0].id) : "",
   );
@@ -189,13 +212,15 @@ export function SavingsCard({
   return (
     <Card>
       <CardHead>
-        <CardTitle>Savings</CardTitle>
+        <CardTitle>{t("planCards.savings.title")}</CardTitle>
       </CardHead>
       <Stack $gap="md">
         <div>
           <Big>{formatMoney(summary.total_saved)}</Big>
           <Muted as="p">
-            saved{savingsAccountName ? ` in ${savingsAccountName}` : ""}
+            {savingsAccountName
+              ? t("planCards.savings.savedIn", { account: savingsAccountName })
+              : t("planCards.savings.saved")}
           </Muted>
         </div>
 
@@ -205,42 +230,55 @@ export function SavingsCard({
 
         {needsSavings && (
           <Action>
-            <span>
-              This month's savings: {formatMoney(current.savings)} not moved yet.
-            </span>
+            <ActionHead>
+              <span>
+                {t("planCards.savings.notMoved", {
+                  amount: formatMoney(current.savings),
+                })}
+              </span>
+              <StatusTag tone="warning">{t("planCards.savings.pending")}</StatusTag>
+            </ActionHead>
             {sourceAccounts.length > 0 ? (
               <Row>
-                <Button
+                <FullButton
                   type="button"
                   disabled={busy || !fromId}
                   onClick={() => onRecord(Number(fromId))}
                 >
-                  Move {formatMoney(current.savings)} to savings
-                </Button>
+                  {t("planCards.savings.moveNow", {
+                    amount: formatMoney(current.savings),
+                  })}
+                </FullButton>
               </Row>
             ) : (
-              <Muted>Add an account in Settings to move money from.</Muted>
+              <Muted>{t("planCards.savings.noSource")}</Muted>
             )}
           </Action>
         )}
         {current.savings !== "0.00" && current.savings_recorded && (
-          <Muted>This month's savings are recorded.</Muted>
+          <Row $gap="sm">
+            <StatusTag tone="success">{t("planCards.savings.recorded")}</StatusTag>
+            <Muted as="span">{t("planCards.savings.recordedNote")}</Muted>
+          </Row>
         )}
 
         {pending.map((m) => (
           <Action key={m.month}>
             <span>
-              {shortMonth(m.month)}: {formatMoney(m.sweep_pending)} left over.
+              {t("planCards.savings.leftOver", {
+                month: formatMonth(m.month, "short"),
+                amount: formatMoney(m.sweep_pending),
+              })}
             </span>
             {sourceAccounts.length > 0 && (
               <Row>
-                <Button
+                <FullButton
                   type="button"
                   disabled={busy || !fromId}
                   onClick={() => onSweep(m.month, Number(fromId))}
                 >
-                  Move it to savings
-                </Button>
+                  {t("planCards.savings.sweep", { month: formatMonth(m.month, "long") })}
+                </FullButton>
               </Row>
             )}
           </Action>
@@ -249,9 +287,13 @@ export function SavingsCard({
         {error && <ErrorText role="alert">{error}</ErrorText>}
 
         {history.length > 1 && (
-          <Lines>
+          <Lines aria-label={t("planCards.savings.history")}>
             {history.map((p) => (
-              <FragmentLine key={p.month} label={shortMonth(p.month)} value={p.balance} />
+              <FragmentLine
+                key={p.month}
+                label={formatMonth(p.month, "short")}
+                value={p.balance}
+              />
             ))}
           </Lines>
         )}
@@ -290,6 +332,7 @@ export function AddToPotCard({
   spent: string;
   amount: string;
 }) {
+  const t = useT();
   const [accountId, setAccountId] = useState(accounts[0] ? String(accounts[0].id) : "");
   const [value, setValue] = useState("");
   const [note, setNote] = useState("");
@@ -312,27 +355,33 @@ export function AddToPotCard({
   return (
     <Card>
       <CardHead>
-        <CardTitle>The pot</CardTitle>
+        <CardTitle>{t("planCards.pot.title")}</CardTitle>
       </CardHead>
       <Stack $gap="md">
-        <Lines>
-          <dt>Started with</dt>
-          <dd>{formatMoney(amount)}</dd>
-          <dt>Added since</dt>
-          <dd>+ {formatMoney(added)}</dd>
-          <dt>Spent since</dt>
-          <dd>− {formatMoney(spent)}</dd>
-          <Rule />
-          <dt>In the pot now</dt>
-          <TotalLine $negative={neg(pot)}>{formatMoney(pot)}</TotalLine>
-        </Lines>
+        <EquationList
+          lines={[
+            { op: "", label: t("planCards.pot.startedWith"), value: amount },
+            { op: "+", label: t("planCards.pot.added"), value: added },
+            { op: "−", label: t("planCards.pot.spent"), value: spent },
+            {
+              op: "=",
+              label: t("planCards.pot.now"),
+              value: pot,
+              tone: neg(pot) ? "danger" : "success",
+            },
+          ]}
+        />
         <form onSubmit={submit}>
           <Stack $gap="sm">
-            <Muted>Received money? Add it to the pot.</Muted>
+            <Muted>{t("planCards.pot.received")}</Muted>
             <FormGrid $min="8rem">
               <Field>
-                <FieldLabel>Into</FieldLabel>
-                <Select value={intoId} onChange={(e) => setAccountId(e.target.value)}>
+                <FieldLabel htmlFor="pot-into">{t("planCards.pot.into")}</FieldLabel>
+                <Select
+                  id="pot-into"
+                  value={intoId}
+                  onChange={(e) => setAccountId(e.target.value)}
+                >
                   {accounts.map((a) => (
                     <option key={a.id} value={String(a.id)}>
                       {a.name} ({a.currency})
@@ -341,27 +390,32 @@ export function AddToPotCard({
                 </Select>
               </Field>
               <Field>
-                <FieldLabel>Amount</FieldLabel>
+                <FieldLabel htmlFor="pot-amount">{t("planCards.pot.amount")}</FieldLabel>
                 <DecimalInput
+                  id="pot-amount"
                   value={value}
-                  placeholder="0.00"
+                  placeholder={`0${decimalSeparator()}00`}
                   onChange={(e) => setValue(e.target.value)}
                 />
               </Field>
               <Field>
-                <FieldLabel>Note</FieldLabel>
-                <Input value={note} onChange={(e) => setNote(e.target.value)} />
+                <FieldLabel htmlFor="pot-note">{t("planCards.pot.note")}</FieldLabel>
+                <Input
+                  id="pot-note"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
               </Field>
             </FormGrid>
             {error && <ErrorText role="alert">{error}</ErrorText>}
             <Row>
-              <Button type="submit" disabled={busy || !intoId || !value.trim()}>
-                Add to the pot
-              </Button>
+              <FullButton type="submit" disabled={busy || !intoId || !value.trim()}>
+                {t("planCards.pot.submit")}
+              </FullButton>
             </Row>
           </Stack>
         </form>
-        {accounts.length === 0 && <Muted>Add an account in Settings first.</Muted>}
+        {accounts.length === 0 && <Muted>{t("planCards.pot.noAccounts")}</Muted>}
       </Stack>
     </Card>
   );
