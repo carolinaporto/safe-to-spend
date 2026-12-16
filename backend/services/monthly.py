@@ -39,6 +39,7 @@ from decimal import Decimal
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from backend.models.account import Account
@@ -53,6 +54,7 @@ from backend.services.fx import from_base
 from backend.services.people import total_liabilities, total_receivables
 from backend.services.spending import total_consumption
 from backend.services.transfers import TransferInput, build_transfer
+from backend.tenancy import TenancyError, current_user_id
 
 
 def fixed_costs_total(config: PlanConfig) -> Decimal:
@@ -104,26 +106,41 @@ def ensure_months(
         config.monthly_start = current
     start = config.monthly_start
 
-    rows = {
-        r.month: r
-        for r in db.execute(
-            select(BudgetMonth).where(
-                BudgetMonth.month >= start, BudgetMonth.month <= current
-            )
-        ).scalars()
-    }
+    def load() -> dict[dt.date, BudgetMonth]:
+        return {
+            r.month: r
+            for r in db.execute(
+                select(BudgetMonth).where(
+                    BudgetMonth.month >= start, BudgetMonth.month <= current
+                )
+            ).scalars()
+        }
+
+    rows = load()
     live = _live_values(config)
+    missing = []
     cursor = start
     while cursor <= current:
-        row = rows.get(cursor)
-        if row is None:
-            row = BudgetMonth(month=cursor, **live)
-            db.add(row)
-            rows[cursor] = row
-        elif cursor == current:
-            for key, value in live.items():
-                setattr(row, key, value)
+        if cursor not in rows:
+            missing.append(cursor)
         cursor = add_months(cursor, 1)
+    if missing:
+        # Home asks for several dashboard figures at once, and each may be
+        # the first to see a new month: insert-if-absent, never a duplicate.
+        user_id = config.user_id or current_user_id(db)
+        if user_id is None:
+            raise TenancyError("budget months need a user")
+        db.flush()
+        values = {**live, "leftover_rule": live["leftover_rule"].value}
+        db.execute(
+            pg_insert(BudgetMonth)
+            .values([{"user_id": user_id, "month": m, **values} for m in missing])
+            .on_conflict_do_nothing(constraint="uq_budget_months_user_month")
+        )
+        rows = load()
+    row = rows[current]
+    for key, value in live.items():
+        setattr(row, key, value)
     db.flush()
     return [rows[m] for m in sorted(rows)]
 
