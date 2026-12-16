@@ -43,8 +43,22 @@ from backend.services.dates import month_start
 from backend.services.fx import convert_to_base, forget_base_currency
 from backend.services.runway import get_plan_config
 
-# A starting set for a new user with no categories yet. "fixed" bills come
-# off the top of the month in the monthly mode.
+# A starting set for a new user with no categories yet, in her UI language.
+# "fixed" bills come off the top of the month in the monthly mode.
+DEFAULT_CATEGORIES_PT: dict[CategoryNature, list[str]] = {
+    CategoryNature.fixed: ["Aluguel", "Contas da casa", "Assinaturas", "Seguros"],
+    CategoryNature.essential: ["Mercado", "Transporte", "Saúde", "Celular e internet"],
+    CategoryNature.discretionary: [
+        "Restaurantes",
+        "Compras",
+        "Lazer",
+        "Viagens",
+        "Presentes",
+    ],
+    CategoryNature.fee: ["Tarifas bancárias"],
+    CategoryNature.income: ["Salário", "Outras entradas"],
+}
+
 DEFAULT_CATEGORIES: dict[CategoryNature, list[str]] = {
     CategoryNature.fixed: ["Rent", "Utilities", "Subscriptions", "Insurance"],
     CategoryNature.essential: ["Groceries", "Transport", "Health", "Phone & internet"],
@@ -120,10 +134,11 @@ def _unprocessable(detail: str) -> HTTPException:
     return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
 
 
-def ensure_default_categories(db: Session) -> None:
+def ensure_default_categories(db: Session, locale: str = "pt-BR") -> None:
     if db.execute(select(Category.id).limit(1)).first() is not None:
         return
-    for nature, names in DEFAULT_CATEGORIES.items():
+    starter = DEFAULT_CATEGORIES if locale == "en" else DEFAULT_CATEGORIES_PT
+    for nature, names in starter.items():
         for name in names:
             db.add(Category(name=name, nature=nature))
     db.flush()
@@ -234,7 +249,7 @@ def update_plan(
         # Rollover counts from the month the user (re)starts the monthly plan.
         config.monthly_start = today
     if config.mode is not None and previous_mode is None:
-        ensure_default_categories(db)
+        ensure_default_categories(db, body.locale)
     db.flush()
 
     if config.mode == BudgetMode.monthly:
