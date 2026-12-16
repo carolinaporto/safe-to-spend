@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from backend import http_security, security
 from backend.config import get_settings
+from tests.conftest import OWNER_ID
 
 
 def test_hardening_headers_on_every_response(client: TestClient) -> None:
@@ -51,19 +52,19 @@ def test_rate_limiter_trips_when_enabled(monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 def test_token_carries_and_verifies_iss_aud_ver() -> None:
-    token = security.create_access_token()
+    token = security.create_access_token(OWNER_ID)
     claims = jwt.decode(token, options={"verify_signature": False})
     assert claims["iss"] == "safe-to-spend"
     assert claims["aud"] == "safe-to-spend-app"
     assert claims["ver"] == get_settings().token_version
     # Round-trips through the strict decoder.
-    assert security.decode_access_token(token)["sub"] == "owner"
+    assert security.decode_access_token(token)["sub"] == str(OWNER_ID)
 
 
 def test_token_from_a_superseded_version_is_rejected(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    token = security.create_access_token()
+    token = security.create_access_token(OWNER_ID)
     monkeypatch.setattr(security.settings, "token_version", "2")
     with pytest.raises(jwt.InvalidTokenError):
         security.decode_access_token(token)

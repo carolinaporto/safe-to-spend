@@ -6,9 +6,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.database import Base
 from backend.models._types import Money
+from backend.tenancy import UserOwned
 
 
-class Budget(Base):
+class Budget(UserOwned, Base):
     """A monthly ceiling. ``category_id`` NULL is the global monthly ceiling
     (spec section 3); a set ``category_id`` is a per-category budget."""
 
@@ -25,12 +26,14 @@ class Budget(Base):
     __table_args__ = (
         Index(
             "uq_budgets_month_global",
+            "user_id",
             "month",
             unique=True,
             postgresql_where="category_id IS NULL",
         ),
         Index(
             "uq_budgets_month_category",
+            "user_id",
             "month",
             "category_id",
             unique=True,

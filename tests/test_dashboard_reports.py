@@ -15,7 +15,7 @@ from backend.models.enums import (
     TransactionDirection,
     TransactionKind,
 )
-from backend.models.plan_config import PLAN_CONFIG_ID, PlanConfig
+from backend.models.plan_config import PlanConfig
 from backend.models.transaction import Transaction
 
 
@@ -253,7 +253,6 @@ def test_projection_flags_a_zero_crossing_when_broke(
     db.flush()
     db.add(
         PlanConfig(
-            id=PLAN_CONFIG_ID,
             academic_year_start=dt.date(2026, 1, 1),
             academic_year_end=dt.date.today() + dt.timedelta(days=120),
             emergency_reserve_usd=Decimal("0"),

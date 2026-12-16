@@ -3,9 +3,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.database import Base
 from backend.models._types import Money
+from backend.tenancy import UserOwned
 
 
-class ExpenseShare(Base):
+class ExpenseShare(UserOwned, Base):
     """A slice of a transaction tied to another person.
 
     - ``i_owe`` false: they owe me ``share_amount_usd`` (a receivable) — their

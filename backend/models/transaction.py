@@ -14,9 +14,10 @@ from backend.models.enums import (
     TransactionSource,
     pg_enum,
 )
+from backend.tenancy import UserOwned
 
 
-class Transaction(Base):
+class Transaction(UserOwned, Base):
     """One movement in one account (spec invariant 4).
 
     A transfer between accounts is two rows sharing a ``transfer_group_id``.

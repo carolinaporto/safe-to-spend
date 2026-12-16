@@ -14,6 +14,7 @@ import datetime as dt
 import random
 from decimal import Decimal
 
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from backend.database import SessionLocal
@@ -35,7 +36,7 @@ from backend.models.expense_share import ExpenseShare
 from backend.models.fx_rate import FxRate
 from backend.models.merchant_rule import MerchantRule
 from backend.models.person import Person
-from backend.models.plan_config import PLAN_CONFIG_ID, PlanConfig
+from backend.models.plan_config import PlanConfig
 from backend.models.recurring_rule import RecurringRule
 from backend.models.transaction import Transaction
 from backend.models.transfer import Transfer
@@ -44,6 +45,8 @@ from backend.reset import wipe_ledger
 from backend.services.dates import add_months
 from backend.services.fx import convert_to_usd
 from backend.services.transfers import TransferInput, build_transfer
+from backend.services.users import ensure_owner
+from backend.tenancy import scope_to_user
 
 END = dt.date.today()
 START = add_months(END, -3)  # ~4 months of history, ending today
@@ -152,6 +155,11 @@ def _months(start: dt.date, end: dt.date):
 
 def _wipe(db: Session) -> None:
     wipe_ledger(db)
+    # FX rates are shared by every user, so wipe_ledger leaves them; the seed
+    # replaces the ones in its window with its own fake series. Dev data only.
+    db.execute(
+        delete(FxRate).where(FxRate.date >= START, FxRate.date <= END)
+    )
 
 
 def _seed_people(db: Session) -> dict[str, Person]:
@@ -531,7 +539,6 @@ MONTHLY_BUDGET = {
 def _seed_plan_config(db: Session) -> None:
     db.add(
         PlanConfig(
-            id=PLAN_CONFIG_ID,
             academic_year_start=START,
             academic_year_end=add_months(END, 7).replace(day=20),
             emergency_reserve_usd=Decimal("1500.00"),
@@ -608,9 +615,13 @@ def _seed_merchant_rules(db: Session, cats: dict[str, Category]) -> None:
     db.flush()
 
 
-def seed() -> dict[str, int]:
+def seed(user_id: int | None = None) -> dict[str, int]:
+    """Replace one user's data (the owner's by default) with the fake set."""
     db = SessionLocal()
     try:
+        if user_id is None:
+            user_id = ensure_owner(db).id
+        scope_to_user(db, user_id)
         _wipe(db)
         people = _seed_people(db)
         accounts = _seed_accounts(db, people)

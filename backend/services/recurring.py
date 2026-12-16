@@ -102,6 +102,9 @@ def generate_for_rule(
         conversion = convert_to_usd(db, rule.amount, rule.currency, occ)
         db.add(
             Transaction(
+                # Explicit so the cron job (a system session, every user's
+                # rules) files each occurrence under the rule's owner.
+                user_id=rule.user_id,
                 date=occ,
                 account_id=rule.account_id,
                 direction=direction,

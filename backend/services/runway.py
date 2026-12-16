@@ -23,9 +23,10 @@ import datetime as dt
 from dataclasses import dataclass
 from decimal import Decimal
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.models.plan_config import PLAN_CONFIG_ID, PlanConfig
+from backend.models.plan_config import PlanConfig
 from backend.money import ZERO, money, to_decimal
 from backend.services.balances import account_balances, net_worth
 from backend.services.dates import month_end, month_start
@@ -41,7 +42,6 @@ def default_plan_config() -> PlanConfig:
     """A blank plan spanning roughly one academic year from today."""
     today = dt.date.today()
     return PlanConfig(
-        id=PLAN_CONFIG_ID,
         academic_year_start=today,
         academic_year_end=today + dt.timedelta(days=270),
         emergency_reserve_usd=ZERO,
@@ -50,7 +50,8 @@ def default_plan_config() -> PlanConfig:
 
 
 def get_plan_config(db: Session) -> PlanConfig:
-    config = db.get(PlanConfig, PLAN_CONFIG_ID)
+    # Scoped to the session's user (backend.tenancy): one row per user.
+    config = db.scalar(select(PlanConfig))
     if config is None:
         config = default_plan_config()
         db.add(config)

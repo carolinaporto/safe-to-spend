@@ -14,7 +14,7 @@ from backend.models.enums import (
     TransactionDirection,
     TransactionKind,
 )
-from backend.models.plan_config import PLAN_CONFIG_ID, PlanConfig
+from backend.models.plan_config import PlanConfig
 from backend.models.recurring_rule import RecurringRule
 from backend.models.transaction import Transaction
 from backend.services.runway import compute_overview, future_committed_costs
@@ -37,7 +37,6 @@ def account(db: Session) -> Account:
 
 def _config(db: Session, *, reserve: str, committed: list[dict], end: dt.date):
     cfg = PlanConfig(
-        id=PLAN_CONFIG_ID,
         academic_year_start=dt.date(2026, 1, 1),
         academic_year_end=end,
         emergency_reserve_usd=Decimal(reserve),

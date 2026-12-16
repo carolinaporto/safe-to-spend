@@ -5,9 +5,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.database import Base
 from backend.models._types import Money, Rate, TimestampCreated
+from backend.tenancy import UserOwned
 
 
-class Transfer(Base):
+class Transfer(UserOwned, Base):
     """Metadata for a conversion / move between accounts. The two ledger legs
     live in ``transactions`` linked by ``transfer_group_id`` (spec 4.2)."""
 
