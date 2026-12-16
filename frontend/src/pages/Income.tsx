@@ -216,7 +216,7 @@ export function IncomeView() {
                   <Th>{t("income.what")}</Th>
                   <Th>{t("income.account")}</Th>
                   <Th $align="right">{t("income.amount")}</Th>
-                  <Th $align="right">{base}</Th>
+                  <Th $align="right">{t("transactions.col.inBase", { currency: base })}</Th>
                   {canAddToPot && <Th>{t("income.pot")}</Th>}
                 </tr>
               </thead>

@@ -649,7 +649,9 @@ function AllTransactionsView() {
         },
       }),
       column.accessor("amount_usd", {
-        header: getBaseCurrency(),
+        header: () => (
+          <span>{t("transactions.col.inBase", { currency: getBaseCurrency() })}</span>
+        ),
         cell: ({ row }) => (
           <Amount $in={row.original.direction === "in"}>
             {formatMoney(row.original.amount_usd)}

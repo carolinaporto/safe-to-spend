@@ -9,7 +9,6 @@ export default defineNs({
     yourMonth: "Your month",
     save: "Save plan",
     saved: "Saved.",
-    selected: "Selected",
     currency: {
       BRL: { label: "Brazilian real (R$)", hint: "Your budget and totals in reais." },
       USD: { label: "US dollar (US$)", hint: "Your budget and totals in dollars." },
@@ -96,7 +95,6 @@ export default defineNs({
     yourMonth: "Seu mês",
     save: "Salvar plano",
     saved: "Salvo.",
-    selected: "Escolhido",
     currency: {
       BRL: { label: "Real (R$)", hint: "Orçamento e totais em reais." },
       USD: { label: "Dólar americano (US$)", hint: "Orçamento e totais em dólares." },

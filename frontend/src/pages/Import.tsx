@@ -314,7 +314,7 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
                       <Th>{t("importer.col.merchant")}</Th>
                       <Th>{t("importer.col.category")}</Th>
                       <Th $align="right">{t("importer.col.amount")}</Th>
-                      <Th $align="right">{getBaseCurrency()}</Th>
+                      <Th $align="right">{t("transactions.col.inBase", { currency: getBaseCurrency() })}</Th>
                     </tr>
                   </thead>
                   <tbody>

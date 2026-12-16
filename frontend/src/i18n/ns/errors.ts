@@ -4,7 +4,6 @@ export default defineNs({
   en: {
     network: "Could not reach the server.",
     generic: "Something went wrong. Try again.",
-    requestFailed: "Request failed.",
     badRequest: "That didn't work — check the fields and try again.",
     invalid: "Some fields aren't valid.",
     unauthorized: "Your session ended. Sign in again.",
@@ -85,7 +84,6 @@ export default defineNs({
   "pt-BR": {
     network: "Não foi possível falar com o servidor.",
     generic: "Algo deu errado. Tente de novo.",
-    requestFailed: "A requisição falhou.",
     badRequest: "Não deu certo — confira os campos e tente de novo.",
     invalid: "Alguns campos não estão válidos.",
     unauthorized: "Sua sessão terminou. Entre de novo.",

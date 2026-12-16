@@ -12,6 +12,14 @@ const LABEL: Record<LedgerTab, TKey> = {
   review: "transactions.ledger.tabs.review",
 };
 
+const SHORT: Record<LedgerTab, TKey> = {
+  all: "transactions.ledger.tabsShort.all",
+  income: "transactions.ledger.tabsShort.income",
+  transfers: "transactions.ledger.tabsShort.transfers",
+  people: "transactions.ledger.tabsShort.people",
+  review: "transactions.ledger.tabsShort.review",
+};
+
 export const tabId = (tab: LedgerTab) => `ledger-tab-${tab}`;
 export const panelId = (tab: LedgerTab) => `ledger-panel-${tab}`;
 
@@ -33,6 +41,30 @@ const List = styled.div`
 
   &::-webkit-scrollbar {
     display: none;
+  }
+
+  /* Phone: five equal columns, short labels, no sideways scrolling. */
+  @media (max-width: 47.99em) {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    overflow: visible;
+  }
+`;
+
+// Only one of the two labels is rendered (display: none hides the other
+// from assistive tech too), so the accessible name matches what's visible.
+const Full = styled.span`
+  @media (max-width: 47.99em) {
+    display: none;
+  }
+`;
+
+const Short = styled.span`
+  display: none;
+
+  @media (max-width: 47.99em) {
+    display: inline;
   }
 `;
 
@@ -59,6 +91,14 @@ const Tab = styled.button<{ $active: boolean }>`
 
   &:hover {
     color: ${({ theme }) => theme.color.text};
+  }
+
+  @media (max-width: 47.99em) {
+    justify-content: center;
+    gap: 0.2rem;
+    min-width: 0;
+    padding: ${({ theme }) => `${theme.space.xs} 0.125rem`};
+    font-size: ${({ theme }) => theme.fontSize.xs};
   }
 `;
 
@@ -151,7 +191,8 @@ export function LedgerTabs({
             $active={selected}
             onClick={() => onSelect(tab)}
           >
-            {t(LABEL[tab])}
+            <Full>{t(LABEL[tab])}</Full>
+            <Short>{t(SHORT[tab])}</Short>
             {count !== undefined && count > 0 && (
               <>
                 <Count $on aria-hidden="true">

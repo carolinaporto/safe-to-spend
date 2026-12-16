@@ -18,8 +18,6 @@ export default defineNs({
     file: "CSV file",
     reading: "Reading…",
     preview: "Preview",
-    readFailed: "Could not read the file",
-    importFailed: "Import failed",
     result: {
       one: "Imported {imported}, skipped {count} duplicate.",
       other: "Imported {imported}, skipped {count} duplicates.",
@@ -40,7 +38,6 @@ export default defineNs({
       merchant: "Merchant",
       category: "Category",
       amount: "Amount",
-      usd: "USD",
     },
     importRow: "Import {name}",
     importing: "Importing…",
@@ -64,8 +61,6 @@ export default defineNs({
     file: "Arquivo CSV",
     reading: "Lendo…",
     preview: "Pré-visualizar",
-    readFailed: "Não deu para ler o arquivo",
-    importFailed: "A importação falhou",
     result: {
       one: "{imported} importados, {count} duplicado ignorado.",
       other: "{imported} importados, {count} duplicados ignorados.",
@@ -86,7 +81,6 @@ export default defineNs({
       merchant: "Estabelecimento",
       category: "Categoria",
       amount: "Valor",
-      usd: "USD",
     },
     importRow: "Importar {name}",
     importing: "Importando…",

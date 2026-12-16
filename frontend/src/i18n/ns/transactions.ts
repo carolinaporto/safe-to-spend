@@ -12,6 +12,14 @@ export default defineNs({
         people: "People",
         review: "To review",
       },
+      // Phone (< 768px): all five tabs must fit in one row.
+      tabsShort: {
+        all: "All",
+        income: "Income",
+        transfers: "Transfers",
+        people: "People",
+        review: "Review",
+      },
       reviewCount: {
         one: "{count} to review",
         other: "{count} to review",
@@ -61,7 +69,7 @@ export default defineNs({
       account: "Account",
       category: "Category",
       amount: "Amount",
-      usd: "USD",
+      inBase: "In {currency}",
     },
     review: "review",
     transferHint: "Edit this on the Transfers screen",
@@ -107,6 +115,13 @@ export default defineNs({
         transfers: "Transferências",
         people: "Pessoas",
         review: "Para revisar",
+      },
+      tabsShort: {
+        all: "Todos",
+        income: "Entradas",
+        transfers: "Transf.",
+        people: "Pessoas",
+        review: "Revisar",
       },
       reviewCount: {
         one: "{count} para revisar",
@@ -157,7 +172,7 @@ export default defineNs({
       account: "Conta",
       category: "Categoria",
       amount: "Valor",
-      usd: "USD",
+      inBase: "Em {currency}",
     },
     review: "revisar",
     transferHint: "Edite isto na tela de Transferências",

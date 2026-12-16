@@ -4,7 +4,6 @@ export default defineNs({
   en: {
     title: "Set up your budget",
     steps: "Steps",
-    stepOf: "Step {step} of {total}",
     step: {
       currency: "Currency",
       mode: "How you budget",
@@ -36,7 +35,6 @@ export default defineNs({
   "pt-BR": {
     title: "Monte seu orçamento",
     steps: "Etapas",
-    stepOf: "Etapa {step} de {total}",
     step: {
       currency: "Moeda",
       mode: "Como organizar",

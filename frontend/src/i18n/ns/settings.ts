@@ -35,10 +35,10 @@ export default defineNs({
         admin: "Invite people and reset passwords",
       },
       help: {
-        plan: "Your plan decides the daily number on Início. Changing it applies from this month on; months that are over keep the numbers they had.",
+        plan: "Your plan decides the daily number on Home. Changing it applies from this month on; months that are over keep the numbers they had.",
         accounts: "Add every account and card you spend from. A card someone else owns stays out of your net worth, and what you put on it is owed to that person.",
-        recurring: "Recurring rules create a transaction on their day. “Run now” creates today's one right away. Recurring bills are reserved from every month left in the plan.",
-        categories: "The type of a category decides how it counts: essential and optional count toward your pace; setup and fixed costs don't eat into the daily number.",
+        recurring: "Recurring rules create a transaction on the right day. “Run now” creates today's right away. In Pot, recurring bills are reserved until the plan ends; in Monthly they're part of your fixed costs and don't count toward the pace.",
+        categories: "A category's type decides how its spending counts toward your pace. Essential, non-essential and fees always count. Fixed: in Monthly they come off the top of the month and don't count toward the pace; in Pot they count unless they come from a recurring bill. Setup (one-off purchases to get settled): left out of the pace in Pot, counted in Monthly.",
         rules: "When an imported line contains the pattern, it gets this category and a clean name. Higher priority wins.",
         people: "People you split costs with. Balances and settling up live in Lançamentos → People.",
         appearance: "Both choices are saved on this device only, so each phone or computer can have its own.",
@@ -98,26 +98,13 @@ export default defineNs({
         discretionary:
           "Optional — you could skip it. Restaurants, coffee, clothes, streaming, trips. Counts toward your pace; first thing to cut when money is tight.",
         setup:
-          "One-time move-in costs — furniture, deposit, electronics. Tracked, but left OUT of the daily allowance so a big week doesn't wreck the number.",
+          "One-off purchases to get settled — furniture, deposit, electronics. In Pot they're left out of the daily pace so a big week doesn't wreck the number; in Monthly they count.",
         fixed:
-          "Bills you pay every month — rent, utilities, subscriptions. In a monthly budget they come off the top, so they never eat into what's left to spend.",
+          "Bills you pay every month — rent, utilities, subscriptions. In Monthly they come off the top of the month and don't count toward the pace; in Pot they count unless they come from a recurring bill.",
         fee: "Bank and currency costs — card fees, IOF, FX spread.",
         income:
           "Money coming in — funding, salary/stipend, reimbursements, refunds.",
       },
-    },
-    plan: {
-      title: "Plan",
-      bothDates: "Set both the start and end dates.",
-      yearStart: "Academic year start",
-      yearEnd: "Academic year end",
-      reserve: "Emergency reserve (USD)",
-      committed: "Future committed costs",
-      label: "Label",
-      amountUsd: "USD",
-      removeCost: "Remove cost",
-      addCost: "Add committed cost",
-      save: "Save plan",
     },
     merchant: {
       title: "Merchant rules",
@@ -202,8 +189,8 @@ export default defineNs({
       help: {
         plan: "O plano decide o número diário do Início. Mudar vale a partir deste mês; meses que já acabaram mantêm os números que tinham.",
         accounts: "Cadastre toda conta e cartão de onde sai dinheiro. Cartão de outra pessoa fica fora do seu patrimônio, e o que você passa nele vira dívida com ela.",
-        recurring: "Regras recorrentes criam um lançamento no dia certo. “Rodar agora” cria o de hoje na hora. Contas recorrentes ficam reservadas em todos os meses que faltam no plano.",
-        categories: "O tipo da categoria decide como ela conta: essencial e não essencial entram no ritmo; instalação e fixos não comem o número diário.",
+        recurring: "Regras recorrentes criam um lançamento no dia certo. “Rodar agora” cria o de hoje na hora. No Pote, as contas recorrentes ficam reservadas até o fim do plano; no Mensal, elas já fazem parte dos custos fixos e não contam no ritmo.",
+        categories: "O tipo da categoria decide como o gasto conta no ritmo. Essencial, não essencial e taxa sempre contam. Fixos: no Mensal saem do topo do mês e não contam no ritmo; no Pote contam, a não ser que venham de uma conta recorrente. Instalação (compras únicas para se instalar): fica fora do ritmo no Pote e conta no Mensal.",
         rules: "Quando uma linha importada contém o padrão, ela ganha esta categoria e um nome limpo. Prioridade maior vence.",
         people: "Pessoas com quem você divide gastos. Saldos e acertos ficam em Lançamentos → Pessoas.",
         appearance: "As duas escolhas ficam salvas só neste aparelho, então cada celular ou computador pode ter a sua.",
@@ -263,26 +250,13 @@ export default defineNs({
         discretionary:
           "Opcional — dá para cortar. Restaurante, café, roupa, streaming, viagens. Conta no ritmo; é o primeiro corte quando aperta.",
         setup:
-          "Gastos únicos de mudança — móveis, caução, eletrônicos. Ficam registrados, mas FORA do valor diário, para uma semana pesada não bagunçar o número.",
+          "Compras únicas para se instalar — móveis, caução, eletrônicos. No Pote ficam fora do ritmo diário, para uma semana pesada não bagunçar o número; no Mensal contam.",
         fixed:
-          "Contas que você paga todo mês — aluguel, luz, assinaturas. No orçamento mensal elas saem antes, então nunca comem o que sobra para gastar.",
+          "Contas que você paga todo mês — aluguel, luz, assinaturas. No Mensal saem do topo do mês e não contam no ritmo; no Pote contam, a não ser que venham de uma conta recorrente.",
         fee: "Custos de banco e câmbio — tarifas do cartão, IOF, spread.",
         income:
           "Dinheiro entrando — bolsa, salário, reembolsos, estornos.",
       },
-    },
-    plan: {
-      title: "Plano",
-      bothDates: "Preencha as datas de início e de fim.",
-      yearStart: "Início do ano letivo",
-      yearEnd: "Fim do ano letivo",
-      reserve: "Reserva de emergência (USD)",
-      committed: "Custos futuros já previstos",
-      label: "Descrição",
-      amountUsd: "USD",
-      removeCost: "Remover custo",
-      addCost: "Adicionar custo previsto",
-      save: "Salvar plano",
     },
     merchant: {
       title: "Regras de estabelecimento",
