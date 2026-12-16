@@ -23,6 +23,7 @@ import {
   shortMonth,
   toPlotNumber,
 } from "../lib/format";
+import { t } from "../i18n";
 import type { Theme } from "../theme";
 import type {
   CashflowMonth,
@@ -45,9 +46,10 @@ const tooltip = (theme: Theme) => ({
   contentStyle: {
     background: theme.color.surfaceRaised,
     border: `1px solid ${theme.color.border}`,
-    borderRadius: 8,
+    borderRadius: 6,
     color: theme.color.text,
     fontSize: 12,
+    fontFamily: theme.font.mono,
     padding: "6px 10px",
   },
   itemStyle: { color: theme.color.text, padding: 0 },
@@ -59,6 +61,7 @@ const tooltip = (theme: Theme) => ({
 const axis = (theme: Theme) => ({
   stroke: theme.color.textFaint,
   fontSize: theme.chart.axisFont,
+  fontFamily: theme.font.mono,
   tickLine: false,
   axisLine: false,
 });
@@ -128,7 +131,7 @@ export function MonthPaceChart({
           stroke={theme.color.textFaint}
           strokeDasharray="2 4"
           label={{
-            value: "ceiling",
+            value: t("charts.ceiling"),
             position: "insideTopLeft",
             fill: theme.color.textFaint,
             fontSize: 10,
@@ -137,7 +140,7 @@ export function MonthPaceChart({
         <Line
           type="linear"
           dataKey="plan"
-          name="Plan"
+          name={t("charts.plan")}
           stroke={theme.color.textFaint}
           strokeDasharray="4 4"
           strokeWidth={1.5}
@@ -147,7 +150,7 @@ export function MonthPaceChart({
         <Area
           type="stepAfter"
           dataKey="spent"
-          name="Spent"
+          name={t("charts.spent")}
           stroke={line}
           strokeWidth={2}
           fill="url(#pace)"
@@ -209,7 +212,7 @@ export function ProjectionChart({
         />
         <Tooltip
           {...tooltip(theme)}
-          formatter={(v) => [usd(v as number), "Balance"]}
+          formatter={(v) => [usd(v as number), t("charts.balance")]}
           labelFormatter={(l) => formatDate(String(l))}
         />
         <ReferenceLine y={0} stroke={theme.color.border} />
@@ -286,9 +289,10 @@ export function CashflowChart({
           <Bar
             key={nature}
             dataKey={nature}
+            name={t(`common.nature.${nature}`)}
             stackId="spend"
             fill={theme.nature[nature]}
-            radius={i === NATURE_ORDER.length - 1 ? [3, 3, 0, 0] : 0}
+            radius={i === NATURE_ORDER.length - 1 ? [2, 2, 0, 0] : 0}
           />
         ))}
       </BarChart>
@@ -332,7 +336,7 @@ export function TransferCostChart({ transfers }: { transfers: Transfer[] }) {
         />
         <Tooltip
           {...tooltip(theme)}
-          formatter={(v) => [usd(v as number), "Cumulative FX cost"]}
+          formatter={(v) => [usd(v as number), t("charts.cumulativeFx")]}
           labelFormatter={(l) => formatDate(String(l))}
         />
         <Area
@@ -377,9 +381,9 @@ export function ConversionCostChart({ transfers }: { transfers: Transfer[] }) {
         />
         <Tooltip
           {...tooltip(theme)}
-          formatter={(v) => [usd(v as number), "FX cost"]}
+          formatter={(v) => [usd(v as number), t("charts.fxCost")]}
         />
-        <Bar dataKey="cost" fill={theme.color.warning} radius={[3, 3, 0, 0]} />
+        <Bar dataKey="cost" fill={theme.color.warningFill} radius={[2, 2, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
   );

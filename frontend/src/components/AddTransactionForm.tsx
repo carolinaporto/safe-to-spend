@@ -4,6 +4,8 @@ import { useForm } from "react-hook-form";
 import styled from "styled-components";
 import { z } from "zod";
 
+import { t, tMaybe, useT } from "../i18n";
+import { errorMessage } from "../i18n/errors";
 import { ApiError } from "../lib/api";
 import {
   useAccounts,
@@ -11,7 +13,7 @@ import {
   useCreateTransaction,
   usePeople,
 } from "../lib/queries";
-import { formatMoney } from "../lib/format";
+import { decimalSeparator, formatMoney } from "../lib/format";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { DecimalInput, normalizeDecimalInput } from "./DecimalInput";
 import {
@@ -31,9 +33,9 @@ import { useToast } from "./Toast";
 const today = () => new Date().toISOString().slice(0, 10);
 
 const schema = z.object({
-  amount: z.string().regex(/^\d+(\.\d{1,2})?$/, "Amount like 12.50"),
+  amount: z.string().regex(/^\d+(\.\d{1,2})?$/, "add.amountInvalid"),
   currency: z.enum(["USD", "BRL"]),
-  account_id: z.coerce.number().int().positive("Pick an account"),
+  account_id: z.coerce.number().int().positive("add.pickAccount"),
   kind: z.enum(["expense", "income"]),
   merchant: z.string(),
   category_id: z.string(),
@@ -237,6 +239,7 @@ export function AddTransactionForm({
   variant?: "card" | "sheet";
   onSaved?: () => void;
 } = {}) {
+  useT(); // re-render on locale change
   const sheet = variant === "sheet";
   // Touch screens get the on-screen number pad instead of the keyboard.
   const touch = useMediaQuery("(pointer: coarse)");
@@ -368,7 +371,7 @@ export function AddTransactionForm({
       .filter((s) => Number.parseFloat(s.share_amount_usd || "0") > 0);
 
     if (external && splitTotal > amountNum + 0.001) {
-      toast.error("The split adds up to more than the amount.");
+      toast.error(t("add.splitTooMuch"));
       return;
     }
 
@@ -391,20 +394,20 @@ export function AddTransactionForm({
       reset({ ...values, amount: "", merchant: "", category_id: "" });
       setSplitWith({});
       if (onSaved) {
-        toast.success("Transaction added");
+        toast.success(t("add.added"));
         onSaved();
       }
     } catch (err) {
       // The query client already toasts the failure; keep an inline note too.
-      if (err instanceof ApiError) toast.error(err.message);
+      if (err instanceof ApiError) toast.error(errorMessage(err));
     }
   }
 
   const amountField = (
     <Amount
       $big={sheet}
-      placeholder="0.00"
-      aria-label="Amount"
+      placeholder={`0${decimalSeparator()}00`}
+      aria-label={t("add.amount")}
       autoComplete="off"
       {...(showPad ? { inputMode: "none" as const, readOnly: true } : {})}
       {...register("amount")}
@@ -412,7 +415,7 @@ export function AddTransactionForm({
   );
 
   const currencyField = sheet ? (
-    <Segmented role="radiogroup" aria-label="Currency">
+    <Segmented role="radiogroup" aria-label={t("add.currency")}>
       {(["USD", "BRL"] as const).map((c) => (
         <label key={c}>
           <input type="radio" value={c} {...register("currency")} />
@@ -422,7 +425,7 @@ export function AddTransactionForm({
     </Segmented>
   ) : (
     <Field>
-      <FieldLabel htmlFor="add-currency">Currency</FieldLabel>
+      <FieldLabel htmlFor="add-currency">{t("add.currency")}</FieldLabel>
       <Select id="add-currency" {...register("currency")}>
         <option value="USD">USD</option>
         <option value="BRL">BRL</option>
@@ -434,7 +437,7 @@ export function AddTransactionForm({
 
   return (
     <Wrapper as="form" onSubmit={handleSubmit(onSubmit)}>
-      {!sheet && <Title>Add a transaction</Title>}
+      {!sheet && <Title>{t("add.title")}</Title>}
       <Stack $gap="md">
         <Field>
           {sheet ? (
@@ -445,23 +448,23 @@ export function AddTransactionForm({
           ) : (
             amountField
           )}
-          {errors.amount && <ErrorText>{errors.amount.message}</ErrorText>}
+          {errors.amount && <ErrorText>{tMaybe(errors.amount.message)}</ErrorText>}
         </Field>
 
         {showPad && (
-          <Pad aria-label="Number pad">
+          <Pad aria-label={t("add.numberPad")}>
             {PAD_KEYS.map((k) => (
               <button
                 key={k}
                 type="button"
-                aria-label={k === "⌫" ? "Delete" : k === "." ? "Decimal point" : k}
+                aria-label={k === "⌫" ? t("add.deleteKey") : k === "." ? t("add.decimalKey") : k}
                 onClick={() =>
                   setValue("amount", pressKey(amountStr ?? "", k), {
                     shouldValidate: isSubmitted,
                   })
                 }
               >
-                {k}
+                {k === "." ? decimalSeparator() : k}
               </button>
             ))}
           </Pad>
@@ -474,23 +477,23 @@ export function AddTransactionForm({
               $active={kind === "expense"}
               onClick={() => setValue("kind", "expense")}
             >
-              Expense
+              {t("add.expense")}
             </KindOption>
             <KindOption
               type="button"
               $active={kind === "income"}
               onClick={() => setValue("kind", "income")}
             >
-              Income
+              {t("add.income")}
             </KindOption>
           </KindToggle>
         )}
 
         <Field>
-          <FieldLabel htmlFor="add-merchant">Merchant / description</FieldLabel>
+          <FieldLabel htmlFor="add-merchant">{t("add.merchant")}</FieldLabel>
           <Input
             id="add-merchant"
-            placeholder="e.g. Trader Joe's"
+            placeholder={t("add.merchantPlaceholder")}
             {...register("merchant")}
           />
         </Field>
@@ -498,24 +501,26 @@ export function AddTransactionForm({
         {!sheet && currencyField}
 
         <Field>
-          <FieldLabel htmlFor="add-account">Account</FieldLabel>
+          <FieldLabel htmlFor="add-account">{t("add.account")}</FieldLabel>
           <Select id="add-account" {...register("account_id")}>
-            <option value={0}>Select…</option>
+            <option value={0}>{t("common.select")}</option>
             {accountsForCurrency.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.is_owned || a.owner_person_id == null
                   ? a.name
-                  : `${a.name} · ${personName.get(a.owner_person_id) ?? "someone"}'s card`}
+                  : t("add.theirCard", {
+                      account: a.name,
+                      person: personName.get(a.owner_person_id) ?? t("add.someone"),
+                    })}
               </option>
             ))}
           </Select>
           {errors.account_id && (
-            <ErrorText>{errors.account_id.message}</ErrorText>
+            <ErrorText>{tMaybe(errors.account_id.message)}</ErrorText>
           )}
           {ownerlessExternal.map((a) => (
             <Muted key={a.id}>
-              {a.name} needs an owner — set whose card it is in Settings →
-              Accounts (add the person in People first).
+              {t("add.needsOwner", { account: a.name })}
             </Muted>
           ))}
         </Field>
@@ -524,17 +529,19 @@ export function AddTransactionForm({
           <SplitBox>
             <SplitHead>
               <span>
-                You’ll owe {personName.get(ownerId) ?? "the owner"} the full{" "}
-                {formatMoney(String(amountNum || 0), "USD")}. Who splits it?
+                {t("add.owe", {
+                  person: personName.get(ownerId) ?? t("add.theOwner"),
+                  amount: formatMoney(String(amountNum || 0), "USD"),
+                })}
               </span>
               {Object.keys(splitWith).length > 0 && (
                 <LinkButton type="button" onClick={splitEvenly}>
-                  Split evenly
+                  {t("add.splitEvenly")}
                 </LinkButton>
               )}
             </SplitHead>
             {splitters.length === 0 && (
-              <Muted>Add roommates in People to split with them.</Muted>
+              <Muted>{t("add.addRoommates")}</Muted>
             )}
             {splitters.map((p) => {
               const on = p.id in splitWith;
@@ -548,8 +555,8 @@ export function AddTransactionForm({
                   <span>{p.name}</span>
                   <Input
                     inputMode="decimal"
-                    aria-label={`${p.name}'s share`}
-                    placeholder="0.00"
+                    aria-label={t("add.personShare", { person: p.name })}
+                    placeholder={`0${decimalSeparator()}00`}
                     disabled={!on}
                     value={splitWith[p.id] ?? ""}
                     onChange={(e) =>
@@ -563,16 +570,16 @@ export function AddTransactionForm({
               );
             })}
             <MyShare $bad={myShare < -0.001}>
-              Your share: {formatMoney(myShare.toFixed(2), "USD")}
+              {t("add.yourShare", { amount: formatMoney(myShare.toFixed(2), "USD") })}
             </MyShare>
           </SplitBox>
         )}
 
         <DateCat $two={sheet}>
         <Field>
-          <FieldLabel htmlFor="add-category">Category</FieldLabel>
+          <FieldLabel htmlFor="add-category">{t("add.category")}</FieldLabel>
           <Select id="add-category" {...register("category_id")}>
-            <option value="">Uncategorized</option>
+            <option value="">{t("common.uncategorized")}</option>
             {categoriesForKind.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -582,21 +589,21 @@ export function AddTransactionForm({
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="add-date">Date</FieldLabel>
+          <FieldLabel htmlFor="add-date">{t("add.date")}</FieldLabel>
           <Input id="add-date" type="date" {...register("date")} />
         </Field>
         </DateCat>
 
         <Button type="submit" disabled={isSubmitting}>
           {isSubmitting
-            ? "Saving…"
+            ? t("common.saving")
             : sheet && amountNum > 0
-              ? `Add ${formatMoney(amountNum.toFixed(2), currency)}`
-              : "Add"}
+              ? t("add.submitAmount", { amount: formatMoney(amountNum.toFixed(2), currency) })
+              : t("add.submit")}
         </Button>
 
         {accountsForCurrency.length === 0 && (
-          <Muted>No active {currency} account — add one in Settings.</Muted>
+          <Muted>{t("add.noAccount", { currency })}</Muted>
         )}
       </Stack>
     </Wrapper>
