@@ -288,7 +288,7 @@ const shared = {
   },
 
   layout: {
-    contentMax: "80rem",
+    contentMax: "none", // full width: the owner wants no side margins
     sidebarWidth: "13.5rem",
     asideWidth: "23rem",
     topNavHeight: "3.75rem",
