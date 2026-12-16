@@ -32,11 +32,54 @@ const Halves = styled.div`
   gap: ${({ theme }) => theme.space.lg};
 `;
 
+// Phone: entries as a card list; tablet and up: the table.
+const WideOnly = styled.div`
+  @media (max-width: ${({ theme }) => theme.bp.md}) {
+    display: none;
+  }
+`;
+
+const EntryList = styled.ul`
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @media (max-width: ${({ theme }) => theme.bp.md}) {
+    display: flex;
+    flex-direction: column;
+  }
+`;
+
+const EntryCard = styled.li`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: ${({ theme }) => theme.space.xs} ${({ theme }) => theme.space.md};
+  align-items: center;
+  padding: ${({ theme }) => theme.space.md} 0;
+  border-bottom: 1px solid ${({ theme }) => theme.color.borderSoft};
+
+  &:last-child {
+    border-bottom: 0;
+  }
+`;
+
+const EntrySub = styled.span`
+  display: block;
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  color: ${({ theme }) => theme.color.textMuted};
+`;
+
+const EntryAmount = styled.span`
+  text-align: right;
+`;
+
 const SectionTitle = styled(CardTitle)`
   margin-bottom: ${({ theme }) => theme.space.md};
 `;
 
-export function Income() {
+/** Income content without a page title — used by the Lançamentos "Entradas" tab. */
+export function IncomeView() {
   const theme = useTheme();
   const t = useT();
   const summary = useIncomeSummary();
@@ -60,7 +103,6 @@ export function Income() {
 
   return (
     <Stack $gap="xl">
-      <PageTitle>{t("income.title")}</PageTitle>
 
       <StatTiles
         min="12rem"
@@ -135,6 +177,37 @@ export function Income() {
         {s.entries.length === 0 ? (
           <Muted>{t("income.noEntries")}</Muted>
         ) : (
+          <>
+          <EntryList>
+            {s.entries.map((e) => (
+              <EntryCard key={e.id}>
+                <span>
+                  {e.description || e.category || "—"}
+                  <EntrySub>
+                    {formatDate(e.date)} · {accountName.get(e.account_id) ?? "—"}
+                  </EntrySub>
+                </span>
+                <EntryAmount>
+                  <Num>{formatMoney(e.amount, e.currency)}</Num>
+                  {e.currency !== base && (
+                    <EntrySub>≈ {formatMoney(e.amount_base)}</EntrySub>
+                  )}
+                </EntryAmount>
+                {canAddToPot && (
+                  <span>
+                    <PotToggle
+                      inPot={e.adds_to_pot}
+                      disabled={update.isPending}
+                      onToggle={() =>
+                        update.mutate({ id: e.id, adds_to_pot: !e.adds_to_pot })
+                      }
+                    />
+                  </span>
+                )}
+              </EntryCard>
+            ))}
+          </EntryList>
+          <WideOnly>
           <TableScroll>
             <Table>
               <thead>
@@ -177,8 +250,20 @@ export function Income() {
               </tbody>
             </Table>
           </TableScroll>
+          </WideOnly>
+          </>
         )}
       </Card>
+    </Stack>
+  );
+}
+
+export function Income() {
+  const t = useT();
+  return (
+    <Stack $gap="xl">
+      <PageTitle>{t("income.title")}</PageTitle>
+      <IncomeView />
     </Stack>
   );
 }

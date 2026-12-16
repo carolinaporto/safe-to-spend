@@ -234,7 +234,10 @@ const MyShare = styled.div<{ $bad: boolean }>`
 export function AddTransactionForm({
   variant = "card",
   onSaved,
+  defaultKind = "expense",
 }: {
+  /** Starts as an expense (default) or as income ("+ Gasto" menu → Entrada). */
+  defaultKind?: "expense" | "income";
   /** "card" = inline panel; "sheet" = inside the quick-add sheet. */
   variant?: "card" | "sheet";
   onSaved?: () => void;
@@ -263,7 +266,7 @@ export function AddTransactionForm({
       amount: "",
       currency: getBaseCurrency() as "USD" | "BRL",
       account_id: 0,
-      kind: "expense",
+      kind: defaultKind,
       merchant: "",
       category_id: "",
       date: today(),

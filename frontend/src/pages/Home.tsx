@@ -51,9 +51,12 @@ import {
   toPlotNumber,
   getBaseCurrency,
 } from "../lib/format";
+import { ledgerPath, settingsPath } from "../lib/routes";
 import {
   useBudget,
   useCards,
+  useCategories,
+  useIncomeSummary,
   useCashflow,
   useDashboardBalances,
   useMonthPace,
@@ -122,13 +125,6 @@ const accountKindLabel = (kind: string) =>
 
 /* ------------------------------------------------------------------ layout */
 
-const DesktopOnly = styled.div`
-  display: contents;
-
-  @media (max-width: ${({ theme }) => theme.bp.md}) {
-    display: none;
-  }
-`;
 
 const Page = styled.div`
   display: flex;
@@ -137,8 +133,10 @@ const Page = styled.div`
   min-width: 0;
 `;
 
-// Dashboard on the left; entry form, heads-up and accounts on the right.
-// Below the large breakpoint it becomes one column with the form first.
+// Dashboard on the left; entry form, Atenção, Dinheiro and the latest
+// transactions on the right. From 1920px the right side splits in two fixed
+// columns (Atenção + Dinheiro | form + latest). Below the large breakpoint it
+// is one column: form (tablet only), Atenção, dashboard, Dinheiro, latest.
 const Split = styled.div`
   display: grid;
   grid-template-columns: minmax(0, 1fr) ${({ theme }) => theme.layout.asideWidth};
@@ -147,6 +145,51 @@ const Split = styled.div`
 
   @media (max-width: ${({ theme }) => theme.bp.lg}) {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  @media (min-width: ${({ theme }) => theme.bp.xxl}) {
+    grid-template-columns:
+      minmax(0, 1fr)
+      calc(2 * ${({ theme }) => theme.layout.asideWidth} + ${({ theme }) => theme.space.lg});
+  }
+`;
+
+const AsideWrap = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.space.lg};
+  min-width: 0;
+
+  @media (max-width: ${({ theme }) => theme.bp.lg}) {
+    display: contents;
+  }
+
+  @media (min-width: ${({ theme }) => theme.bp.xxl}) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+`;
+
+const AsideCol = styled.div`
+  display: contents;
+
+  @media (min-width: ${({ theme }) => theme.bp.xxl}) {
+    display: flex;
+    flex-direction: column;
+    gap: ${({ theme }) => theme.space.lg};
+    min-width: 0;
+  }
+`;
+
+const Slot = styled.div<{ $order: number }>`
+  order: ${({ $order }) => $order};
+  min-width: 0;
+
+  @media (max-width: ${({ theme }) => theme.bp.md}) {
+    &[data-desktop] {
+      display: none;
+    }
   }
 `;
 
@@ -157,18 +200,13 @@ const Column = styled.div`
   min-width: 0;
 `;
 
-const Aside = styled(Column)`
-  @media (max-width: ${({ theme }) => theme.bp.lg}) {
-    order: -1;
-  }
-`;
 
 const TwoOne = styled.div`
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: ${({ theme }) => theme.space.lg};
 
-  @media (max-width: 90em) {
+  @media (max-width: 89.99em) {
     grid-template-columns: minmax(0, 1fr);
   }
 `;
@@ -178,7 +216,7 @@ const Halves = styled.div`
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: ${({ theme }) => theme.space.lg};
 
-  @media (max-width: 90em) {
+  @media (max-width: 89.99em) {
     grid-template-columns: minmax(0, 1fr);
   }
 `;
@@ -431,36 +469,212 @@ function HeadsUpItem({
 
 /* ---------------------------------------------------------------- accounts */
 
-const AcctGrid = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr));
-  gap: ${({ theme }) => theme.space.md};
-`;
+/* -------------------------------------------------------------------- page */
 
-const AcctTile = styled.div<{ $alert?: boolean }>`
+const MoneyRows = styled.ul`
   display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.space.xxs};
-  padding: ${({ theme }) => theme.space.md};
-  border-radius: ${({ theme }) => theme.radius.md};
-  background: ${({ theme }) => theme.color.bg};
-  border: 1px solid
-    ${({ theme, $alert }) =>
-      $alert ? theme.color.warning : theme.color.borderSoft};
-  font-size: ${({ theme }) => theme.fontSize.sm};
-  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 `;
 
-const AcctBalance = styled.span<{ $negative?: boolean }>`
-  margin-top: ${({ theme }) => theme.space.xs};
-  font-size: ${({ theme }) => theme.fontSize.lg};
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
+const MoneyRow = styled.li`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: ${({ theme }) => theme.space.xs} ${({ theme }) => theme.space.md};
+  padding: ${({ theme }) => theme.space.sm} 0;
+  border-bottom: 1px solid ${({ theme }) => theme.color.borderSoft};
+
+  &:last-child {
+    border-bottom: 0;
+  }
+`;
+
+const MoneyAmount = styled.span<{ $negative?: boolean; $tone?: Tone }>`
+  font-family: ${({ theme }) => theme.font.mono};
   font-variant-numeric: tabular-nums;
-  color: ${({ theme, $negative }) =>
-    $negative ? theme.color.textMuted : theme.color.text};
+  font-weight: ${({ theme }) => theme.fontWeight.semibold};
+  text-align: right;
+  white-space: nowrap;
+  color: ${({ theme, $negative, $tone }) =>
+    $negative ? theme.color.danger : $tone ? theme.color[$tone] : theme.color.text};
 `;
 
-/* -------------------------------------------------------------------- page */
+const Approx = styled.span`
+  display: block;
+  font-family: ${({ theme }) => theme.font.body};
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  font-weight: ${({ theme }) => theme.fontWeight.regular};
+  color: ${({ theme }) => theme.color.textMuted};
+`;
+
+const SubHead = styled.h3`
+  margin: ${({ theme }) => theme.space.md} 0 0;
+  font-family: ${({ theme }) => theme.font.mono};
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  font-weight: ${({ theme }) => theme.fontWeight.semibold};
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: ${({ theme }) => theme.color.textMuted};
+`;
+
+const MoneyLinks = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.space.md};
+  margin-top: ${({ theme }) => theme.space.md};
+`;
+
+/** Accounts, money per currency, income received and FX cost (was Renda). */
+function MoneyCard({
+  cardByAccount,
+}: {
+  cardByAccount: Map<number, { due_date: string | null; statement_balance_usd: string }>;
+}) {
+  const t = useT();
+  const balances = useDashboardBalances();
+  const income = useIncomeSummary();
+  const base = getBaseCurrency();
+  const accounts = (balances.data?.accounts ?? []).filter((a) => a.is_active);
+  const s = income.data;
+  const held = s?.held ?? [];
+  const multiCurrency = held.some((h) => h.currency !== base);
+  const fxCost = s && s.cumulative_fx_cost !== "0.00" ? s.cumulative_fx_cost : null;
+
+  return (
+    <Card>
+      <CardHead>
+        <CardTitle>{t("home.money")}</CardTitle>
+        <MoreLink to={settingsPath("accounts")}>
+          {t("home.accountsLink")} <ArrowRight size={12} />
+        </MoreLink>
+      </CardHead>
+      <MoneyRows aria-label={t("home.accounts")}>
+        {accounts.map((a) => {
+          const card = cardByAccount.get(a.id);
+          return (
+            <MoneyRow key={a.id}>
+              <ItemText>
+                <span>{a.name}</span>
+                <ItemSub>
+                  {a.is_owned
+                    ? a.institution || accountKindLabel(a.kind)
+                    : t("home.someoneElses")}
+                  {card?.due_date &&
+                    ` · ${t("home.statement", {
+                      amount: formatMoney(card.statement_balance_usd),
+                      date: formatShortDate(card.due_date),
+                    })}`}
+                </ItemSub>
+              </ItemText>
+              <MoneyAmount $negative={neg(a.balance)}>
+                {formatMoney(a.balance, a.currency)}
+                {a.currency !== base && (
+                  <Approx>
+                    ≈ {formatMoney(a.balance_usd)}
+                  </Approx>
+                )}
+              </MoneyAmount>
+            </MoneyRow>
+          );
+        })}
+      </MoneyRows>
+
+      {s && (
+        <>
+          <SubHead>{t("home.byCurrency")}</SubHead>
+          <MoneyRows>
+            {multiCurrency ? (
+              held.map((h) => (
+                <MoneyRow key={h.currency}>
+                  <span>{h.currency}</span>
+                  <MoneyAmount $negative={neg(h.amount)}>
+                    {formatMoney(h.amount, h.currency)}
+                    {h.currency !== base && (
+                      <Approx>
+                        ≈ {formatMoney(h.amount_base)}
+                      </Approx>
+                    )}
+                  </MoneyAmount>
+                </MoneyRow>
+              ))
+            ) : (
+              <MoneyRow>
+                <Muted as="span">{t("home.allIn", { currency: base })}</Muted>
+              </MoneyRow>
+            )}
+            {s.total_income !== "0.00" && (
+              <MoneyRow>
+                <span>{t("home.received")}</span>
+                <MoneyAmount $tone="success">{formatMoney(s.total_income)}</MoneyAmount>
+              </MoneyRow>
+            )}
+            {fxCost && (
+              <MoneyRow>
+                <span>{t("home.fxCost")}</span>
+                <MoneyAmount $tone="warning">{formatMoney(fxCost)}</MoneyAmount>
+              </MoneyRow>
+            )}
+          </MoneyRows>
+          <MoneyLinks>
+            <MoreLink to={ledgerPath("income")}>
+              {t("home.incomeLink")} <ArrowRight size={12} />
+            </MoreLink>
+            {(multiCurrency || fxCost) && (
+              <MoreLink to={ledgerPath("transfers")}>
+                {t("home.transfersLink")} <ArrowRight size={12} />
+              </MoreLink>
+            )}
+          </MoneyLinks>
+        </>
+      )}
+    </Card>
+  );
+}
+
+/** The last few transactions, newest first; each opens Lançamentos. */
+function RecentCard() {
+  const t = useT();
+  const recent = useTransactions({ page_size: 6 });
+  const categories = useCategories();
+  const catName = new Map((categories.data ?? []).map((c) => [c.id, c.name] as const));
+  const items = recent.data?.items ?? [];
+  return (
+    <Card>
+      <CardHead>
+        <CardTitle>{t("home.recent")}</CardTitle>
+        <MoreLink to={ledgerPath("all")}>
+          {t("home.seeAll")} <ArrowRight size={12} />
+        </MoreLink>
+      </CardHead>
+      {items.length === 0 ? (
+        <Muted>{recent.isLoading ? t("common.loading") : t("home.noRecent")}</Muted>
+      ) : (
+        <MoneyRows>
+          {items.map((tx) => (
+            <MoneyRow key={tx.id}>
+              <ItemText>
+                <span>{tx.merchant_clean || tx.merchant_raw || tx.description}</span>
+                <ItemSub>
+                  {formatShortDate(tx.date)} ·{" "}
+                  {tx.category_id != null
+                    ? catName.get(tx.category_id) ?? ""
+                    : t("common.uncategorized")}
+                </ItemSub>
+              </ItemText>
+              <MoneyAmount $tone={tx.direction === "in" ? "success" : undefined}>
+                {tx.direction === "in" ? "+" : "−"}
+                {formatMoney(tx.amount, tx.currency)}
+              </MoneyAmount>
+            </MoneyRow>
+          ))}
+        </MoneyRows>
+      )}
+    </Card>
+  );
+}
 
 export function Home() {
   const theme = useTheme();
@@ -468,7 +682,6 @@ export function Home() {
   const [month, setMonth] = useState(currentMonth());
   const overview = useOverview();
   const pace = useMonthPace();
-  const balances = useDashboardBalances();
   const projection = useProjection();
   const monthView = useMonthSummary(month);
   const cashflow = useCashflow(6);
@@ -848,53 +1061,11 @@ export function Home() {
             </Card>
           </Halves>
 
-          <Card>
-            <CardHead>
-              <CardTitle>{t("home.accounts")}</CardTitle>
-              <MoreLink to="/settings">
-                {t("home.manage")} <ArrowRight size={12} />
-              </MoreLink>
-            </CardHead>
-            <AcctGrid>
-              {(balances.data?.accounts ?? [])
-                .filter((a) => a.is_active)
-                .map((a) => {
-                  const card = cardByAccount.get(a.id);
-                  return (
-                    <AcctTile key={a.id} $alert={card?.alert}>
-                      <ItemSub>
-                        {a.is_owned
-                          ? a.institution || accountKindLabel(a.kind)
-                          : t("home.someoneElses")}
-                      </ItemSub>
-                      <span>{a.name}</span>
-                      <AcctBalance $negative={neg(a.balance)}>
-                        {formatMoney(a.balance, a.currency)}
-                      </AcctBalance>
-                      {a.currency !== getBaseCurrency() && (
-                        <ItemSub>≈ {formatMoney(a.balance_usd)}</ItemSub>
-                      )}
-                      {card?.due_date && (
-                        <ItemSub>
-                          {t("home.statement", {
-                            amount: formatMoney(card.statement_balance_usd),
-                            date: formatShortDate(card.due_date),
-                          })}
-                        </ItemSub>
-                      )}
-                    </AcctTile>
-                  );
-                })}
-            </AcctGrid>
-          </Card>
         </Column>
 
-        <Aside>
-          {/* On a phone the bottom bar's "+ Gasto" opens the add sheet. */}
-          <DesktopOnly>
-            <AddTransactionForm />
-          </DesktopOnly>
-
+        <AsideWrap>
+          <AsideCol>
+          <Slot $order={-1}>
           <Card>
             <CardHead>
               <CardTitle>{t("home.headsUp")}</CardTitle>
@@ -907,7 +1078,7 @@ export function Home() {
                     tone="warning"
                     title={t("home.toReview", { count: unreviewed })}
                     sub={t("home.reviewQueue")}
-                    to="/import"
+                    to={ledgerPath("review")}
                   />
                 )}
                 {exceeded.map((l) => (
@@ -954,7 +1125,7 @@ export function Home() {
                     title={t("home.owesYou", { name: b.name })}
                     sub={t("home.settleInPeople")}
                     amount={formatMoney(b.net_usd)}
-                    to="/people"
+                    to={ledgerPath("people")}
                   />
                 ))}
                 {iOwe.map((b) => (
@@ -965,7 +1136,7 @@ export function Home() {
                     title={t("home.youOwe", { name: b.name })}
                     sub={t("home.settleInPeople")}
                     amount={formatMoney(abs(b.net_usd))}
-                    to="/people"
+                    to={ledgerPath("people")}
                   />
                 ))}
               </List>
@@ -973,8 +1144,21 @@ export function Home() {
               <Muted>{t("home.allClear")}</Muted>
             )}
           </Card>
-
-        </Aside>
+          </Slot>
+          <Slot $order={1}>
+            <MoneyCard cardByAccount={cardByAccount} />
+          </Slot>
+          </AsideCol>
+          <AsideCol>
+          {/* On a phone the bottom bar's "+ Gasto" opens the add sheet. */}
+          <Slot $order={-2} data-desktop>
+            <AddTransactionForm />
+          </Slot>
+          <Slot $order={2}>
+            <RecentCard />
+          </Slot>
+          </AsideCol>
+        </AsideWrap>
       </Split>
     </Page>
   );

@@ -1,8 +1,12 @@
 import {
   ArrowsLeftRight,
+  CaretDown,
   DownloadSimple,
+  FunnelSimple,
   PencilSimple,
   TrashSimple,
+  UploadSimple,
+  UsersThree,
   Warning,
 } from "@phosphor-icons/react";
 import {
@@ -12,11 +16,21 @@ import {
   useReactTable,
   type RowSelectionState,
 } from "@tanstack/react-table";
-import { useCallback, useMemo, useState } from "react";
-import styled from "styled-components";
+import {
+  useCallback,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import styled, { useTheme } from "styled-components";
 
 import { DecimalInput } from "../components/DecimalInput";
 import { PotToggle } from "../components/plan/PotToggle";
+import { ReviewQueue } from "../components/ReviewQueue";
+import { Sheet } from "../components/Sheet";
 import {
   Badge,
   Button,
@@ -57,11 +71,126 @@ import {
 } from "../lib/queries";
 import type { Theme } from "../theme";
 import type { Category, Transaction } from "../lib/types";
+import { ledgerPath, settingsPath, type LedgerTab } from "../lib/routes";
+import { useMediaQuery } from "../lib/useMediaQuery";
+import { ImportView } from "./Import";
+import { IncomeView } from "./Income";
+import { PeopleBalances } from "./People";
+import { TransfersView } from "./Transfers";
+import { revealElement } from "./ledger/focus";
+import {
+  LedgerTabs,
+  panelId,
+  parseLedgerTab,
+  tabId,
+} from "./ledger/LedgerTabs";
+import { TxCards } from "./ledger/TxCards";
 
-const Filters = styled.div`
+const FilterGrid = styled.div<{ $stacked: boolean }>`
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
-  gap: ${({ theme }) => theme.space.sm};
+  grid-template-columns: ${({ $stacked }) =>
+    $stacked ? "1fr" : "repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr))"};
+  gap: ${({ theme, $stacked }) => ($stacked ? theme.space.md : theme.space.sm)};
+`;
+
+/** In the wide filter column each control gets a visible label. */
+function FilterField({
+  stacked,
+  label,
+  children,
+}: {
+  stacked: boolean;
+  label: string;
+  children: ReactNode;
+}) {
+  if (!stacked) return <>{children}</>;
+  return (
+    <Field>
+      <FieldLabel as="span" aria-hidden>
+        {label}
+      </FieldLabel>
+      {children}
+    </Field>
+  );
+}
+
+const FILTER_KEYS = [
+  "from",
+  "to",
+  "account",
+  "category",
+  "currency",
+  "nature",
+  "q",
+] as const satisfies readonly (keyof TransactionFilters)[];
+
+const SOURCE: Record<string, TKey> = {
+  manual: "review.source.manual",
+  csv: "review.source.csv",
+  api: "review.source.api",
+};
+
+const Header = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.space.md};
+  flex-wrap: wrap;
+
+  h1 {
+    margin-bottom: 0;
+  }
+`;
+
+const FilterToggle = styled(GhostButton)`
+  align-self: flex-start;
+`;
+
+const FilterCount = styled.span`
+  font-family: ${({ theme }) => theme.font.mono};
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  color: ${({ theme }) => theme.color.textMuted};
+`;
+
+const Caret = styled(CaretDown)<{ $open: boolean }>`
+  transform: rotate(${({ $open }) => ($open ? "180deg" : "0deg")});
+  transition: transform 0.15s ease;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+`;
+
+/**
+ * ≥1440: filters | list | edit panel (panel only while editing).
+ * ≥1920: wider columns, list capped, third column always present.
+ */
+const WideGrid = styled.div<{ $side: boolean; $xxl: boolean }>`
+  display: grid;
+  gap: ${({ theme }) => theme.space.lg};
+  align-items: start;
+  grid-template-columns: ${({ $side, $xxl }) =>
+    $xxl
+      ? "17.5rem minmax(0, 68.75rem) 23.75rem"
+      : $side
+        ? "16.25rem minmax(0, 1fr) 21.25rem"
+        : "16.25rem minmax(0, 1fr)"};
+`;
+
+const FilterColumn = styled.section`
+  position: sticky;
+  top: ${({ theme }) => theme.space.lg};
+`;
+
+const SideColumn = styled.aside`
+  position: sticky;
+  top: ${({ theme }) => theme.space.lg};
+`;
+
+const SideHint = styled(Muted)`
+  padding: ${({ theme }) => theme.space.lg};
+  border: 1px dashed ${({ theme }) => theme.color.border};
+  border-radius: ${({ theme }) => theme.radius.md};
 `;
 
 const Bar = styled(Row)`
@@ -110,9 +239,17 @@ const emptyFilters: TransactionFilters = { page: 1, page_size: 50 };
 
 const column = createColumnHelper<Transaction>();
 
-const EditCard = styled(Card)`
+const EditCard = styled(Card)<{ $side?: boolean }>`
   border-left: 3px solid ${({ theme }) => theme.color.primary};
+  ${({ $side, theme }) =>
+    $side &&
+    `
+    max-height: calc(100vh - 2 * ${theme.space.lg});
+    overflow-y: auto;
+  `}
 `;
+
+const SheetForm = styled.form``;
 
 const EditGrid = styled.div`
   display: grid;
@@ -122,14 +259,21 @@ const EditGrid = styled.div`
 
 const MANUAL_KINDS = ["expense", "income", "adjustment"] as const;
 
+/**
+ * Edit form for one transaction. "card" sits above the list, "side" is the
+ * sticky right-hand panel on wide screens, "sheet" goes inside the phone
+ * bottom sheet (which already shows the heading).
+ */
 function EditTransactionPanel({
   txn,
   categories,
   onClose,
+  variant = "card",
 }: {
   txn: Transaction;
   categories: Category[];
   onClose: () => void;
+  variant?: "card" | "side" | "sheet";
 }) {
   const accounts = useAccounts();
   const update = useUpdateTransaction();
@@ -185,11 +329,12 @@ function EditTransactionPanel({
     }
   }
 
-  return (
-    <EditCard as="form" onSubmit={save}>
+  const body = (
       <Stack $gap="md">
         <Row $gap="sm">
-          <strong>{t("transactions.edit.heading", { id: txn.id })}</strong>
+          {variant !== "sheet" && (
+            <strong>{t("transactions.edit.heading", { id: txn.id })}</strong>
+          )}
           <Muted as="span">{t("transactions.edit.hint")}</Muted>
         </Row>
         <EditGrid>
@@ -296,11 +441,22 @@ function EditTransactionPanel({
           </GhostButton>
         </Row>
       </Stack>
+  );
+
+  if (variant === "sheet") return <SheetForm onSubmit={save}>{body}</SheetForm>;
+  return (
+    <EditCard
+      as="form"
+      onSubmit={save}
+      $side={variant === "side"}
+      aria-label={t("transactions.edit.heading", { id: txn.id })}
+    >
+      {body}
     </EditCard>
   );
 }
 
-export function Transactions() {
+function AllTransactionsView() {
   const [filters, setFilters] = useState<TransactionFilters>(emptyFilters);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [bulkCategory, setBulkCategory] = useState("");
@@ -368,6 +524,26 @@ export function Transactions() {
   }
 
   const categoryOptions = categories.data ?? [];
+
+  // Layout: phone cards < md; filters column + side edit panel ≥ xl;
+  // extra columns, capped table and a fixed third column ≥ xxl.
+  const theme = useTheme();
+  const isPhone = useMediaQuery(`(max-width: ${theme.bp.md})`);
+  const isXl = useMediaQuery(`(min-width: ${theme.bp.xl})`);
+  const isXxl = useMediaQuery(`(min-width: ${theme.bp.xxl})`);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersId = useId();
+  const editRef = useRef<HTMLDivElement>(null);
+
+  function openEdit(tx: Transaction) {
+    setEditing(tx);
+    // Above the list (1024–1440): bring the form into view.
+    if (!isPhone && !isXl) requestAnimationFrame(() => revealElement(editRef.current));
+  }
+
+  const activeFilterCount = FILTER_KEYS.filter(
+    (k) => filters[k] !== undefined && filters[k] !== "",
+  ).length;
 
   const columns = useMemo(
     () => [
@@ -443,6 +619,23 @@ export function Transactions() {
           );
         },
       }),
+      column.display({
+        id: "split",
+        header: () => t("transactions.ledger.split"),
+        cell: ({ row }) =>
+          row.original.shares.length > 0 ? (
+            <Badge>
+              <UsersThree size={12} aria-hidden /> {t("transactions.ledger.split")}
+            </Badge>
+          ) : null,
+      }),
+      column.accessor("source", {
+        header: () => t("transactions.ledger.source"),
+        cell: (info) => {
+          const src = info.getValue();
+          return <Badge>{src in SOURCE ? t(SOURCE[src]) : src}</Badge>;
+        },
+      }),
       column.accessor("amount", {
         header: () => <span>{t("transactions.col.amount")}</span>,
         cell: ({ row }) => {
@@ -480,7 +673,7 @@ export function Transactions() {
             <GhostButton
               type="button"
               aria-label={t("transactions.editRow", { id: tx.id })}
-              onClick={() => setEditing(tx)}
+              onClick={() => openEdit(tx)}
             >
               <PencilSimple size={14} />
             </GhostButton>
@@ -510,6 +703,8 @@ export function Transactions() {
       canAddToPot,
       update,
       t,
+      isPhone,
+      isXl,
     ],
   );
 
@@ -518,7 +713,10 @@ export function Transactions() {
   const table = useReactTable({
     data: rows,
     columns,
-    state: { rowSelection },
+    state: {
+      rowSelection,
+      columnVisibility: { split: isXxl, source: isXxl },
+    },
     getRowId: (r) => String(r.id),
     enableRowSelection: true,
     onRowSelectionChange: setRowSelection,
@@ -550,60 +748,30 @@ export function Transactions() {
   const pageNum = filters.page ?? 1;
   const pageSize = filters.page_size ?? 50;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const visibleColumns = table.getVisibleLeafColumns().length;
 
   const rightAlign = new Set(["amount", "amount_usd"]);
 
-  return (
-    <Stack $gap="lg">
-      <PageTitle>{t("transactions.title")}</PageTitle>
-
-      {editing && (
-        <EditTransactionPanel
-          key={editing.id}
-          txn={editing}
-          categories={categoryOptions}
-          onClose={() => setEditing(null)}
-        />
-      )}
-
-      {rulePrompt && (
-        <RulePrompt>
-          <Muted as="span">
-            {t("transactions.rulePrompt", {
-              merchant: rulePrompt.merchantRaw,
-              category:
-                categoriesById.get(rulePrompt.categoryId)?.name ??
-                t("transactions.ruleThis"),
-            })}
-          </Muted>
-          <Row $gap="sm">
-            <Button
-              type="button"
-              disabled={saveRule.isPending}
-              onClick={createRuleFromPrompt}
-            >
-              {t("transactions.createRule")}
-            </Button>
-            <GhostButton type="button" onClick={() => setRulePrompt(null)}>
-              {t("transactions.notNow")}
-            </GhostButton>
-          </Row>
-        </RulePrompt>
-      )}
-
-      <Filters>
+  const stacked = isXl;
+  const filterFields = (
+    <FilterGrid $stacked={stacked} id={filtersId}>
+      <FilterField stacked={stacked} label={t("transactions.filter.from")}>
         <Input
           type="date"
           aria-label={t("transactions.filter.from")}
           value={filters.from ?? ""}
           onChange={(e) => setFilter("from", e.target.value)}
         />
+      </FilterField>
+      <FilterField stacked={stacked} label={t("transactions.filter.to")}>
         <Input
           type="date"
           aria-label={t("transactions.filter.to")}
           value={filters.to ?? ""}
           onChange={(e) => setFilter("to", e.target.value)}
         />
+      </FilterField>
+      <FilterField stacked={stacked} label={t("transactions.filter.account")}>
         <Select
           aria-label={t("transactions.filter.account")}
           value={filters.account ?? ""}
@@ -618,6 +786,8 @@ export function Transactions() {
             </option>
           ))}
         </Select>
+      </FilterField>
+      <FilterField stacked={stacked} label={t("transactions.filter.category")}>
         <Select
           aria-label={t("transactions.filter.category")}
           value={filters.category ?? ""}
@@ -632,6 +802,8 @@ export function Transactions() {
             </option>
           ))}
         </Select>
+      </FilterField>
+      <FilterField stacked={stacked} label={t("transactions.filter.currency")}>
         <Select
           aria-label={t("transactions.filter.currency")}
           value={filters.currency ?? ""}
@@ -641,6 +813,8 @@ export function Transactions() {
           <option value="USD">USD</option>
           <option value="BRL">BRL</option>
         </Select>
+      </FilterField>
+      <FilterField stacked={stacked} label={t("transactions.filter.nature")}>
         <Select
           aria-label={t("transactions.filter.nature")}
           value={filters.nature ?? ""}
@@ -653,130 +827,365 @@ export function Transactions() {
             </option>
           ))}
         </Select>
+      </FilterField>
+      <FilterField stacked={stacked} label={t("transactions.filter.search")}>
         <Input
-          placeholder={t("transactions.filter.search")}
+          type="search"
+          aria-label={t("transactions.filter.search")}
+          placeholder={stacked ? undefined : t("transactions.filter.search")}
           value={filters.q ?? ""}
           onChange={(e) => setFilter("q", e.target.value)}
         />
-      </Filters>
+      </FilterField>
+      {activeFilterCount > 0 && (
+        <GhostButton
+          type="button"
+          onClick={() => {
+            setFilters({ ...emptyFilters, page_size: filters.page_size });
+            setRowSelection({});
+          }}
+        >
+          {t("transactions.ledger.clearFilters")}
+        </GhostButton>
+      )}
+    </FilterGrid>
+  );
 
-      <Bar>
+  const filtersBlock = isPhone ? (
+    <Stack $gap="sm">
+      <FilterToggle
+        type="button"
+        aria-expanded={filtersOpen}
+        aria-controls={filtersId}
+        onClick={() => setFiltersOpen((o) => !o)}
+      >
+        <FunnelSimple size={16} aria-hidden />
+        {t("transactions.ledger.filters")}
+        {activeFilterCount > 0 && (
+          <FilterCount>
+            {t("transactions.ledger.activeFilters", { count: activeFilterCount })}
+          </FilterCount>
+        )}
+        <Caret size={14} $open={filtersOpen} aria-hidden />
+      </FilterToggle>
+      {filtersOpen && filterFields}
+    </Stack>
+  ) : (
+    filterFields
+  );
+
+  const ruleBlock = rulePrompt && (
+    <RulePrompt>
+      <Muted as="span">
+        {t("transactions.rulePrompt", {
+          merchant: rulePrompt.merchantRaw,
+          category:
+            categoriesById.get(rulePrompt.categoryId)?.name ??
+            t("transactions.ruleThis"),
+        })}
+      </Muted>
+      <Row $gap="sm">
+        <Button
+          type="button"
+          disabled={saveRule.isPending}
+          onClick={createRuleFromPrompt}
+        >
+          {t("transactions.createRule")}
+        </Button>
+        <GhostButton type="button" onClick={() => setRulePrompt(null)}>
+          {t("transactions.notNow")}
+        </GhostButton>
+      </Row>
+    </RulePrompt>
+  );
+
+  const toolbar = (
+    <Bar>
+      <Row $gap="sm">
+        {!isPhone && selectedIds.length > 0 && !meta.demo_mode && (
+          <>
+            <Muted as="span">{t("transactions.selected", { count: selectedIds.length })}</Muted>
+            <InlineSelect
+              value={bulkCategory}
+              onChange={(e) => setBulkCategory(e.target.value)}
+            >
+              <option value="">{t("transactions.setCategory")}</option>
+              <option value="none">{t("common.uncategorized")}</option>
+              {categoryOptions.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </InlineSelect>
+            <Button
+              type="button"
+              disabled={!bulkCategory || bulk.isPending}
+              onClick={async () => {
+                await bulk.mutateAsync({
+                  transaction_ids: selectedIds,
+                  category_id:
+                    bulkCategory === "none" ? null : Number(bulkCategory),
+                });
+                setRowSelection({});
+                setBulkCategory("");
+              }}
+            >
+              {t("transactions.apply")}
+            </Button>
+          </>
+        )}
+      </Row>
+      <GhostButton type="button" onClick={exportCsv}>
+        <DownloadSimple size={16} />
+        {t("transactions.exportCsv")}
+      </GhostButton>
+    </Bar>
+  );
+
+  const list = isPhone ? (
+    <TxCards
+      rows={rows}
+      accountName={accountName}
+      categoriesById={categoriesById}
+      canAddToPot={canAddToPot}
+      readOnly={meta.demo_mode}
+      potPending={update.isPending}
+      onOpen={openEdit}
+      onTogglePot={(tx) =>
+        update.mutate({ id: tx.id, adds_to_pot: !tx.adds_to_pot })
+      }
+    />
+  ) : (
+    <TableScroll>
+      <Table>
+        <thead>
+          {table.getHeaderGroups().map((hg) => (
+            <tr key={hg.id}>
+              {hg.headers.map((header) => {
+                const HeaderCell = rightAlign.has(header.column.id)
+                  ? RightTh
+                  : Th;
+                return (
+                  <HeaderCell key={header.id}>
+                    {flexRender(
+                      header.column.columnDef.header,
+                      header.getContext(),
+                    )}
+                  </HeaderCell>
+                );
+              })}
+            </tr>
+          ))}
+        </thead>
+        <tbody>
+          {table.getRowModel().rows.map((row) => (
+            <tr key={row.id}>
+              {row.getVisibleCells().map((cell) => {
+                const Cell = rightAlign.has(cell.column.id) ? RightTd : Td;
+                return (
+                  <Cell key={cell.id}>
+                    {flexRender(
+                      cell.column.columnDef.cell,
+                      cell.getContext(),
+                    )}
+                  </Cell>
+                );
+              })}
+            </tr>
+          ))}
+          {rows.length === 0 && (
+            <tr>
+              <Td colSpan={visibleColumns}>
+                <Muted as="span">{t("transactions.empty")}</Muted>
+              </Td>
+            </tr>
+          )}
+        </tbody>
+      </Table>
+    </TableScroll>
+  );
+
+  const pagination = (
+    <Bar>
+      <Muted as="span">
+        {t("transactions.total", { count: total })}
+      </Muted>
+      <Row $gap="sm">
+        <GhostButton
+          type="button"
+          disabled={pageNum <= 1}
+          onClick={() =>
+            setFilters((f) => ({ ...f, page: (f.page ?? 1) - 1 }))
+          }
+        >
+          {t("transactions.previous")}
+        </GhostButton>
+        <Num as="span">
+          {pageNum} / {pageCount}
+        </Num>
+        <GhostButton
+          type="button"
+          disabled={pageNum >= pageCount}
+          onClick={() =>
+            setFilters((f) => ({ ...f, page: (f.page ?? 1) + 1 }))
+          }
+        >
+          {t("transactions.next")}
+        </GhostButton>
+      </Row>
+    </Bar>
+  );
+
+  const editPanel = (variant: "card" | "side") =>
+    editing && (
+      <EditTransactionPanel
+        key={editing.id}
+        txn={editing}
+        categories={categoryOptions}
+        onClose={() => setEditing(null)}
+        variant={variant}
+      />
+    );
+
+  if (isPhone) {
+    return (
+      <Stack $gap="md">
+        {ruleBlock}
+        {filtersBlock}
+        {toolbar}
+        {list}
+        {pagination}
+        <Sheet
+          open={editing !== null}
+          onClose={() => setEditing(null)}
+          title={
+            editing ? t("transactions.edit.heading", { id: editing.id }) : ""
+          }
+        >
+          {editing && (
+            <EditTransactionPanel
+              key={editing.id}
+              txn={editing}
+              categories={categoryOptions}
+              onClose={() => setEditing(null)}
+              variant="sheet"
+            />
+          )}
+        </Sheet>
+      </Stack>
+    );
+  }
+
+  if (isXl) {
+    const showSide = isXxl || editing !== null;
+    return (
+      <WideGrid $side={showSide} $xxl={isXxl}>
+        <FilterColumn aria-label={t("transactions.ledger.filters")}>
+          {filtersBlock}
+        </FilterColumn>
+        <Stack $gap="md">
+          {ruleBlock}
+          {toolbar}
+          {list}
+          {pagination}
+        </Stack>
+        {showSide && (
+          <SideColumn>
+            {editing ? (
+              editPanel("side")
+            ) : (
+              <SideHint>{t("transactions.ledger.pickToEdit")}</SideHint>
+            )}
+          </SideColumn>
+        )}
+      </WideGrid>
+    );
+  }
+
+  return (
+    <Stack $gap="lg">
+      <div ref={editRef}>{editPanel("card")}</div>
+      {ruleBlock}
+      {filtersBlock}
+      {toolbar}
+      {list}
+      {pagination}
+    </Stack>
+  );
+}
+
+/**
+ * Lançamentos: one page for every money movement, split into URL-driven
+ * tabs (`?tab=all|income|transfers|people|review`). Header actions jump to
+ * `?tab=review&import=1` and `?tab=transfers&new=transfer`.
+ */
+export function Transactions() {
+  const t = useT();
+  const meta = useMeta();
+  const [params, setParams] = useSearchParams();
+  const tab = parseLedgerTab(params.get("tab"));
+  const review = useTransactions({ needs_review: true, page_size: 1 });
+
+  function select(next: LedgerTab) {
+    if (next === tab) return;
+    setParams(next === "all" ? {} : { tab: next }, { replace: true });
+  }
+
+  return (
+    <Stack $gap="lg">
+      <Header>
+        <PageTitle>{t("transactions.title")}</PageTitle>
         <Row $gap="sm">
-          {selectedIds.length > 0 && !meta.demo_mode && (
-            <>
-              <Muted as="span">{t("transactions.selected", { count: selectedIds.length })}</Muted>
-              <InlineSelect
-                value={bulkCategory}
-                onChange={(e) => setBulkCategory(e.target.value)}
-              >
-                <option value="">{t("transactions.setCategory")}</option>
-                <option value="none">{t("common.uncategorized")}</option>
-                {categoryOptions.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </InlineSelect>
-              <Button
-                type="button"
-                disabled={!bulkCategory || bulk.isPending}
-                onClick={async () => {
-                  await bulk.mutateAsync({
-                    transaction_ids: selectedIds,
-                    category_id:
-                      bulkCategory === "none" ? null : Number(bulkCategory),
-                  });
-                  setRowSelection({});
-                  setBulkCategory("");
-                }}
-              >
-                {t("transactions.apply")}
-              </Button>
-            </>
+          <GhostButton as={Link} to={ledgerPath("review", { import: "1" })}>
+            <UploadSimple size={16} aria-hidden />
+            {t("transactions.ledger.importStatement")}
+          </GhostButton>
+          {!meta.demo_mode && (
+            <GhostButton
+              as={Link}
+              to={ledgerPath("transfers", { new: "transfer" })}
+            >
+              <ArrowsLeftRight size={16} aria-hidden />
+              {t("transactions.ledger.newTransfer")}
+            </GhostButton>
           )}
         </Row>
-        <GhostButton type="button" onClick={exportCsv}>
-          <DownloadSimple size={16} />
-          {t("transactions.exportCsv")}
-        </GhostButton>
-      </Bar>
+      </Header>
 
-      <TableScroll>
-        <Table>
-          <thead>
-            {table.getHeaderGroups().map((hg) => (
-              <tr key={hg.id}>
-                {hg.headers.map((header) => {
-                  const HeaderCell = rightAlign.has(header.column.id)
-                    ? RightTh
-                    : Th;
-                  return (
-                    <HeaderCell key={header.id}>
-                      {flexRender(
-                        header.column.columnDef.header,
-                        header.getContext(),
-                      )}
-                    </HeaderCell>
-                  );
-                })}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            {table.getRowModel().rows.map((row) => (
-              <tr key={row.id}>
-                {row.getVisibleCells().map((cell) => {
-                  const Cell = rightAlign.has(cell.column.id) ? RightTd : Td;
-                  return (
-                    <Cell key={cell.id}>
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext(),
-                      )}
-                    </Cell>
-                  );
-                })}
-              </tr>
-            ))}
-            {rows.length === 0 && (
-              <tr>
-                <Td colSpan={columns.length}>
-                  <Muted as="span">{t("transactions.empty")}</Muted>
-                </Td>
-              </tr>
-            )}
-          </tbody>
-        </Table>
-      </TableScroll>
+      <LedgerTabs
+        active={tab}
+        onSelect={select}
+        reviewCount={review.data?.total}
+      />
 
-      <Bar>
-        <Muted as="span">
-          {t("transactions.total", { count: total })}
-        </Muted>
-        <Row $gap="sm">
-          <GhostButton
-            type="button"
-            disabled={pageNum <= 1}
-            onClick={() =>
-              setFilters((f) => ({ ...f, page: (f.page ?? 1) - 1 }))
-            }
-          >
-            {t("transactions.previous")}
-          </GhostButton>
-          <Num as="span">
-            {pageNum} / {pageCount}
-          </Num>
-          <GhostButton
-            type="button"
-            disabled={pageNum >= pageCount}
-            onClick={() =>
-              setFilters((f) => ({ ...f, page: (f.page ?? 1) + 1 }))
-            }
-          >
-            {t("transactions.next")}
-          </GhostButton>
-        </Row>
-      </Bar>
+      <div
+        role="tabpanel"
+        id={panelId(tab)}
+        aria-labelledby={tabId(tab)}
+        tabIndex={0}
+      >
+        {tab === "all" && <AllTransactionsView />}
+        {tab === "income" && <IncomeView />}
+        {tab === "transfers" && <TransfersView />}
+        {tab === "people" && (
+          <Stack $gap="lg">
+            <PeopleBalances />
+            <Row $gap="sm">
+              <Muted as="span">{t("transactions.ledger.peopleHint")}</Muted>
+              <GhostButton as={Link} to={settingsPath("people")}>
+                <UsersThree size={16} aria-hidden />
+                {t("transactions.ledger.managePeople")}
+              </GhostButton>
+            </Row>
+          </Stack>
+        )}
+        {tab === "review" && (
+          <Stack $gap="xl">
+            <ImportView collapsible />
+            <ReviewQueue />
+          </Stack>
+        )}
+      </div>
     </Stack>
   );
 }

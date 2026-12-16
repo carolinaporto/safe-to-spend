@@ -3,6 +3,9 @@ import { defineNs } from "../types";
 export default defineNs({
   en: {
     title: "Import statements",
+    uploadTitle: "Import a statement",
+    showUpload: "Upload CSV",
+    hideUpload: "Hide upload",
     account: "Account",
     format: "Format",
     parsers: {
@@ -46,6 +49,9 @@ export default defineNs({
   },
   "pt-BR": {
     title: "Importar extratos",
+    uploadTitle: "Importar extrato",
+    showUpload: "Enviar CSV",
+    hideUpload: "Ocultar envio",
     account: "Conta",
     format: "Formato",
     parsers: {

@@ -358,6 +358,21 @@ function ResetLinksSection({ disabled }: { disabled: boolean }) {
   );
 }
 
+/** Users, invites and reset links, without a page title — the Admin section
+ *  of Ajustes. */
+export function AdminSections() {
+  const meta = useMeta();
+  const t = useT();
+  return (
+    <Stack>
+      {meta.demo_mode && <Muted>{t("admin.demoDisabled")}</Muted>}
+      <InvitesSection disabled={meta.demo_mode} />
+      <UsersSection disabled={meta.demo_mode} />
+      <ResetLinksSection disabled={meta.demo_mode} />
+    </Stack>
+  );
+}
+
 export function Admin() {
   const meta = useMeta();
   const t = useT();

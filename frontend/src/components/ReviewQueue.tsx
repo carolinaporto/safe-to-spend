@@ -3,12 +3,6 @@ import { useMemo } from "react";
 import styled from "styled-components";
 
 import { useT, type TKey } from "../i18n";
-
-const SOURCE: Record<string, TKey> = {
-  manual: "review.source.manual",
-  csv: "review.source.csv",
-  api: "review.source.api",
-};
 import { formatDate, formatMoney, getBaseCurrency } from "../lib/format";
 import {
   useAccounts,
@@ -17,6 +11,12 @@ import {
   useUpdateTransaction,
 } from "../lib/queries";
 import { Badge, Card, GhostButton, Muted, Num, Row, Select, Stack } from "./ui";
+
+const SOURCE: Record<string, TKey> = {
+  manual: "review.source.manual",
+  csv: "review.source.csv",
+  api: "review.source.api",
+};
 
 const Item = styled(Card)`
   display: grid;

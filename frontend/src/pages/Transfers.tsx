@@ -4,7 +4,7 @@ import {
   Plus,
   TrashSimple,
 } from "@phosphor-icons/react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import styled from "styled-components";
 
 import { ConversionCostChart, TransferCostChart } from "../components/charts";
@@ -43,6 +43,7 @@ import {
   useUpdateTransfer,
 } from "../lib/queries";
 import type { Transfer } from "../lib/types";
+import { revealElement, useUrlIntent } from "./ledger/focus";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -99,7 +100,12 @@ const emptyDraft = {
   date: today(),
 };
 
-export function Transfers() {
+/**
+ * Transfers content without a page title (Lançamentos → Transferências):
+ * FX-cost summary first, then the record form, then history.
+ * `?new=transfer` scrolls to the form and focuses its first field.
+ */
+export function TransfersView() {
   const accounts = useAccounts();
   const transfers = useTransfers();
   const summary = useTransferSummary();
@@ -111,6 +117,20 @@ export function Transfers() {
   const [draft, setDraft] = useState(emptyDraft);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [error, setError] = useState<UiError>(null);
+  const formRef = useRef<HTMLDivElement>(null);
+  const firstFieldRef = useRef<HTMLSelectElement>(null);
+
+  function revealForm() {
+    revealElement(formRef.current);
+    firstFieldRef.current?.focus({ preventScroll: true });
+  }
+
+  useUrlIntent("new", "transfer", () => {
+    if (meta.demo_mode) return true; // no form to show
+    if (!firstFieldRef.current) return false;
+    revealForm();
+    return true;
+  });
 
   function editTransfer(tr: Transfer) {
     setEditingId(tr.id);
@@ -124,7 +144,7 @@ export function Transfers() {
       date: tr.date.slice(0, 10),
     });
     setError(null);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    revealForm();
   }
 
   function cancelEdit() {
@@ -176,8 +196,6 @@ export function Transfers() {
 
   return (
     <Stack $gap="xl">
-      <PageTitle>{t("transfers.title")}</PageTitle>
-
       <Grid>
         <Card>
           <Stat>
@@ -235,7 +253,7 @@ export function Transfers() {
       </Grid>
 
       {!meta.demo_mode && (
-        <Card>
+        <Card ref={formRef}>
           <SectionTitle>
             {editingId !== null
               ? t("transfers.editTitle", { id: editingId })
@@ -245,6 +263,7 @@ export function Transfers() {
             <Field>
               <FieldLabel>{t("transfers.from")}</FieldLabel>
               <Select
+                ref={firstFieldRef}
                 required
                 value={draft.from_account_id}
                 onChange={(e) =>
@@ -428,6 +447,16 @@ export function Transfers() {
           </Table>
         </TableScroll>
       </Card>
+    </Stack>
+  );
+}
+
+export function Transfers() {
+  const t = useT();
+  return (
+    <Stack $gap="xl">
+      <PageTitle>{t("transfers.title")}</PageTitle>
+      <TransfersView />
     </Stack>
   );
 }

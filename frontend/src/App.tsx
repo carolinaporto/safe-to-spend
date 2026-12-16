@@ -6,7 +6,7 @@ import { ONBOARDING_PATH, PlanGate } from "./app/PlanGate";
 import { useAuth } from "./auth/AuthContext";
 import { Muted } from "./components/ui";
 import { useT } from "./i18n";
-import { useMe } from "./lib/access";
+import { ledgerPath, settingsPath } from "./lib/routes";
 import { AcceptInvite } from "./pages/AcceptInvite";
 import { Login } from "./pages/Login";
 import { ResetPassword } from "./pages/ResetPassword";
@@ -20,17 +20,11 @@ function page<K extends string>(
   return lazy(() => load().then((m) => ({ default: m[name] })));
 }
 
-const Account = page(() => import("./pages/Account"), "Account");
-const Admin = page(() => import("./pages/Admin"), "Admin");
 const Budget = page(() => import("./pages/Budget"), "Budget");
 const Home = page(() => import("./pages/Home"), "Home");
-const Import = page(() => import("./pages/Import"), "Import");
-const Income = page(() => import("./pages/Income"), "Income");
 const Onboarding = page(() => import("./pages/Onboarding"), "Onboarding");
-const People = page(() => import("./pages/People"), "People");
 const Settings = page(() => import("./pages/Settings"), "Settings");
 const Transactions = page(() => import("./pages/Transactions"), "Transactions");
-const Transfers = page(() => import("./pages/Transfers"), "Transfers");
 
 function Loading() {
   const t = useT();
@@ -39,9 +33,8 @@ function Loading() {
 
 const wait = (node: ReactNode) => <Suspense fallback={<Loading />}>{node}</Suspense>;
 
-/** Mounted only when signed in, so `useMe` never runs without a token. */
+/** Mounted only when signed in. */
 function SignedInRoutes() {
-  const me = useMe();
   return (
     <PlanGate>
       <Routes>
@@ -51,17 +44,16 @@ function SignedInRoutes() {
         <Route element={<AppShell />}>
           <Route index element={wait(<Home />)} />
           <Route path="transactions" element={wait(<Transactions />)} />
-          <Route path="import" element={wait(<Import />)} />
-          <Route path="transfers" element={wait(<Transfers />)} />
           <Route path="budget" element={wait(<Budget />)} />
-          <Route path="people" element={wait(<People />)} />
-          <Route path="income" element={wait(<Income />)} />
           <Route path="settings" element={wait(<Settings />)} />
-          <Route path="account" element={wait(<Account />)} />
-          {/* Hidden from non-admins; the API answers them 404 anyway. */}
-          {me.data?.is_admin && <Route path="admin" element={wait(<Admin />)} />}
-          {/* Don't bounce /admin to / before we know who this is. */}
-          {me.isPending && <Route path="admin" element={null} />}
+          {/* Old pages, now tabs of Lançamentos or sections of Ajustes. */}
+          <Route path="import" element={<Navigate to={ledgerPath("review", { import: "1" })} replace />} />
+          <Route path="transfers" element={<Navigate to={ledgerPath("transfers")} replace />} />
+          <Route path="people" element={<Navigate to={ledgerPath("people")} replace />} />
+          <Route path="income" element={<Navigate to={ledgerPath("income")} replace />} />
+          <Route path="account" element={<Navigate to={settingsPath("access")} replace />} />
+          {/* Ajustes hides the section from non-admins; the API answers them 404 anyway. */}
+          <Route path="admin" element={<Navigate to={settingsPath("admin")} replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

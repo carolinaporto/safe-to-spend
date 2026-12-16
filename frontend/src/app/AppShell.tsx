@@ -1,4 +1,12 @@
-import { CaretDown, DotsThree, Plus, SignOut } from "@phosphor-icons/react";
+import {
+  ArrowsLeftRight,
+  CaretDown,
+  FileArrowUp,
+  Minus,
+  Plus,
+  SignOut,
+  UserCircle,
+} from "@phosphor-icons/react";
 import {
   createContext,
   useCallback,
@@ -7,7 +15,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import styled, { css } from "styled-components";
 
 import { useAuth } from "../auth/AuthContext";
@@ -18,18 +26,16 @@ import { ThemeSwitch } from "../components/ThemeSwitch";
 import { useT } from "../i18n";
 import { useMe } from "../lib/access";
 import { useMeta } from "../lib/meta";
-import { navItems, type NavItem } from "./nav";
+import { ledgerPath, settingsPath } from "../lib/routes";
+import { navItems } from "./nav";
 
 /* -------------------------------------------------------------- placement */
 
-// Desktop: everything in the top bar except the personal pages, which live
-// in the user menu. Phone: three tabs + the central add button + "More".
-const MENU_ONLY = new Set(["/settings", "/account", "/admin"]);
-const PHONE_TABS = ["/", "/transactions", "/budget"];
 
 /* ---------------------------------------------------------- add sheet API */
 
-const AddSheetContext = createContext<() => void>(() => {});
+type AddKind = "expense" | "income";
+const AddSheetContext = createContext<(kind?: AddKind) => void>(() => {});
 
 /** Open the quick add-transaction sheet from anywhere inside the shell. */
 export function useOpenAddSheet() {
@@ -145,6 +151,32 @@ const Grow = styled.div`
   flex: 1;
 `;
 
+const AddGroup = styled.div`
+  position: relative;
+  display: inline-flex;
+
+  @media (max-width: ${({ theme }) => theme.bp.md}) {
+    display: none;
+  }
+`;
+
+const AddCaret = styled.button`
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2.25rem;
+  margin-left: 1px;
+  border: 0;
+  border-radius: 0 ${({ theme }) => `${theme.radius.md} ${theme.radius.md}`} 0;
+  background: ${({ theme }) => theme.color.primary};
+  color: ${({ theme }) => theme.color.primaryText};
+  cursor: pointer;
+
+  &:hover {
+    background: ${({ theme }) => theme.color.primaryHover};
+  }
+`;
+
 const AddButton = styled.button`
   display: inline-flex;
   align-items: center;
@@ -152,7 +184,7 @@ const AddButton = styled.button`
   height: 2.25rem;
   padding: 0 ${({ theme }) => theme.space.md};
   border: 0;
-  border-radius: ${({ theme }) => theme.radius.md};
+  border-radius: ${({ theme }) => `${theme.radius.md} 0 0 ${theme.radius.md}`};
   background: ${({ theme }) => theme.color.primary};
   color: ${({ theme }) => theme.color.primaryText};
   font-size: ${({ theme }) => theme.fontSize.sm};
@@ -163,20 +195,12 @@ const AddButton = styled.button`
   &:hover {
     background: ${({ theme }) => theme.color.primaryHover};
   }
-
-  @media (max-width: ${({ theme }) => theme.bp.md}) {
-    display: none;
-  }
 `;
 
 /* -------------------------------------------------------------- user menu */
 
 const MenuWrap = styled.div`
   position: relative;
-
-  @media (max-width: ${({ theme }) => theme.bp.md}) {
-    display: none;
-  }
 `;
 
 const MenuButton = styled.button`
@@ -332,9 +356,6 @@ const Tab = styled(NavLink)`
   ${tabCss}
 `;
 
-const TabButton = styled.button`
-  ${tabCss}
-`;
 
 
 const PhoneAdd = styled.button`
@@ -359,52 +380,6 @@ const PhoneAdd = styled.button`
   }
 `;
 
-const MoreGrid = styled.div`
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: ${({ theme }) => theme.space.sm};
-`;
-
-const MoreLink = styled(NavLink)`
-  display: flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.space.sm};
-  min-height: 3rem;
-  padding: ${({ theme }) => `${theme.space.sm} ${theme.space.md}`};
-  border-radius: ${({ theme }) => theme.radius.md};
-  background: ${({ theme }) => theme.color.bg};
-  border: 1px solid ${({ theme }) => theme.color.borderSoft};
-  font-size: ${({ theme }) => theme.fontSize.sm};
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
-
-  svg {
-    color: ${({ theme }) => theme.color.textMuted};
-  }
-
-  &.active {
-    border-color: ${({ theme }) => theme.color.primary};
-  }
-`;
-
-const MoreBlock = styled.div`
-  margin-top: ${({ theme }) => theme.space.lg};
-`;
-
-const SignOutWide = styled.button`
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: ${({ theme }) => theme.space.sm};
-  width: 100%;
-  min-height: 3rem;
-  margin-top: ${({ theme }) => theme.space.lg};
-  border: 1px solid ${({ theme }) => theme.color.border};
-  border-radius: ${({ theme }) => theme.radius.md};
-  background: none;
-  color: ${({ theme }) => theme.color.text};
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
-  cursor: pointer;
-`;
 
 const Main = styled.main`
   flex: 1;
@@ -425,20 +400,13 @@ const Main = styled.main`
 
 /* -------------------------------------------------------------------- page */
 
-function UserMenu({
-  items,
-  onSignOut,
-}: {
-  items: NavItem[];
-  onSignOut: () => void;
-}) {
-  const me = useMe();
-  const t = useT();
+/** Closes on outside click and Escape; shared by the account and add menus. */
+function useDropdown() {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const location = useLocation();
 
-  useEffect(() => setOpen(false), [location.pathname]);
+  useEffect(() => setOpen(false), [location.pathname, location.search]);
 
   useEffect(() => {
     if (!open) return;
@@ -455,6 +423,88 @@ function UserMenu({
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
+
+  return { open, setOpen, wrap };
+}
+
+interface NewAction {
+  key: string;
+  icon: typeof Plus;
+  label: string;
+  hint?: string;
+  run: () => void;
+}
+
+/** Gasto / Entrada / Transferência / Importar extrato. */
+function useNewActions(openAdd: (kind?: AddKind) => void): NewAction[] {
+  const t = useT();
+  const meta = useMeta();
+  const navigate = useNavigate();
+  const actions: NewAction[] = [
+    { key: "expense", icon: Minus, label: t("nav.addExpense"), hint: t("nav.addExpenseHint"), run: () => openAdd("expense") },
+    { key: "income", icon: Plus, label: t("nav.addIncome"), run: () => openAdd("income") },
+    {
+      key: "transfer",
+      icon: ArrowsLeftRight,
+      label: t("nav.addTransfer"),
+      run: () => navigate(ledgerPath("transfers", { new: "transfer" })),
+    },
+  ];
+  if (meta.import_enabled) {
+    actions.push({
+      key: "import",
+      icon: FileArrowUp,
+      label: t("nav.importStatement"),
+      run: () => navigate(ledgerPath("review", { import: "1" })),
+    });
+  }
+  return actions;
+}
+
+function AddMenu({ openAdd }: { openAdd: (kind?: AddKind) => void }) {
+  const t = useT();
+  const { open, setOpen, wrap } = useDropdown();
+  const actions = useNewActions(openAdd);
+  return (
+    <AddGroup ref={wrap}>
+      <AddButton type="button" onClick={() => openAdd("expense")}>
+        <Plus size={16} weight="bold" />
+        {t("nav.add")}
+      </AddButton>
+      <AddCaret
+        type="button"
+        aria-haspopup="true"
+        aria-expanded={open}
+        aria-label={t("nav.newMenu")}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <CaretDown size={14} weight="bold" />
+      </AddCaret>
+      {open && (
+        <Menu>
+          {actions.slice(1).map(({ key, icon: Icon, label, run }) => (
+            <MenuAction
+              key={key}
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                run();
+              }}
+            >
+              <Icon size={18} />
+              {label}
+            </MenuAction>
+          ))}
+        </Menu>
+      )}
+    </AddGroup>
+  );
+}
+
+function UserMenu({ onSignOut }: { onSignOut: () => void }) {
+  const me = useMe();
+  const t = useT();
+  const { open, setOpen, wrap } = useDropdown();
 
   const initial = (me.data?.name || me.data?.email || "?").trim()[0]?.toUpperCase();
 
@@ -479,12 +529,10 @@ function UserMenu({
             </MenuWho>
           )}
           <MenuSection>
-            {items.map(({ to, label, icon: Icon }) => (
-              <MenuLink key={to} to={to}>
-                <Icon size={18} />
-                {t(label)}
-              </MenuLink>
-            ))}
+            <MenuLink to={settingsPath("access")}>
+              <UserCircle size={18} />
+              {t("nav.myAccess")}
+            </MenuLink>
           </MenuSection>
           <MenuSection>
             <SectionLabel>{t("common.theme")}</SectionLabel>
@@ -506,31 +554,47 @@ function UserMenu({
   );
 }
 
+const NewList = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.space.xs};
+`;
+
+const NewHint = styled.span`
+  display: block;
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  color: ${({ theme }) => theme.color.textMuted};
+`;
+
+const HOLD_MS = 450;
+
 export function AppShell() {
   const { logout } = useAuth();
   const meta = useMeta();
-  const me = useMe();
   const t = useT();
-  const location = useLocation();
-  const [adding, setAdding] = useState(false);
-  const [more, setMore] = useState(false);
+  const [adding, setAdding] = useState<AddKind | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const holdTimer = useRef<number | null>(null);
+  const held = useRef(false);
 
-  useEffect(() => setMore(false), [location.pathname]);
+  const openAdd = useCallback((kind: AddKind = "expense") => {
+    setChoosing(false);
+    setAdding(kind);
+  }, []);
+  const actions = useNewActions(openAdd);
 
-  const items = navItems.filter(
-    (item) =>
-      (!item.requiresImport || meta.import_enabled) &&
-      (!item.requiresAdmin || me.data?.is_admin),
-  );
-  const barItems = items.filter((i) => !MENU_ONLY.has(i.to));
-  const menuItems = items.filter((i) => MENU_ONLY.has(i.to));
-  const tabs = PHONE_TABS.map((to) => items.find((i) => i.to === to)).filter(
-    (i): i is NavItem => i != null,
-  );
-  const moreItems = items.filter((i) => !PHONE_TABS.includes(i.to));
-  const moreActive = moreItems.some((i) => location.pathname.startsWith(i.to));
-
-  const openAdd = useCallback(() => setAdding(true), []);
+  // Phone: tap = add an expense; press and hold (or right-click) = the menu.
+  const startHold = () => {
+    held.current = false;
+    holdTimer.current = window.setTimeout(() => {
+      held.current = true;
+      setChoosing(true);
+    }, HOLD_MS);
+  };
+  const endHold = () => {
+    if (holdTimer.current) window.clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+  };
 
   const brand = (
     <Brand to="/" end aria-label={t("nav.homeLink")}>
@@ -544,24 +608,28 @@ export function AppShell() {
     </Brand>
   );
 
+  const tab = ({ to, label, icon: Icon, end }: (typeof navItems)[number]) => (
+    <Tab key={to} to={to} end={end}>
+      <Icon size={22} />
+      {t(label)}
+    </Tab>
+  );
+
   return (
     <AddSheetContext.Provider value={openAdd}>
       <Layout>
         <TopBar>
           {brand}
           <DesktopNav aria-label={t("nav.main")}>
-            {barItems.map(({ to, label, end }) => (
+            {navItems.map(({ to, label, end }) => (
               <TopLink key={to} to={to} end={end}>
                 {t(label)}
               </TopLink>
             ))}
           </DesktopNav>
           <Grow />
-          <AddButton type="button" onClick={openAdd}>
-            <Plus size={16} weight="bold" />
-            {t("nav.add")}
-          </AddButton>
-          <UserMenu items={menuItems} onSignOut={logout} />
+          <AddMenu openAdd={openAdd} />
+          <UserMenu onSignOut={logout} />
         </TopBar>
 
         <Main>
@@ -569,62 +637,67 @@ export function AppShell() {
         </Main>
 
         <BottomNav aria-label={t("nav.main")}>
-          {tabs.slice(0, 2).map(({ to, label, icon: Icon, end }) => (
-            <Tab key={to} to={to} end={end}>
-              <Icon size={22} />
-              {t(label)}
-            </Tab>
-          ))}
-          <PhoneAdd type="button" onClick={openAdd}>
+          {navItems.slice(0, 2).map(tab)}
+          <PhoneAdd
+            type="button"
+            aria-description={t("nav.holdHint")}
+            onPointerDown={startHold}
+            onPointerUp={endHold}
+            onPointerLeave={endHold}
+            onPointerCancel={endHold}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              endHold();
+              setChoosing(true);
+            }}
+            onClick={() => {
+              if (held.current) {
+                held.current = false;
+                return;
+              }
+              openAdd("expense");
+            }}
+          >
             <Plus size={16} weight="bold" />
             {t("nav.add")}
           </PhoneAdd>
-          {tabs.slice(2).map(({ to, label, icon: Icon, end }) => (
-            <Tab key={to} to={to} end={end}>
-              <Icon size={22} />
-              {t(label)}
-            </Tab>
-          ))}
-          <TabButton
-            type="button"
-            onClick={() => setMore(true)}
-            className={moreActive ? "active" : undefined}
-            aria-haspopup="dialog"
-          >
-            <DotsThree size={22} weight="bold" />
-            {t("nav.more")}
-          </TabButton>
+          {navItems.slice(2).map(tab)}
         </BottomNav>
 
-        <Sheet open={more} onClose={() => setMore(false)} title={t("nav.more")}>
-          <MoreGrid>
-            {moreItems.map(({ to, label, icon: Icon }) => (
-              <MoreLink key={to} to={to}>
+        <Sheet open={choosing} onClose={() => setChoosing(false)} title={t("nav.newTitle")}>
+          <NewList>
+            {actions.map(({ key, icon: Icon, label, hint, run }) => (
+              <MenuAction
+                key={key}
+                type="button"
+                onClick={() => {
+                  setChoosing(false);
+                  run();
+                }}
+              >
                 <Icon size={20} />
-                {t(label)}
-              </MoreLink>
+                <span>
+                  {label}
+                  {hint && <NewHint>{hint}</NewHint>}
+                </span>
+              </MenuAction>
             ))}
-          </MoreGrid>
-          <MoreBlock>
-            <SectionLabel>{t("common.theme")}</SectionLabel>
-            <ThemeSwitch compact />
-          </MoreBlock>
-          <MoreBlock>
-            <SectionLabel>{t("common.languageHint")}</SectionLabel>
-            <LocaleSwitch />
-          </MoreBlock>
-          <SignOutWide type="button" onClick={logout}>
-            <SignOut size={18} />
-            {t("nav.signOut")}
-          </SignOutWide>
+          </NewList>
         </Sheet>
 
         <Sheet
-          open={adding}
-          onClose={() => setAdding(false)}
+          open={adding != null}
+          onClose={() => setAdding(null)}
           title={t("nav.addTransaction")}
         >
-          <AddTransactionForm variant="sheet" onSaved={() => setAdding(false)} />
+          {adding != null && (
+            <AddTransactionForm
+              key={adding}
+              variant="sheet"
+              defaultKind={adding}
+              onSaved={() => setAdding(null)}
+            />
+          )}
         </Sheet>
       </Layout>
     </AddSheetContext.Provider>

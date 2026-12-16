@@ -2,10 +2,18 @@ import { CaretLeft, CaretRight, Copy } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import styled from "styled-components";
 
+import { Link } from "react-router-dom";
+
 import { DecimalInput } from "../components/DecimalInput";
+import {
+  EquationList,
+  type EquationLine,
+} from "../components/placar/EquationList";
+import { StatTiles, type StatTile } from "../components/placar/StatTiles";
 import {
   Button,
   Card,
+  CardTitle,
   ErrorText,
   GhostButton,
   Muted,
@@ -17,8 +25,15 @@ import { useT } from "../i18n";
 import { errorText, type UiError } from "../i18n/errors";
 import { formatMonth, formatMoney, toPlotNumber } from "../lib/format";
 import { useMeta } from "../lib/meta";
-import { useBudget, useCopyBudget, useSaveBudget } from "../lib/queries";
-import type { BudgetLine } from "../lib/types";
+import {
+  useBudget,
+  useCopyBudget,
+  useMonthlySummary,
+  useOverview,
+  useSaveBudget,
+} from "../lib/queries";
+import { settingsPath } from "../lib/routes";
+import type { BudgetLine, BudgetMonth, DashboardOverview } from "../lib/types";
 
 function shiftMonth(month: string, delta: number): string {
   const [y, m] = month.split("-").map(Number);
@@ -28,7 +43,7 @@ function shiftMonth(month: string, delta: number): string {
 
 const Line = styled.div`
   display: grid;
-  grid-template-columns: minmax(10rem, 18rem) 7rem 4.5rem minmax(0, 1fr) 12rem;
+  grid-template-columns: minmax(9rem, 18rem) 7rem 4.5rem minmax(3rem, 1fr) 15.5rem;
   gap: ${({ theme }) => theme.space.md};
   align-items: center;
   padding: ${({ theme }) => `${theme.space.sm} 0`};
@@ -97,6 +112,17 @@ const Remaining = styled.span<{ $negative: boolean }>`
   font-variant-numeric: tabular-nums;
   color: ${({ theme, $negative }) =>
     $negative ? theme.color.danger : theme.color.textMuted};
+
+  /* Phone: "spent of budget" may break before "de/of" instead of overflowing. */
+  @media (max-width: ${({ theme }) => theme.bp.sm}) {
+    white-space: normal;
+    font-size: ${({ theme }) => theme.fontSize.xs};
+
+    & > * {
+      white-space: normal;
+      font-size: inherit;
+    }
+  }
 `;
 
 const Toolbar = styled.div`
@@ -147,6 +173,193 @@ const SmallInput = styled(DecimalInput)`
   text-align: right;
 `;
 
+/* ------------------------------------------------------------ plan header */
+
+const neg = (v: string) => v.trim().startsWith("-");
+const abs = (v: string) => v.replace("-", "");
+
+/** The month's plan, as Home shows it — only values the API already gives. */
+function monthLines(
+  t: ReturnType<typeof useT>,
+  m: BudgetMonth,
+): EquationLine[] {
+  const carried = m.carry_in !== "0.00";
+  return [
+    { op: "", label: t("planCards.month.income"), value: m.income },
+    { op: "−", label: t("planCards.month.fixed"), value: m.fixed_costs },
+    { op: "−", label: t("planCards.month.savings"), value: m.savings },
+    ...(carried
+      ? [
+          {
+            op: neg(m.carry_in) ? ("−" as const) : ("+" as const),
+            label: neg(m.carry_in)
+              ? t("planCards.month.overspentLast")
+              : t("planCards.month.leftFromLast"),
+            value: abs(m.carry_in),
+          },
+        ]
+      : []),
+    {
+      op: "=",
+      label: t("planCards.month.toSpend"),
+      value: m.spendable,
+      tone: neg(m.spendable) ? "danger" : "neutral",
+    },
+  ];
+}
+
+function potLines(
+  t: ReturnType<typeof useT>,
+  o: DashboardOverview,
+): EquationLine[] | null {
+  if (
+    o.pot_source === "amount" &&
+    o.pot_usd != null &&
+    o.pot_amount_usd != null &&
+    o.pot_added_usd != null &&
+    o.pot_spent_usd != null
+  ) {
+    return [
+      {
+        op: "",
+        label: t("planCards.pot.startedWith"),
+        value: o.pot_amount_usd,
+      },
+      { op: "+", label: t("planCards.pot.added"), value: o.pot_added_usd },
+      { op: "−", label: t("planCards.pot.spent"), value: o.pot_spent_usd },
+      {
+        op: "=",
+        label: t("planCards.pot.now"),
+        value: o.pot_usd,
+        tone: neg(o.pot_usd) ? "danger" : "neutral",
+      },
+    ];
+  }
+  return null;
+}
+
+function usePlanView(month: string) {
+  const t = useT();
+  const overview = useOverview();
+  const o = overview.data;
+  const monthly = o?.mode === "monthly";
+  const summary = useMonthlySummary(monthly);
+  if (!o) return null;
+
+  if (monthly) {
+    const s = summary.data;
+    const m =
+      s?.months.find((x) => x.month === month) ??
+      (s?.current.month === month ? s.current : undefined);
+    if (!m) return { title: t("budget.plan.title"), lines: null, tiles: [] };
+    const tiles: StatTile[] = [
+      { label: t("planCards.month.toSpend"), value: formatMoney(m.spendable) },
+      { label: t("planCards.month.spent"), value: formatMoney(m.spent) },
+      {
+        label: t("planCards.month.left"),
+        value: formatMoney(m.leftover),
+        tone: neg(m.leftover) ? "danger" : "success",
+      },
+    ];
+    return { title: t("budget.plan.title"), lines: monthLines(t, m), tiles };
+  }
+
+  // Pot mode: the pot equation when the pot is a stated amount; otherwise the
+  // monthly ceiling the overview already works out.
+  const lines = potLines(t, o) ?? [
+    { op: "", label: t("budget.plan.ceiling"), value: o.monthly_ceiling_usd },
+    { op: "−", label: t("planCards.month.spent"), value: o.mtd_spend_usd },
+    {
+      op: "=",
+      label: t("budget.plan.monthLeft"),
+      value: o.remaining_month_usd,
+      tone: neg(o.remaining_month_usd) ? "danger" : "success",
+    },
+  ];
+  const tiles: StatTile[] = [
+    {
+      label: t("budget.plan.ceiling"),
+      value: formatMoney(o.monthly_ceiling_usd),
+    },
+    { label: t("planCards.month.spent"), value: formatMoney(o.mtd_spend_usd) },
+    {
+      label: t("budget.plan.monthLeft"),
+      value: formatMoney(o.remaining_month_usd),
+      tone: neg(o.remaining_month_usd) ? "danger" : "success",
+    },
+  ];
+  return { title: t("budget.plan.potTitle"), lines, tiles };
+}
+
+const PlanHead = styled.div`
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.space.sm};
+  margin-bottom: ${({ theme }) => theme.space.md};
+`;
+
+const EditLink = styled(Link)`
+  font-size: ${({ theme }) => theme.fontSize.sm};
+  color: ${({ theme }) => theme.color.textMuted};
+  text-decoration: underline;
+  text-underline-offset: 3px;
+
+  &:hover {
+    color: ${({ theme }) => theme.color.text};
+  }
+`;
+
+/* Phone: stacked. ≥1440: plan | limits. ≥1920: plan | limits (2 cols) | summary. */
+const Columns = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: ${({ theme }) => theme.space.lg};
+  align-items: start;
+
+  @media (min-width: ${({ theme }) => theme.bp.xl}) {
+    grid-template-columns: 21rem minmax(0, 1fr);
+  }
+
+  @media (min-width: ${({ theme }) => theme.bp.xxl}) {
+    grid-template-columns: 21rem minmax(0, 1fr) 18rem;
+  }
+`;
+
+const Side = styled.div`
+  @media (min-width: ${({ theme }) => theme.bp.xl}) {
+    position: sticky;
+    top: calc(
+      ${({ theme }) => theme.layout.topNavHeight} +
+        ${({ theme }) => theme.space.lg}
+    );
+  }
+`;
+
+const Summary = styled(Side)`
+  display: none;
+
+  @media (min-width: ${({ theme }) => theme.bp.xxl}) {
+    display: block;
+  }
+`;
+
+/* At ≥1920 the limits flow into two columns. */
+const LimitList = styled.div`
+  @media (min-width: ${({ theme }) => theme.bp.xxl}) {
+    column-count: 2;
+    column-gap: ${({ theme }) => theme.space.xl};
+
+    & > * {
+      break-inside: avoid;
+    }
+    & > * + * {
+      border-top: 1px solid ${({ theme }) => theme.color.borderSoft};
+    }
+  }
+`;
+
 interface Draft {
   amount: string;
   rollover: boolean;
@@ -164,6 +377,7 @@ export function Budget() {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [error, setError] = useState<UiError>(null);
   const [showUnused, setShowUnused] = useState(false);
+  const planView = usePlanView(month);
 
   useEffect(() => {
     if (!data) return;
@@ -226,7 +440,6 @@ export function Budget() {
     }
   }
 
-
   return (
     <Stack $gap="lg">
       <PageTitle>{t("budget.title")}</PageTitle>
@@ -264,81 +477,125 @@ export function Budget() {
         )}
       </Toolbar>
 
-      <Card>
-        {visible.map((line) => {
-          const d = drafts[key(line)] ?? {
-            amount: line.amount_usd,
-            rollover: line.rollover,
-          };
-          const budgeted =
-            toPlotNumber(d.amount) + toPlotNumber(line.rollover_in_usd);
-          const spent = toPlotNumber(line.spent_usd);
-          const hasBudget = budgeted > 0;
-          const over = spent > budgeted;
-          const pct = hasBudget ? (spent / budgeted) * 100 : spent > 0 ? 100 : 0;
-          return (
-            <Line key={key(line)}>
-              <Name $strong={line.category_id === null}>
-                {line.name}
-                {toPlotNumber(line.rollover_in_usd) > 0 && (
-                  <Muted as="span">
-                    {" "}
-                    {t("budget.rolledOver", {
-                      amount: formatMoney(line.rollover_in_usd),
-                    })}
-                  </Muted>
-                )}
-              </Name>
-              <SmallInput
-                aria-label={t("budget.budgetFor", { name: line.name })}
-                disabled={meta.demo_mode}
-                value={d.amount}
-                onChange={(e) =>
-                  setDrafts((s) => ({
-                    ...s,
-                    [key(line)]: { ...d, amount: e.target.value },
-                  }))
-                }
-              />
-              <Roll title={t("budget.rollHint")}>
-                <input
-                  type="checkbox"
-                  aria-label={t("budget.rolloverFor", { name: line.name })}
-                  disabled={meta.demo_mode}
-                  checked={d.rollover}
-                  onChange={(e) =>
-                    setDrafts((s) => ({
-                      ...s,
-                      [key(line)]: { ...d, rollover: e.target.checked },
-                    }))
-                  }
-                />
-                <Muted as="span">{t("budget.roll")}</Muted>
-              </Roll>
-              <Bar>
-                <BarFill $pct={pct} $over={over && (hasBudget || spent > 0)} />
-              </Bar>
-              <Remaining $negative={over && spent > 0}>
-                <Num>
-                  {hasBudget
-                    ? t("budget.spentOf", {
-                        spent: formatMoney(line.spent_usd),
-                        budget: formatMoney(d.amount),
-                      })
-                    : formatMoney(line.spent_usd)}
-                </Num>
-              </Remaining>
-            </Line>
-          );
-        })}
-        {unusedCount > 0 && (
-          <ToggleUnused type="button" onClick={() => setShowUnused((v) => !v)}>
-            {showUnused
-              ? t("budget.hideUnused")
-              : t("budget.showUnused", { count: unusedCount })}
-          </ToggleUnused>
+      <Columns>
+        <Side>
+          <Card>
+            <PlanHead>
+              <CardTitle>{planView?.title ?? t("budget.plan.title")}</CardTitle>
+              <EditLink to={settingsPath("plan")}>
+                {t("budget.plan.edit")}
+              </EditLink>
+            </PlanHead>
+            {planView?.lines ? (
+              <EquationList lines={planView.lines} />
+            ) : planView ? (
+              <Muted>{t("budget.plan.noMonth")}</Muted>
+            ) : null}
+          </Card>
+        </Side>
+
+        <Card>
+          <PlanHead>
+            <CardTitle>{t("budget.plan.limits")}</CardTitle>
+          </PlanHead>
+          <LimitList>
+            {visible.map((line) => {
+              const d = drafts[key(line)] ?? {
+                amount: line.amount_usd,
+                rollover: line.rollover,
+              };
+              const budgeted =
+                toPlotNumber(d.amount) + toPlotNumber(line.rollover_in_usd);
+              const spent = toPlotNumber(line.spent_usd);
+              const hasBudget = budgeted > 0;
+              const over = spent > budgeted;
+              const pct = hasBudget
+                ? (spent / budgeted) * 100
+                : spent > 0
+                  ? 100
+                  : 0;
+              return (
+                <Line key={key(line)}>
+                  <Name $strong={line.category_id === null}>
+                    {line.category_id === null ? t("budget.plan.ceiling") : line.name}
+                    {toPlotNumber(line.rollover_in_usd) > 0 && (
+                      <Muted as="span">
+                        {" "}
+                        {t("budget.rolledOver", {
+                          amount: formatMoney(line.rollover_in_usd),
+                        })}
+                      </Muted>
+                    )}
+                  </Name>
+                  <SmallInput
+                    aria-label={t("budget.budgetFor", { name: line.category_id === null ? t("budget.plan.ceiling") : line.name })}
+                    disabled={meta.demo_mode}
+                    value={d.amount}
+                    onChange={(e) =>
+                      setDrafts((s) => ({
+                        ...s,
+                        [key(line)]: { ...d, amount: e.target.value },
+                      }))
+                    }
+                  />
+                  <Roll title={t("budget.rollHint")}>
+                    <input
+                      type="checkbox"
+                      aria-label={t("budget.rolloverFor", { name: line.category_id === null ? t("budget.plan.ceiling") : line.name })}
+                      disabled={meta.demo_mode}
+                      checked={d.rollover}
+                      onChange={(e) =>
+                        setDrafts((s) => ({
+                          ...s,
+                          [key(line)]: { ...d, rollover: e.target.checked },
+                        }))
+                      }
+                    />
+                    <Muted as="span">{t("budget.roll")}</Muted>
+                  </Roll>
+                  <Bar>
+                    <BarFill
+                      $pct={pct}
+                      $over={over && (hasBudget || spent > 0)}
+                    />
+                  </Bar>
+                  <Remaining $negative={over && spent > 0}>
+                    <Num>
+                      {hasBudget
+                        ? t("budget.spentOf", {
+                            spent: formatMoney(line.spent_usd),
+                            budget: formatMoney(d.amount),
+                          })
+                        : formatMoney(line.spent_usd)}
+                    </Num>
+                  </Remaining>
+                </Line>
+              );
+            })}
+          </LimitList>
+          {unusedCount > 0 && (
+            <ToggleUnused
+              type="button"
+              onClick={() => setShowUnused((v) => !v)}
+            >
+              {showUnused
+                ? t("budget.hideUnused")
+                : t("budget.showUnused", { count: unusedCount })}
+            </ToggleUnused>
+          )}
+        </Card>
+
+        {planView && planView.tiles.length > 0 && (
+          <Summary>
+            <Card>
+              <PlanHead>
+                <CardTitle>{t("budget.plan.summary")}</CardTitle>
+              </PlanHead>
+              <StatTiles tiles={planView.tiles} min="100%" />
+            </Card>
+          </Summary>
         )}
-      </Card>
+      </Columns>
 
       {error != null && <ErrorText>{errorText(error)}</ErrorText>}
     </Stack>

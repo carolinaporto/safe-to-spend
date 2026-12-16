@@ -228,6 +228,21 @@ function SessionsSection({ disabled }: { disabled: boolean }) {
   );
 }
 
+/** Everything in "Meu acesso" (profile, password, devices), without a page
+ *  title — used as a section of Ajustes. */
+export function AccessSections() {
+  const meta = useMeta();
+  const t = useT();
+  return (
+    <Stack>
+      {meta.demo_mode && <Muted>{t("account.demoDisabled")}</Muted>}
+      <ProfileSection />
+      <PasswordSection disabled={meta.demo_mode} />
+      <SessionsSection disabled={meta.demo_mode} />
+    </Stack>
+  );
+}
+
 export function Account() {
   const meta = useMeta();
   const t = useT();

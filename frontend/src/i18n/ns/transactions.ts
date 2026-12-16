@@ -3,6 +3,34 @@ import { defineNs } from "../types";
 export default defineNs({
   en: {
     title: "Transactions",
+    ledger: {
+      tabsLabel: "Ledger sections",
+      tabs: {
+        all: "All",
+        income: "Income",
+        transfers: "Transfers",
+        people: "People",
+        review: "To review",
+      },
+      reviewCount: {
+        one: "{count} to review",
+        other: "{count} to review",
+      },
+      importStatement: "Import statement",
+      newTransfer: "New transfer",
+      filters: "Filters",
+      activeFilters: {
+        zero: "none active",
+        one: "{count} active",
+        other: "{count} active",
+      },
+      clearFilters: "Clear filters",
+      managePeople: "Manage people",
+      peopleHint: "Add or remove people in Settings.",
+      pickToEdit: "Pick a transaction to edit it here.",
+      split: "Split",
+      source: "Source",
+    },
     edit: {
       heading: "Edit transaction #{id}",
       hint: "— balances recompute automatically on save",
@@ -71,6 +99,34 @@ export default defineNs({
   },
   "pt-BR": {
     title: "Lançamentos",
+    ledger: {
+      tabsLabel: "Seções de lançamentos",
+      tabs: {
+        all: "Todos",
+        income: "Entradas",
+        transfers: "Transferências",
+        people: "Pessoas",
+        review: "Para revisar",
+      },
+      reviewCount: {
+        one: "{count} para revisar",
+        other: "{count} para revisar",
+      },
+      importStatement: "Importar extrato",
+      newTransfer: "Nova transferência",
+      filters: "Filtros",
+      activeFilters: {
+        zero: "nenhum ativo",
+        one: "{count} ativo",
+        other: "{count} ativos",
+      },
+      clearFilters: "Limpar filtros",
+      managePeople: "Gerenciar pessoas",
+      peopleHint: "Adicione ou remova pessoas em Ajustes.",
+      pickToEdit: "Escolha um lançamento para editá-lo aqui.",
+      split: "Dividido",
+      source: "Origem",
+    },
     edit: {
       heading: "Editar lançamento #{id}",
       hint: "— os saldos são recalculados ao salvar",

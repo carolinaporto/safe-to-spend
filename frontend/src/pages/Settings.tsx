@@ -1,5 +1,12 @@
-import { PencilSimple, Plus, TrashSimple } from "@phosphor-icons/react";
-import { useState } from "react";
+import {
+  CaretLeft,
+  CaretRight,
+  PencilSimple,
+  Plus,
+  TrashSimple,
+} from "@phosphor-icons/react";
+import { Fragment, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import styled from "styled-components";
 
 import { DecimalInput } from "../components/DecimalInput";
@@ -29,7 +36,13 @@ import {
 import { useT, type TKey } from "../i18n";
 import { errorText, type UiError } from "../i18n/errors";
 import { formatDate, formatMoney, getBaseCurrency } from "../lib/format";
+import { useMe } from "../lib/access";
 import { useMeta } from "../lib/meta";
+import { settingsPath, type SettingsSection } from "../lib/routes";
+import { useMediaQuery } from "../lib/useMediaQuery";
+import { AccessSections } from "./Account";
+import { AdminSections } from "./Admin";
+import { PeopleRegistry } from "./People";
 import { PlanSection } from "./settings/PlanSection";
 import {
   useAccounts,
@@ -149,8 +162,7 @@ const NatureHint = styled.p`
 
 const CategoryName = styled.span<{ $archived: boolean }>`
   opacity: ${({ $archived }) => ($archived ? 0.5 : 1)};
-  text-decoration: ${({ $archived }) =>
-    $archived ? "line-through" : "none"};
+  text-decoration: ${({ $archived }) => ($archived ? "line-through" : "none")};
 `;
 
 const ChipButton = styled.button<{ $danger?: boolean }>`
@@ -339,7 +351,9 @@ export function AccountsSection() {
                 <Td>
                   <input
                     type="checkbox"
-                    aria-label={t("settings.accounts.activeFor", { name: a.name })}
+                    aria-label={t("settings.accounts.activeFor", {
+                      name: a.name,
+                    })}
                     checked={a.is_active}
                     onChange={(e) =>
                       save.mutate({ id: a.id, is_active: e.target.checked })
@@ -352,7 +366,9 @@ export function AccountsSection() {
                       type="button"
                       disabled={meta.demo_mode}
                       onClick={() => startEdit(a)}
-                      aria-label={t("settings.accounts.editFor", { name: a.name })}
+                      aria-label={t("settings.accounts.editFor", {
+                        name: a.name,
+                      })}
                     >
                       <PencilSimple size={14} />
                     </GhostButton>
@@ -360,7 +376,9 @@ export function AccountsSection() {
                       type="button"
                       disabled={meta.demo_mode}
                       onClick={() => del(a.id)}
-                      aria-label={t("settings.accounts.deleteFor", { name: a.name })}
+                      aria-label={t("settings.accounts.deleteFor", {
+                        name: a.name,
+                      })}
                     >
                       <TrashSimple size={14} />
                     </GhostButton>
@@ -540,7 +558,9 @@ function CategoriesSection() {
           if (inNature.length === 0) return null;
           return (
             <NatureGroup key={nature}>
-              <NatureLabel $nature={nature}>{t(NATURE_LABEL[nature])}</NatureLabel>
+              <NatureLabel $nature={nature}>
+                {t(NATURE_LABEL[nature])}
+              </NatureLabel>
               <NatureHint>{t(NATURE_HELP[nature])}</NatureHint>
               <Row $gap="sm">
                 {inNature.map((c) => (
@@ -550,7 +570,9 @@ function CategoriesSection() {
                     </CategoryName>
                     <ChipButton
                       type="button"
-                      aria-label={t("settings.categories.toggleArchive", { name: c.name })}
+                      aria-label={t("settings.categories.toggleArchive", {
+                        name: c.name,
+                      })}
                       onClick={() =>
                         save.mutate({
                           id: c.id,
@@ -566,7 +588,9 @@ function CategoriesSection() {
                       <ChipButton
                         type="button"
                         $danger
-                        aria-label={t("settings.categories.deleteFor", { name: c.name })}
+                        aria-label={t("settings.categories.deleteFor", {
+                          name: c.name,
+                        })}
                         onClick={() => del(c.id)}
                       >
                         ×
@@ -692,7 +716,9 @@ function MerchantRulesSection() {
                   <GhostButton
                     type="button"
                     disabled={meta.demo_mode}
-                    aria-label={t("settings.merchant.deleteFor", { pattern: r.pattern })}
+                    aria-label={t("settings.merchant.deleteFor", {
+                      pattern: r.pattern,
+                    })}
                     onClick={() => remove.mutate(r.id)}
                   >
                     <TrashSimple size={14} />
@@ -722,7 +748,9 @@ function MerchantRulesSection() {
                 setDraft({ ...draft, match_type: e.target.value })
               }
             >
-              <option value="contains">{t("settings.merchant.contains")}</option>
+              <option value="contains">
+                {t("settings.merchant.contains")}
+              </option>
               <option value="regex">{t("settings.merchant.regex")}</option>
             </Select>
           </Field>
@@ -894,7 +922,9 @@ function RecurringRulesSection() {
                 </Td>
                 <Td>
                   {r.frequency === "monthly"
-                    ? t("settings.recurring.monthlyDay", { day: r.day_of_month })
+                    ? t("settings.recurring.monthlyDay", {
+                        day: r.day_of_month,
+                      })
                     : t(FREQ_LABEL[r.frequency])}
                 </Td>
                 <Td>
@@ -909,7 +939,9 @@ function RecurringRulesSection() {
                     <Row $gap="sm">
                       <GhostButton
                         type="button"
-                        aria-label={t("settings.recurring.editFor", { name: r.name })}
+                        aria-label={t("settings.recurring.editFor", {
+                          name: r.name,
+                        })}
                         onClick={() => startEdit(r)}
                       >
                         <PencilSimple size={14} />
@@ -923,7 +955,9 @@ function RecurringRulesSection() {
                       </GhostButton>
                       <GhostButton
                         type="button"
-                        aria-label={t("settings.recurring.deleteFor", { name: r.name })}
+                        aria-label={t("settings.recurring.deleteFor", {
+                          name: r.name,
+                        })}
                         onClick={() => remove.mutate(r.id)}
                       >
                         <TrashSimple size={14} />
@@ -937,7 +971,9 @@ function RecurringRulesSection() {
         </Table>
       </TableScroll>
 
-      {editingId !== null && <strong>{t("settings.recurring.editing", { id: editingId })}</strong>}
+      {editingId !== null && (
+        <strong>{t("settings.recurring.editing", { id: editingId })}</strong>
+      )}
       {!meta.demo_mode && (
         <AddForm onSubmit={submit}>
           <Field>
@@ -1066,17 +1102,278 @@ function RecurringRulesSection() {
   );
 }
 
+type SectionDef = {
+  id: SettingsSection;
+  group: "use" | "prefs" | "access" | "admin";
+};
+
+const SECTIONS: SectionDef[] = [
+  { id: "plan", group: "use" },
+  { id: "accounts", group: "use" },
+  { id: "recurring", group: "use" },
+  { id: "categories", group: "use" },
+  { id: "rules", group: "use" },
+  { id: "people", group: "use" },
+  { id: "appearance", group: "prefs" },
+  { id: "access", group: "access" },
+  { id: "admin", group: "admin" },
+];
+
+const GROUPS = ["use", "prefs", "access", "admin"] as const;
+
+function SectionBody({ id }: { id: SettingsSection }) {
+  switch (id) {
+    case "plan":
+      return <PlanSection />;
+    case "accounts":
+      return <AccountsSection />;
+    case "recurring":
+      return <RecurringRulesSection />;
+    case "categories":
+      return <CategoriesSection />;
+    case "rules":
+      return <MerchantRulesSection />;
+    case "people":
+      return <PeopleRegistry />;
+    case "appearance":
+      return <AppearanceSection />;
+    case "access":
+      return <AccessSections />;
+    case "admin":
+      return <AdminSections />;
+  }
+}
+
+/* ------------------------------------------------------------ layout */
+
+const Layout = styled.div`
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 55rem);
+  gap: ${({ theme }) => theme.space.lg};
+  align-items: start;
+
+  @media (min-width: ${({ theme }) => theme.bp.xxl}) {
+    grid-template-columns: 16rem minmax(0, 55rem) 22rem;
+  }
+
+  @media (max-width: calc(${({ theme }) => theme.bp.md} - 0.02px)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+`;
+
+const Menu = styled.nav`
+  position: sticky;
+  top: calc(
+    ${({ theme }) => theme.layout.topNavHeight} +
+      ${({ theme }) => theme.space.lg}
+  );
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: ${({ theme }) => theme.space.sm};
+  background: ${({ theme }) => theme.color.surface};
+  border: 1px solid ${({ theme }) => theme.color.borderSoft};
+  border-radius: ${({ theme }) => theme.radius.lg};
+
+  @media (max-width: calc(${({ theme }) => theme.bp.md} - 0.02px)) {
+    position: static;
+    padding: 0;
+    gap: 0;
+    background: none;
+    border: none;
+  }
+`;
+
+const GroupLabel = styled.span`
+  font-family: ${({ theme }) => theme.font.mono};
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  font-weight: ${({ theme }) => theme.fontWeight.semibold};
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: ${({ theme }) => theme.color.textMuted};
+  padding: ${({ theme }) => `${theme.space.md} ${theme.space.sm} ${theme.space.xs}`};
+
+  &:first-child {
+    padding-top: ${({ theme }) => theme.space.xs};
+  }
+
+  @media (max-width: calc(${({ theme }) => theme.bp.md} - 0.02px)) {
+    padding: ${({ theme }) => `${theme.space.lg} 0 ${theme.space.sm}`};
+  }
+`;
+
+const MenuLink = styled(Link)`
+  display: block;
+  padding: ${({ theme }) => `${theme.space.sm} ${theme.space.sm}`};
+  border-radius: ${({ theme }) => theme.radius.md};
+  color: ${({ theme }) => theme.color.textMuted};
+  font-size: ${({ theme }) => theme.fontSize.sm};
+  text-decoration: none;
+
+  &:hover {
+    color: ${({ theme }) => theme.color.text};
+    background: ${({ theme }) => theme.color.surfaceRaised};
+  }
+
+  &[aria-current="page"] {
+    color: ${({ theme }) => theme.color.text};
+    font-weight: ${({ theme }) => theme.fontWeight.bold};
+    background: ${({ theme }) => theme.color.surfaceRaised};
+    box-shadow: inset 3px 0 0 ${({ theme }) => theme.color.primary};
+  }
+
+  small {
+    display: none;
+  }
+
+  /* On a phone the menu is the page: full-width rows with a hint. */
+  @media (max-width: calc(${({ theme }) => theme.bp.md} - 0.02px)) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: ${({ theme }) => theme.space.md};
+    padding: ${({ theme }) => `${theme.space.md} ${theme.space.md}`};
+    background: ${({ theme }) => theme.color.surface};
+    border: 1px solid ${({ theme }) => theme.color.borderSoft};
+    border-radius: 0;
+    color: ${({ theme }) => theme.color.text};
+    font-size: ${({ theme }) => theme.fontSize.md};
+
+    & + & {
+      border-top: none;
+    }
+
+    small {
+      display: block;
+      margin-top: 2px;
+      font-size: ${({ theme }) => theme.fontSize.xs};
+      color: ${({ theme }) => theme.color.textMuted};
+    }
+  }
+`;
+
+const Chevron = styled(CaretRight)`
+  display: none;
+  flex: none;
+  color: ${({ theme }) => theme.color.textMuted};
+
+  @media (max-width: calc(${({ theme }) => theme.bp.md} - 0.02px)) {
+    display: block;
+  }
+`;
+
+const BackLink = styled(Link)`
+  display: inline-flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.xs};
+  color: ${({ theme }) => theme.color.textMuted};
+  font-size: ${({ theme }) => theme.fontSize.sm};
+  text-decoration: none;
+
+  &:hover {
+    color: ${({ theme }) => theme.color.text};
+  }
+`;
+
+const Help = styled.aside`
+  position: sticky;
+  top: calc(
+    ${({ theme }) => theme.layout.topNavHeight} +
+      ${({ theme }) => theme.space.lg}
+  );
+  display: none;
+
+  @media (min-width: ${({ theme }) => theme.bp.xxl}) {
+    display: block;
+  }
+
+  p {
+    font-size: ${({ theme }) => theme.fontSize.sm};
+    line-height: 1.6;
+    color: ${({ theme }) => theme.color.textMuted};
+    max-width: 65ch;
+  }
+`;
+
 export function Settings() {
   const t = useT();
+  const me = useMe();
+  const [params] = useSearchParams();
+  const phone = useMediaQuery(`(max-width: ${MD_PX - 0.02}px)`);
+
+  const isAdmin = !!me.data?.is_admin;
+  const sections = SECTIONS.filter((s) => s.id !== "admin" || isAdmin);
+  const raw = params.get("section");
+  const requested = sections.find((s) => s.id === raw)?.id ?? null;
+  // Admin is only reachable by admins: anyone else (or a typo) gets Plano.
+  const current: SettingsSection | null = requested ?? (phone ? null : "plan");
+
+  const menu = (
+    <Menu aria-label={t("settings.menu.label")}>
+      {GROUPS.map((g) => {
+        const items = sections.filter((s) => s.group === g);
+        if (items.length === 0) return null;
+        return (
+          <Fragment key={g}>
+            <GroupLabel>{t(`settings.menu.groups.${g}`)}</GroupLabel>
+            {items.map((s) => (
+              <MenuLink
+                key={s.id}
+                to={settingsPath(s.id)}
+                aria-current={current === s.id ? "page" : undefined}
+              >
+                <span>
+                  {t(`settings.menu.sections.${s.id}`)}
+                  <small>{t(`settings.menu.hints.${s.id}`)}</small>
+                </span>
+                <Chevron size={16} aria-hidden />
+              </MenuLink>
+            ))}
+          </Fragment>
+        );
+      })}
+    </Menu>
+  );
+
+  // Phone, no section: the menu is the page.
+  if (phone && current === null) {
+    return (
+      <Stack $gap="lg">
+        <PageTitle>{t("settings.title")}</PageTitle>
+        {menu}
+      </Stack>
+    );
+  }
+
+  const section = current ?? "plan";
   return (
-    <Stack $gap="xl">
-      <PageTitle>{t("settings.title")}</PageTitle>
-      <AppearanceSection />
-      <PlanSection />
-      <AccountsSection />
-      <RecurringRulesSection />
-      <CategoriesSection />
-      <MerchantRulesSection />
+    <Stack $gap="lg">
+      {phone ? (
+        <BackLink to={settingsPath()}>
+          <CaretLeft size={14} aria-hidden /> {t("settings.menu.back")}
+        </BackLink>
+      ) : (
+        <PageTitle>{t("settings.title")}</PageTitle>
+      )}
+      <Layout>
+        {!phone && menu}
+        <Stack $gap="xl">
+          <SectionBody id={section} />
+        </Stack>
+        {!phone && (
+          <Help>
+            <Section>
+              <SectionTitle>
+                {t(`settings.menu.sections.${section}`)}
+              </SectionTitle>
+              <p>{t(`settings.menu.help.${section}`)}</p>
+            </Section>
+          </Help>
+        )}
+      </Layout>
     </Stack>
   );
 }
+
+// theme.bp.md is 48em; media queries in JS need pixels.
+const MD_PX = 48 * 16;

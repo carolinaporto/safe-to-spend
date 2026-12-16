@@ -19,6 +19,16 @@ export default defineNs({
       other: "Show {count} unused categories",
     },
     spentOf: "{spent} of {budget}",
+    plan: {
+      title: "This month's plan",
+      potTitle: "Your pot",
+      edit: "Edit plan →",
+      limits: "Category limits",
+      noMonth: "The plan's numbers for this month aren't available yet.",
+      summary: "At a glance",
+      ceiling: "Monthly ceiling",
+      monthLeft: "Left this month",
+    },
   },
   "pt-BR": {
     title: "Orçamento",
@@ -38,5 +48,15 @@ export default defineNs({
       other: "Mostrar {count} categorias sem uso",
     },
     spentOf: "{spent} de {budget}",
+    plan: {
+      title: "Plano do mês",
+      potTitle: "Seu pote",
+      edit: "Editar plano →",
+      limits: "Limites por categoria",
+      noMonth: "Os números do plano para este mês ainda não estão disponíveis.",
+      summary: "Resumo",
+      ceiling: "Teto do mês",
+      monthLeft: "Resta no mês",
+    },
   },
 });

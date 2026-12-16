@@ -9,8 +9,9 @@ import { usePlan } from "../lib/queries";
 export const ONBOARDING_PATH = "/welcome";
 
 // Reachable without a plan: the wizard itself, and the account pages (an
-// invite or reset link opened while signed in, password changes).
-const UNGATED = [ONBOARDING_PATH, "/invite/", "/reset/", "/account"];
+// invite or reset link opened while signed in, password changes, which now
+// live in Ajustes → Meu acesso).
+const UNGATED = [ONBOARDING_PATH, "/invite/", "/reset/", "/account", "/settings"];
 
 const ungated = (path: string) =>
   UNGATED.some((p) => path === p || path.startsWith(p.endsWith("/") ? p : `${p}/`));
