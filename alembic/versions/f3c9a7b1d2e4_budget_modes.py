@@ -16,7 +16,7 @@ Every existing plan was made under the academic-year model: it becomes a
 computation the app does today, so the owner's numbers don't move.
 
 Revision ID: f3c9a7b1d2e4
-Revises: e2b8c4d6f1a3
+Revises: a7c3e5f9d2b1
 Create Date: 2026-12-16 15:00:00.000000
 """
 from collections.abc import Sequence
@@ -26,7 +26,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "f3c9a7b1d2e4"
-down_revision: str | None = "e2b8c4d6f1a3"
+down_revision: str | None = "a7c3e5f9d2b1"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

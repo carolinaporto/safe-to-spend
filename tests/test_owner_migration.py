@@ -1,7 +1,7 @@
 """The owner's existing data after the budget-modes migration (f3c9a7b1d2e4).
 
 The realistic seed set is written, the schema is taken back to the revision
-production is on (``e2b8c4d6f1a3``: the new columns and table disappear),
+production is on (``a7c3e5f9d2b1``: the new columns and table disappear),
 then migrated forward again, so the migration's backfill runs on real-shaped
 data that has no mode, currency or pot settings.
 
@@ -23,7 +23,7 @@ from backend.services.runway import compute_overview
 from tests.conftest import owner_session
 from tests.legacy_academic_year import legacy_overview
 
-BEFORE_M3 = "e2b8c4d6f1a3"
+BEFORE_M3 = "a7c3e5f9d2b1"
 
 
 @pytest.fixture

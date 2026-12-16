@@ -1,6 +1,8 @@
 # Multi-user — plan
 
-Status: **M0 shipped; M1 merged; M3 built (branch `feat/modos-de-orcamento`), 2026-12-16.** Supersedes the "single-user, never
+Status: **M0, M1 (PR #2) and M2 account access (PR #3, migration
+`a7c3e5f9d2b1`) shipped; M3 budget modes and the first-run setup built
+(branch `feat/modos-de-orcamento`), 2026-12-16.** Supersedes the "single-user, never
 multi-user" rule in `PLAN.md` §1/Phase 0 and `DEMO.md`.
 
 ## Why
@@ -59,6 +61,24 @@ PR #1. No migration.
   tests keep passing as user A.
 
 ### Phase M2 — Invites and onboarding
+
+Account access is **shipped** (PR #3, migration `a7c3e5f9d2b1`). The
+first-run setup wizard is part of M3 (`/welcome`, below).
+
+- `/admin` (admins only; the API answers 404 to anyone else): users list,
+  invites (create → copy the link once → see pending/used/expired/revoked →
+  revoke), password-reset links (create from the users list, list, revoke).
+- `/invite/:token`: name, email (fixed if the invite names one), password →
+  account (never admin) created and signed in → `/`.
+- `/reset/:token`: new password → every other session signed out → signed in.
+- `/account`: change password (needs the current one), sign out everywhere.
+- Invite and reset tables are admin/system tables, **not** `UserOwned`: they
+  hold no ledger data and only reference `users`.
+- Login throttle: per IP (5) **and** per email (10, known or not) in a
+  20-minute window; bad invite/reset tokens are throttled per IP (10).
+
+Original plan:
+
 - Admin screen (owner only): create an invite (name + email), get a link,
   see pending/used invites, revoke.
 - Invite page: set password → account created → sent to `/`, where the
@@ -71,7 +91,7 @@ PR #1. No migration.
 
 ### Phase M3 — Budget modes and base currency
 **Built on branch `feat/modos-de-orcamento` (2026-12-16).** Migration
-`f3c9a7b1d2e4` (down: `e2b8c4d6f1a3`), additive only.
+`f3c9a7b1d2e4` (down: `a7c3e5f9d2b1`, M2), additive only.
 
 **Base currency.** Per user, USD or BRL (`plan_config.base_currency`).
 Transactions in any supported currency keep working: they convert into the
@@ -118,7 +138,7 @@ Subscriptions, Insurance).
 **The owner's existing data.** The migration turns every existing plan into
 a USD pot funded by the account balances — exactly the old computation — so
 her dashboard doesn't move. `tests/test_owner_migration.py` seeds the
-realistic data set, takes the schema back to `e2b8c4d6f1a3`, migrates
+realistic data set, takes the schema back to `a7c3e5f9d2b1`, migrates
 forward and checks every number against a frozen copy of the pre-M3 code.
 
 **Deploy.** Run `alembic upgrade head` on Neon before merging (additive:

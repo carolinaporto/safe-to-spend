@@ -5,7 +5,9 @@ import {
   Gear,
   House,
   ListBullets,
+  ShieldCheck,
   TrendUp,
+  UserCircle,
   Users,
   type Icon,
 } from "@phosphor-icons/react";
@@ -17,6 +19,8 @@ export interface NavItem {
   end?: boolean;
   /** Hidden when the instance runs with import disabled (demo mode). */
   requiresImport?: boolean;
+  /** Shown to admins only. */
+  requiresAdmin?: boolean;
 }
 
 export const navItems: NavItem[] = [
@@ -28,4 +32,6 @@ export const navItems: NavItem[] = [
   { to: "/people", label: "People", icon: Users },
   { to: "/income", label: "Income", icon: TrendUp },
   { to: "/settings", label: "Settings", icon: Gear },
+  { to: "/account", label: "Account", icon: UserCircle },
+  { to: "/admin", label: "Admin", icon: ShieldCheck, requiresAdmin: true },
 ];

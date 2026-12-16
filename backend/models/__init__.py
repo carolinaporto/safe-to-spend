@@ -2,6 +2,7 @@
 
 from backend.database import Base
 from backend.models.account import Account
+from backend.models.account_token import Invite, PasswordReset
 from backend.models.budget import Budget
 from backend.models.budget_month import BudgetMonth
 from backend.models.category import Category
@@ -44,8 +45,10 @@ __all__ = [
     "ExpenseShare",
     "FxRate",
     "ImportBatch",
+    "Invite",
     "LoginAttempt",
     "MerchantRule",
+    "PasswordReset",
     "PlanConfig",
     "Person",
     "RecurringRule",

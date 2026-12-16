@@ -8,7 +8,9 @@ from backend import http_security
 from backend.config import get_settings
 from backend.logging_config import configure_logging
 from backend.routers import (
+    access,
     accounts,
+    admin,
     auth,
     backup,
     budgets,
@@ -67,6 +69,8 @@ def _cross_user_write(_request: Request, exc: TenancyError) -> JSONResponse:
 app.include_router(health.router)
 app.include_router(meta.router)
 app.include_router(auth.router)
+app.include_router(access.router)
+app.include_router(admin.router)
 app.include_router(fx.router)
 app.include_router(accounts.router)
 app.include_router(categories.router)

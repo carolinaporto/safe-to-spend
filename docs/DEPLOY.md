@@ -135,3 +135,19 @@ schema it doesn't expect:
 
 Add `OWNER_EMAIL` to the Vercel env vars as well (only read when the users
 table is empty, but keeps the config complete).
+
+## Invites and account links (M2, one time)
+
+M2 adds the `invites` and `password_resets` tables and two columns on
+`login_attempts` (`email`, `kind`). Additive only: run it **before** merging
+the M2 PR, the code in production ignores it.
+
+```bash
+DATABASE_URL='<Neon pooled URL>' \
+JWT_SECRET='0000000000000000000000000000000000' \
+.venv/bin/alembic upgrade head
+```
+
+Then merge. No new env vars. Invite and reset links are built from the
+browser's origin, so they point at whatever URL the admin screen was opened
+on: open it on the production URL before creating links.
