@@ -3,9 +3,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.database import Base
 from backend.models.enums import MerchantMatchType, pg_enum
+from backend.tenancy import UserOwned
 
 
-class MerchantRule(Base):
+class MerchantRule(UserOwned, Base):
     """Maps a raw merchant string to a category and a clean name during import
     and (optionally) live re-categorisation. Highest ``priority`` wins."""
 

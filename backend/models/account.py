@@ -7,9 +7,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 from backend.database import Base
 from backend.models._types import Money
 from backend.models.enums import AccountKind, Currency, pg_enum
+from backend.tenancy import UserOwned
 
 
-class Account(Base):
+class Account(UserOwned, Base):
     __tablename__ = "accounts"
 
     id: Mapped[int] = mapped_column(primary_key=True)

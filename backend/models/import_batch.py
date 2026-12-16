@@ -3,9 +3,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.database import Base
 from backend.models._types import TimestampCreated
+from backend.tenancy import UserOwned
 
 
-class ImportBatch(Base):
+class ImportBatch(UserOwned, Base):
     """One committed CSV import. Its transactions carry ``import_batch_id``."""
 
     __tablename__ = "import_batches"

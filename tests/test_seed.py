@@ -1,6 +1,5 @@
 from decimal import Decimal
 
-from backend.database import SessionLocal
 from backend.models.account import Account
 from backend.models.category import Category
 from backend.models.enums import TransactionDirection
@@ -9,6 +8,7 @@ from backend.models.person import Person
 from backend.models.transaction import Transaction
 from backend.seed import seed
 from backend.services.balances import native_balances
+from tests.conftest import owner_session
 
 
 def test_seed_produces_a_realistic_dataset() -> None:
@@ -27,7 +27,7 @@ def test_seed_produces_a_realistic_dataset() -> None:
 
 def test_seed_wires_up_phase_4_relationships() -> None:
     seed()
-    db = SessionLocal()
+    db = owner_session()
     try:
         from backend.models.expense_share import ExpenseShare
         from backend.models.transfer import Transfer
@@ -71,7 +71,7 @@ def test_seed_is_idempotent() -> None:
 
 def test_seeded_fx_has_both_directions() -> None:
     seed()
-    db = SessionLocal()
+    db = owner_session()
     try:
         bases = {b for (b,) in db.query(FxRate.base).distinct()}
         assert bases == {"USD", "BRL"}
@@ -81,7 +81,7 @@ def test_seeded_fx_has_both_directions() -> None:
 
 def test_seeded_transaction_usd_amounts_are_consistent() -> None:
     seed()
-    db = SessionLocal()
+    db = owner_session()
     try:
         for txn in db.query(Transaction).limit(200):
             expected = (txn.amount * txn.fx_rate_to_usd).quantize(Decimal("0.01"))
@@ -92,7 +92,7 @@ def test_seeded_transaction_usd_amounts_are_consistent() -> None:
 
 def test_seeded_balances_reconcile_to_opening_plus_flows() -> None:
     seed()
-    db = SessionLocal()
+    db = owner_session()
     try:
         native = native_balances(db)
         for account in db.query(Account):
@@ -125,7 +125,7 @@ def account_txns(db, account_id):
 
 def test_seed_leaves_no_orphan_people_table_rows() -> None:
     seed()
-    db = SessionLocal()
+    db = owner_session()
     try:
         assert db.query(Person).filter(Person.role == "me").count() == 1
         assert db.query(Category).filter(Category.name == "Rent").count() == 1

@@ -21,10 +21,13 @@ def verify_password(plain: str, hashed: str) -> bool:
         return False
 
 
-def create_access_token(subject: str = "owner") -> str:
+def create_access_token(user_id: int, user_token_version: int = 1) -> str:
+    """``sub`` is the user id. ``ver`` is the app-wide version (bump
+    TOKEN_VERSION to sign everyone out); ``uver`` is the user's own."""
     now = datetime.now(UTC)
     payload = {
-        "sub": subject,
+        "sub": str(user_id),
+        "uver": user_token_version,
         "iat": now,
         "exp": now + timedelta(minutes=settings.jwt_expires_minutes),
         "iss": settings.jwt_issuer,

@@ -70,6 +70,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"                # runtime deps + pytest/ruff/pip-audit
 cp .env.example .env          # DATABASE_URL is pre-filled for the Docker DB
 python -m backend.scripts.hash_password "your-password"   # paste into APP_PASSWORD_HASH
+# set OWNER_EMAIL in .env too: email + that password is your login
 alembic upgrade head
 python -m backend.seed                # realistic fake data (dev / demo)
 uvicorn backend.main:app --reload

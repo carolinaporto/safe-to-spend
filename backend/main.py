@@ -1,5 +1,8 @@
-from fastapi import FastAPI
+import logging
+
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from backend import http_security
 from backend.config import get_settings
@@ -23,8 +26,10 @@ from backend.routers import (
     transactions,
     transfers,
 )
+from backend.tenancy import TenancyError
 
 configure_logging()
+logger = logging.getLogger(__name__)
 settings = get_settings()
 
 app = FastAPI(
@@ -47,6 +52,15 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 http_security.install(app)
+
+
+@app.exception_handler(TenancyError)
+def _cross_user_write(_request: Request, exc: TenancyError) -> JSONResponse:
+    """Last line of defence (backend.tenancy): a write that references another
+    user's row. Answer like any unknown id, and log it: a router let an id
+    through that it should have looked up first."""
+    logger.warning("tenancy guard blocked a write: %s", exc)
+    return JSONResponse(status_code=404, content={"detail": "Not found"})
 
 
 app.include_router(health.router)

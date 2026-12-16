@@ -1,28 +1,41 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from backend.config import get_settings
 from backend.database import get_db
 from backend.deps import require_auth
-from backend.security import create_access_token, verify_password
+from backend.models.user import User
+from backend.security import create_access_token, hash_password, verify_password
 from backend.services.login_throttle import (
     client_ip,
     enforce_not_locked_out,
     record_attempt,
 )
+from backend.services.users import get_by_email
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
-settings = get_settings()
+
+# Compared against when the email is unknown, so a miss costs the same bcrypt
+# time as a wrong password and response timing doesn't reveal who has an
+# account.
+_DUMMY_HASH = hash_password("timing-equaliser-not-a-real-password")
 
 
 class LoginRequest(BaseModel):
-    password: str
+    email: str = Field(max_length=254)
+    password: str = Field(max_length=256)
 
 
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class MeOut(BaseModel):
+    id: int
+    email: str
+    name: str
+    is_admin: bool
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -34,17 +47,23 @@ def login(
     ip = client_ip(request)
     enforce_not_locked_out(db, ip)
 
-    if not verify_password(body.password, settings.app_password_hash):
+    user = get_by_email(db, body.email)
+    ok = verify_password(
+        body.password, user.password_hash if user else _DUMMY_HASH
+    )
+    if user is None or not ok:
         record_attempt(db, ip, succeeded=False)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect password",
+            detail="Incorrect email or password",
         )
 
     record_attempt(db, ip, succeeded=True)
-    return TokenResponse(access_token=create_access_token())
+    return TokenResponse(
+        access_token=create_access_token(user.id, user.token_version)
+    )
 
 
-@router.get("/me")
-def me(subject: str = Depends(require_auth)) -> dict:
-    return {"subject": subject}
+@router.get("/me", response_model=MeOut)
+def me(user: User = Depends(require_auth)) -> User:
+    return user

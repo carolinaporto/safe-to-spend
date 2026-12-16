@@ -14,6 +14,7 @@ from backend.models.plan_config import PlanConfig
 from backend.models.recurring_rule import RecurringRule
 from backend.models.transaction import Transaction
 from backend.models.transfer import Transfer
+from backend.models.user import User
 
 # The user's data, in FK-safe order for delete/wipe. Auth tables (login
 # attempts) are deliberately excluded. Used by backend.reset and the backup job.
@@ -47,5 +48,6 @@ __all__ = [
     "RecurringRule",
     "Transaction",
     "Transfer",
+    "User",
     "LEDGER_MODELS",
 ]

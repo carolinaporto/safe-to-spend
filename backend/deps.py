@@ -1,11 +1,16 @@
 import hmac
+from collections.abc import Iterator
 
 import jwt
 from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.orm import Session
 
 from backend.config import get_settings
+from backend.database import get_db
+from backend.models.user import User
 from backend.security import decode_access_token
+from backend.tenancy import scope_to_user
 
 _bearer = HTTPBearer(auto_error=True)
 
@@ -40,15 +45,43 @@ def deny_in_demo() -> None:
         )
 
 
+def _unauthorized() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or expired token",
+    )
+
+
 def require_auth(
     credentials: HTTPAuthorizationCredentials = Depends(_bearer),
-) -> str:
-    """Validate the bearer token; returns the token subject."""
+    db: Session = Depends(get_db),
+) -> Iterator[User]:
+    """Validate the bearer token, load its user and scope the request's
+    database session to that user (``backend.tenancy``): from here on every
+    query in the request only sees that user's rows.
+
+    FastAPI shares one ``get_db`` session per request, so the routes'
+    ``db`` is the session scoped here."""
     try:
         payload = decode_access_token(credentials.credentials)
-    except jwt.PyJWTError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired token",
-        ) from None
-    return payload.get("sub", "owner")
+        user_id = int(payload["sub"])
+    except (jwt.PyJWTError, KeyError, ValueError):
+        raise _unauthorized() from None
+    user = db.get(User, user_id)
+    if user is None or payload.get("uver") != user.token_version:
+        raise _unauthorized()
+    previous = dict(db.info)
+    scope_to_user(db, user.id)
+    try:
+        yield user
+    finally:
+        # Production sessions are closed after the request anyway; restoring
+        # matters only where a session outlives one request (the test suite).
+        db.info.clear()
+        db.info.update(previous)
+
+
+def require_admin(user: User = Depends(require_auth)) -> User:
+    if not user.is_admin:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    return user

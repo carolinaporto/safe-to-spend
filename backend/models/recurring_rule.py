@@ -6,9 +6,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 from backend.database import Base
 from backend.models._types import Money
 from backend.models.enums import RecurringFrequency, pg_enum
+from backend.tenancy import UserOwned
 
 
-class RecurringRule(Base):
+class RecurringRule(UserOwned, Base):
     """A template that generates transactions on a schedule (spec 3)."""
 
     __tablename__ = "recurring_rules"

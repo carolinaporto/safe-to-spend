@@ -2,8 +2,9 @@
 
     ALLOW_DESTRUCTIVE=1 python -m backend.reset
 
-Wipes: accounts, categories, people, transactions, fx_rates, budgets,
-plan_config. Leaves auth state (login attempts) alone.
+Wipes one user's data (the owner's, by default): accounts, categories,
+people, transactions, budgets, plan_config, ... Leaves other users, the
+shared FX rates and auth state (users, login attempts) alone.
 
 Do NOT run `python -m backend.seed` afterwards — it would refill the
 database with fake data and erase what you entered.
@@ -17,6 +18,8 @@ from sqlalchemy.orm import Session
 from backend.database import SessionLocal, engine
 from backend.models import LEDGER_MODELS
 from backend.services.runway import default_plan_config
+from backend.services.users import ensure_owner
+from backend.tenancy import UserOwned, scope_to_user
 
 
 def guard_destructive(action: str) -> None:
@@ -41,19 +44,26 @@ def guard_destructive(action: str) -> None:
 
 
 def wipe_ledger(db: Session) -> None:
+    """Delete the session user's rows from every owned table (the deletes go
+    through the tenancy scope, so other users are untouched)."""
     for model in LEDGER_MODELS:
-        db.execute(delete(model))
+        if issubclass(model, UserOwned):
+            db.execute(delete(model))
     db.flush()
 
 
-def reset() -> dict[str, int]:
+def reset(user_id: int | None = None) -> dict[str, int]:
     db = SessionLocal()
     try:
+        if user_id is None:
+            user_id = ensure_owner(db).id
+        scope_to_user(db, user_id)
         removed = {
             model.__tablename__: db.scalar(
                 select(func.count()).select_from(model)
             )
             for model in LEDGER_MODELS
+            if issubclass(model, UserOwned)
         }
         wipe_ledger(db)
         # Keep the plan_config singleton so the dashboard has a window to work

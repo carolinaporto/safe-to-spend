@@ -3,6 +3,9 @@ import os
 import bcrypt
 
 TEST_PASSWORD = "correct-horse-battery-staple"
+OWNER_EMAIL = "owner@example.com"
+OWNER_ID = 1  # the first user after TRUNCATE ... RESTART IDENTITY
+OTHER_EMAIL = "other@example.com"
 
 # The test fixtures TRUNCATE every table between tests. That must NEVER touch a
 # real database. We force the DB name to end in `_test`: the dev DB is
@@ -23,6 +26,7 @@ os.environ["DATABASE_URL"] = _url
 os.environ["APP_PASSWORD_HASH"] = bcrypt.hashpw(
     TEST_PASSWORD.encode("utf-8"), bcrypt.gensalt()
 ).decode("utf-8")
+os.environ["OWNER_EMAIL"] = OWNER_EMAIL
 os.environ["JWT_SECRET"] = "test-secret-at-least-16-chars-long"
 os.environ["CRON_SECRET"] = "test-cron-secret"
 os.environ["CORS_ORIGINS"] = "https://app.example.com"
@@ -71,8 +75,16 @@ def _clean_tables() -> None:
                 "TRUNCATE transactions, fx_rates, accounts, categories, "
                 "people, login_attempts, budgets, plan_config, "
                 "merchant_rules, import_batches, transfers, expense_shares, "
-                "recurring_rules RESTART IDENTITY CASCADE"
+                "recurring_rules, users RESTART IDENTITY CASCADE"
             )
+        )
+        # The owner every test acts as unless it says otherwise (id 1).
+        conn.execute(
+            text(
+                "INSERT INTO users (email, name, password_hash, is_admin) "
+                "VALUES (:email, 'Owner', :hash, true)"
+            ),
+            {"email": OWNER_EMAIL, "hash": os.environ["APP_PASSWORD_HASH"]},
         )
     yield
 
@@ -95,10 +107,13 @@ def demo_mode() -> None:
 @pytest.fixture
 def db() -> Session:
     """A session wrapped in a transaction that is rolled back after the test,
-    so nothing it writes persists between tests."""
+    so nothing it writes persists between tests. Scoped to the owner."""
+    from backend.tenancy import scope_to_user
+
     connection = engine.connect()
     outer = connection.begin()
     session = Session(bind=connection, join_transaction_mode="create_savepoint")
+    scope_to_user(session, OWNER_ID)
     try:
         yield session
     finally:
@@ -114,7 +129,9 @@ def client() -> TestClient:
 
 @pytest.fixture
 def auth_token(client: TestClient) -> str:
-    resp = client.post("/api/auth/login", json={"password": TEST_PASSWORD})
+    resp = client.post(
+        "/api/auth/login", json={"email": OWNER_EMAIL, "password": TEST_PASSWORD}
+    )
     assert resp.status_code == 200
     return resp.json()["access_token"]
 
@@ -123,7 +140,29 @@ def auth_token(client: TestClient) -> str:
 def auth_headers() -> dict[str, str]:
     from backend.security import create_access_token
 
-    return {"Authorization": f"Bearer {create_access_token()}"}
+    return {"Authorization": f"Bearer {create_access_token(OWNER_ID)}"}
+
+
+@pytest.fixture
+def other_user_id() -> int:
+    """A second, committed user (not an admin) for isolation tests."""
+    from sqlalchemy import text
+
+    with engine.begin() as conn:
+        return conn.execute(
+            text(
+                "INSERT INTO users (email, name, password_hash) "
+                "VALUES (:email, 'Other', :hash) RETURNING id"
+            ),
+            {"email": OTHER_EMAIL, "hash": os.environ["APP_PASSWORD_HASH"]},
+        ).scalar_one()
+
+
+@pytest.fixture
+def other_headers(other_user_id: int) -> dict[str, str]:
+    from backend.security import create_access_token
+
+    return {"Authorization": f"Bearer {create_access_token(other_user_id)}"}
 
 
 @pytest.fixture
@@ -138,3 +177,14 @@ def api_client(db: Session) -> TestClient:
             yield test_client
     finally:
         app.dependency_overrides.pop(get_db, None)
+
+
+def owner_session() -> Session:
+    """A real (committing) session scoped to the owner, for tests that read
+    back what the seed / reset scripts wrote."""
+    from backend.database import SessionLocal
+    from backend.tenancy import scope_to_user
+
+    session = SessionLocal()
+    scope_to_user(session, OWNER_ID)
+    return session

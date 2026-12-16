@@ -3,9 +3,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.database import Base
 from backend.models.enums import PersonRole, pg_enum
+from backend.tenancy import UserOwned
 
 
-class Person(Base):
+class Person(UserOwned, Base):
     __tablename__ = "people"
 
     id: Mapped[int] = mapped_column(primary_key=True)

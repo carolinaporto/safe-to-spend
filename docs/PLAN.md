@@ -331,7 +331,7 @@ GET    /api/fx/rate?date&base&quote
 POST   /api/cron/fetch-fx                 guarded by CRON_SECRET header
 ```
 
-Authentication: single-user password login returning a JWT. Password stored as a bcrypt hash in `APP_PASSWORD_HASH`. All routes except `/api/auth/login` and the cron endpoint require a valid token. CORS restricted to the deployed origin.
+Authentication: email + password login returning a JWT whose subject is the user id (multi-user since 2026-12, see `docs/MULTIUSER.md`). Passwords are bcrypt hashes in `users`. All routes except `/api/auth/login` and the cron endpoint require a valid token. CORS restricted to the deployed origin.
 
 ---
 
@@ -381,7 +381,8 @@ Also required: a seed script with realistic fake data, `DATE` columns without ti
 
 ```
 DATABASE_URL          # Neon pooled connection string
-APP_PASSWORD_HASH     # bcrypt hash of the single-user password
+OWNER_EMAIL           # owner login, used to create the owner on an empty users table
+APP_PASSWORD_HASH     # bcrypt hash of the owner's password (same purpose)
 JWT_SECRET
 CRON_SECRET
 FX_API_URL

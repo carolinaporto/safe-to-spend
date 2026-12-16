@@ -3,9 +3,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.database import Base
 from backend.models.enums import CategoryNature, pg_enum
+from backend.tenancy import UserOwned
 
 
-class Category(Base):
+class Category(UserOwned, Base):
     __tablename__ = "categories"
 
     id: Mapped[int] = mapped_column(primary_key=True)

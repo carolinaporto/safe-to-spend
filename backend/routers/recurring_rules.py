@@ -15,6 +15,7 @@ from backend.schemas.recurring_rule import (
     RecurringRuleUpdate,
 )
 from backend.services.recurring import generate_due, generate_for_rule
+from backend.tenancy import scope_as_system
 
 router = APIRouter(tags=["recurring-rules"])
 
@@ -108,6 +109,7 @@ def run_rule(rule_id: int, db: Session = Depends(get_db)) -> dict:
     dependencies=[Depends(require_cron_secret)],
 )
 def cron_generate(db: Session = Depends(get_db)) -> dict:
+    scope_as_system(db)  # every user's rules
     return generate_due(db)
 
 

@@ -9,11 +9,19 @@ import {
 } from "react";
 
 import { api, getToken, setToken, UNAUTHORIZED_EVENT } from "../lib/api";
+import { queryClient } from "../lib/queryClient";
 
 interface AuthState {
   isAuthenticated: boolean;
-  login: (password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<void>;
   logout: () => void;
+}
+
+// Several people use the app, possibly on the same browser: whatever was
+// cached for the previous session must never show up in the next one.
+function forgetCachedData() {
+  queryClient.cancelQueries();
+  queryClient.clear();
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -21,23 +29,28 @@ const AuthContext = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setTokenState] = useState<string | null>(() => getToken());
 
-  const login = useCallback(async (password: string) => {
+  const login = useCallback(async (email: string, password: string) => {
     const res = await api<{ access_token: string }>("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ password }),
+      body: JSON.stringify({ email, password }),
     });
+    forgetCachedData();
     setToken(res.access_token);
     setTokenState(res.access_token);
   }, []);
 
   const logout = useCallback(() => {
+    forgetCachedData();
     setToken(null);
     setTokenState(null);
   }, []);
 
   // The API layer dispatches this when it gets a 401 (token expired/invalid).
   useEffect(() => {
-    const onUnauthorized = () => setTokenState(null);
+    const onUnauthorized = () => {
+      forgetCachedData();
+      setTokenState(null);
+    };
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
   }, []);
