@@ -4,7 +4,7 @@ Every amount here is in the user's base currency (``base_currency``).
 """
 
 import datetime as dt
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, BeforeValidator, Field
 
@@ -84,6 +84,8 @@ class MonthlyPlanUpdate(BaseModel):
 
 class PlanUpdate(BaseModel):
     base_currency: Currency | None = None
+    # UI language; only used to name the starter categories of a new user.
+    locale: Literal["pt-BR", "en"] = "pt-BR"
     mode: BudgetMode | None = None
     pot: PotPlanUpdate | None = None
     monthly: MonthlyPlanUpdate | None = None
