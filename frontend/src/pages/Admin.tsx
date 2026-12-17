@@ -7,7 +7,6 @@ import {
   Badge,
   Button,
   Card,
-  CardTitle,
   ErrorText,
   Field,
   FieldLabel,
@@ -22,6 +21,7 @@ import {
   Td,
   Th,
 } from "../components/ui";
+import { SubTitle } from "../components/listing";
 import {
   linkUrl,
   type LinkStatus,
@@ -102,7 +102,7 @@ function UsersSection({ disabled }: { disabled: boolean }) {
 
   return (
     <Section>
-      <CardTitle>{t("admin.users")}</CardTitle>
+      <SubTitle>{t("admin.users")}</SubTitle>
       {link && (
         <CopyLink
           label={t("admin.resetLinkFor", { email: link.email })}
@@ -195,7 +195,7 @@ function InvitesSection({ disabled }: { disabled: boolean }) {
 
   return (
     <Section>
-      <CardTitle>{t("admin.invites")}</CardTitle>
+      <SubTitle>{t("admin.invites")}</SubTitle>
       <Muted>{t("admin.invitesHint")}</Muted>
       <FormGrid as="form" onSubmit={onSubmit} $min="11rem">
         <Field>
@@ -309,7 +309,7 @@ function ResetLinksSection({ disabled }: { disabled: boolean }) {
 
   return (
     <Section>
-      <CardTitle>{t("admin.resetLinks")}</CardTitle>
+      <SubTitle>{t("admin.resetLinks")}</SubTitle>
       <Muted>{t("admin.resetLinksHint")}</Muted>
       {resets.isError ? (
         <ErrorText>{errorText(resets.error)}</ErrorText>

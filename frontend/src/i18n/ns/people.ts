@@ -18,6 +18,7 @@ export default defineNs({
     notes: "Notes",
     deleteAria: "Delete {name}",
     addPerson: "Add person",
+    newPerson: "New person",
     roles: {
       roommate: "roommate",
       parent: "parent",
@@ -42,6 +43,7 @@ export default defineNs({
     notes: "Notas",
     deleteAria: "Excluir {name}",
     addPerson: "Adicionar pessoa",
+    newPerson: "Nova pessoa",
     roles: {
       roommate: "divide a casa",
       parent: "família",

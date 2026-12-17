@@ -21,6 +21,7 @@ import {
   Muted,
   Row,
 } from "../../components/ui";
+import { SubTitle } from "../../components/listing";
 import { useT } from "../../i18n";
 import { getLocale } from "../../i18n";
 import { errorText, type UiError } from "../../i18n/errors";
@@ -49,13 +50,6 @@ const Block = styled.section`
     padding-top: ${({ theme }) => theme.space.xl};
     border-top: 1px solid ${({ theme }) => theme.color.borderSoft};
   }
-`;
-
-const Sub = styled.h3`
-  font-size: ${({ theme }) => theme.fontSize.lg};
-  font-weight: ${({ theme }) => theme.fontWeight.bold};
-  letter-spacing: -0.01em;
-  color: ${({ theme }) => theme.color.text};
 `;
 
 /* Base currency once it can no longer change: one line, not two cards. */
@@ -126,7 +120,7 @@ export function PlanSection() {
   return (
     <Section as="form" onSubmit={persist}>
       <Block>
-        <Sub>{t("plan.baseCurrency")}</Sub>
+        <SubTitle>{t("plan.baseCurrency")}</SubTitle>
         {plan.data.base_currency_lock_reason ? (
           <Locked>
             <strong>
@@ -140,18 +134,18 @@ export function PlanSection() {
         )}
       </Block>
       <Block>
-        <Sub>{t("plan.howYouBudget")}</Sub>
+        <SubTitle>{t("plan.howYouBudget")}</SubTitle>
         <ModePicker draft={draft} onChange={edit} disabled={disabled} />
       </Block>
       {draft.mode === "pot" && (
         <Block>
-          <Sub>{t("plan.yourPot")}</Sub>
+          <SubTitle>{t("plan.yourPot")}</SubTitle>
           <PotFields draft={draft} onChange={edit} disabled={disabled} />
         </Block>
       )}
       {draft.mode === "monthly" && (
         <Block>
-          <Sub>{t("plan.yourMonth")}</Sub>
+          <SubTitle>{t("plan.yourMonth")}</SubTitle>
           <MonthlyFields
             draft={draft}
             onChange={edit}
