@@ -21,6 +21,7 @@ function page<K extends string>(
 }
 
 const Budget = page(() => import("./pages/Budget"), "Budget");
+const Insights = page(() => import("./pages/Insights"), "Insights");
 const Home = page(() => import("./pages/Home"), "Home");
 const Onboarding = page(() => import("./pages/Onboarding"), "Onboarding");
 const Settings = page(() => import("./pages/Settings"), "Settings");
@@ -45,6 +46,7 @@ function SignedInRoutes() {
           <Route index element={wait(<Home />)} />
           <Route path="transactions" element={wait(<Transactions />)} />
           <Route path="budget" element={wait(<Budget />)} />
+          <Route path="insights" element={wait(<Insights />)} />
           <Route path="settings" element={wait(<Settings />)} />
           {/* Old pages, now tabs of Lançamentos or sections of Ajustes. */}
           <Route path="import" element={<Navigate to={ledgerPath("review", { import: "1" })} replace />} />
