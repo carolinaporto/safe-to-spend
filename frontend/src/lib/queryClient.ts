@@ -16,8 +16,10 @@ function message(err: unknown): string {
 export const queryClient = new QueryClient({
   // Surface every failed read/write as a toast — a 401 is handled by the auth
   // layer (redirect to login), so don't double-report it.
+  // A query with `meta: { silent: true }` shows its own error instead.
   queryCache: new QueryCache({
-    onError: (err) => {
+    onError: (err, query) => {
+      if (query.meta?.silent) return;
       if (!(err instanceof ApiError) || err.status !== 401) {
         pushToast("error", message(err));
       }

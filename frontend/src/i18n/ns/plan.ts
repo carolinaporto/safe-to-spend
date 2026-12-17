@@ -47,7 +47,8 @@ export default defineNs({
       income: "Income per month ({currency})",
       savings: "Savings / investment per month",
       savingsTo: "Savings go to",
-      newAccount: "A new savings account…",
+      newAccount: "A new account…",
+      defaultSavingsName: "Savings",
       newAccountName: "New account's name",
       costs: "Fixed costs every month (rent, bills, subscriptions)",
       costsNote:
@@ -130,7 +131,8 @@ export default defineNs({
       income: "Renda por mês ({currency})",
       savings: "Poupança / investimento por mês",
       savingsTo: "A poupança vai para",
-      newAccount: "Uma conta de poupança nova…",
+      newAccount: "Uma conta nova…",
+      defaultSavingsName: "Poupança",
       newAccountName: "Nome da conta nova",
       costs: "Custos fixos todo mês (aluguel, contas, assinaturas)",
       costsNote:

@@ -203,6 +203,8 @@ export function useInviteInfo(token: string) {
       }),
     retry: false,
     staleTime: Infinity,
+    // The page itself explains a dead link; no toast on top of it.
+    meta: { silent: true },
   });
 }
 
@@ -216,6 +218,8 @@ export function useResetInfo(token: string) {
       }),
     retry: false,
     staleTime: Infinity,
+    // The page itself explains a dead link; no toast on top of it.
+    meta: { silent: true },
   });
 }
 
