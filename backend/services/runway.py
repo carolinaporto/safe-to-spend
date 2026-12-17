@@ -45,6 +45,7 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from backend import clock
 from backend.models.enums import BudgetMode, PotSource, TransactionKind
 from backend.models.plan_config import PlanConfig
 from backend.models.transaction import Transaction
@@ -154,7 +155,7 @@ def pot_additions(db: Session, date_from: dt.date, date_to: dt.date) -> Decimal:
 
 
 def compute_overview(db: Session, today: dt.date | None = None) -> Overview:
-    today = today or dt.date.today()
+    today = today or clock.today(db)
     config = get_plan_config(db)
     if config.mode == BudgetMode.monthly:
         # Imported here: the monthly module builds on this one.

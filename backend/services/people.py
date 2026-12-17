@@ -8,6 +8,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from backend import clock
 from backend.models.account import Account
 from backend.models.category import Category
 from backend.models.enums import (
@@ -126,7 +127,7 @@ def settle_person(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "nothing to settle"
         )
 
-    today = dt.date.today()
+    today = clock.today(db)
     amount_usd = abs(net)
     native, rate = _usd_to_account(db, amount_usd, account, today)
 

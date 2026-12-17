@@ -15,6 +15,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend import clock
 from backend.models.account import Account
 from backend.models.budget import Budget
 from backend.models.category import Category
@@ -197,7 +198,7 @@ def _apply_monthly(db: Session, config: PlanConfig, data: dict) -> None:
             kind=AccountKind.investment,
             currency=Currency(new_account.get("currency") or config.base_currency),
             opening_balance=ZERO,
-            opening_date=dt.date.today(),
+            opening_date=clock.today(db),
         )
         db.add(account)
         db.flush()
@@ -222,7 +223,7 @@ def _validate(config: PlanConfig) -> None:
 def update_plan(
     db: Session, body: PlanUpdate, today: dt.date | None = None
 ) -> PlanConfig:
-    today = today or dt.date.today()
+    today = today or clock.today(db)
     config = get_plan_config(db)
     data = body.model_dump(exclude_unset=True)
 

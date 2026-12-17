@@ -11,6 +11,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend import clock
 from backend.models.account import Account
 from backend.models.enums import AccountKind
 from backend.money import ZERO, money
@@ -56,7 +57,7 @@ def _owed_usd(db: Session, account: Account, on_date: dt.date) -> Decimal:
 
 
 def card_panels(db: Session, today: dt.date | None = None) -> list[CardPanel]:
-    today = today or dt.date.today()
+    today = today or clock.today(db)
     accounts = (
         db.execute(
             select(Account)

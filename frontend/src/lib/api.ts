@@ -49,6 +49,17 @@ function errorDetail(detail: unknown): string | undefined {
   return undefined;
 }
 
+/** The device's time zone, so the server's "today" matches the person's
+ *  calendar (after 21h in Brazil, UTC is already tomorrow). */
+function setTimezone(headers: Headers): void {
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (zone) headers.set("X-Timezone", zone);
+  } catch {
+    // an old browser without Intl time zones: the server keeps its own date
+  }
+}
+
 export async function api<T>(
   path: string,
   init: RequestInit = {},
@@ -57,6 +68,7 @@ export async function api<T>(
   headers.set("Content-Type", "application/json");
   const token = getToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
+  setTimezone(headers);
 
   let res: Response;
   try {
@@ -89,6 +101,7 @@ export async function apiForm<T>(path: string, form: FormData): Promise<T> {
   const headers = new Headers();
   const token = getToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
+  setTimezone(headers);
 
   const res = await fetch(`${BASE_URL}${path}`, {
     method: "POST",
@@ -115,6 +128,7 @@ export async function apiDownload(path: string, fallbackName: string): Promise<v
   const headers = new Headers();
   const token = getToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
+  setTimezone(headers);
   const res = await fetch(`${BASE_URL}${path}`, { headers });
   dropSessionIfRejected(res, token);
   if (!res.ok) throw new ApiError(res.status, res.statusText);

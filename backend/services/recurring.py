@@ -6,6 +6,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend import clock
 from backend.models.enums import (
     TransactionDirection,
     TransactionKind,
@@ -132,7 +133,7 @@ def generate_for_rule(
 
 
 def generate_due(db: Session, until: dt.date | None = None) -> dict:
-    until = until or dt.date.today()
+    until = until or clock.today(db)
     rules = list(
         db.execute(
             select(RecurringRule).where(RecurringRule.auto_create.is_(True))

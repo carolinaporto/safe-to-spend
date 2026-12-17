@@ -1,9 +1,9 @@
-import datetime as dt
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend import clock
 from backend.database import get_db
 from backend.deps import deny_in_demo, require_auth, require_cron_secret
 from backend.models.account import Account
@@ -99,7 +99,7 @@ def run_rule(rule_id: int, db: Session = Depends(get_db)) -> dict:
     rule = db.get(RecurringRule, rule_id)
     if rule is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "rule not found")
-    created = generate_for_rule(db, rule, dt.date.today())
+    created = generate_for_rule(db, rule, clock.today(db))
     db.commit()
     return {"generated": created}
 

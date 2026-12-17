@@ -12,6 +12,7 @@ from decimal import Decimal
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
+from backend import clock
 from backend.models.account import Account
 from backend.models.enums import TransactionDirection
 from backend.models.transaction import Transaction
@@ -42,7 +43,7 @@ def native_balances(
 ) -> dict[int, Decimal]:
     """Balance per account as of ``as_of`` (default today). Future-dated
     transactions are not counted — expected income never inflates a balance."""
-    as_of = as_of or dt.date.today()
+    as_of = as_of or clock.today(db)
     movement = _signed_movement(db, as_of)
     accounts = db.execute(select(Account)).scalars().all()
     return {
@@ -62,7 +63,7 @@ def balance_in_usd(
     on_date: dt.date | None = None,
 ) -> Decimal:
     return convert_to_base(
-        db, native_balance, currency, on_date or dt.date.today()
+        db, native_balance, currency, on_date or clock.today(db)
     ).amount_base
 
 
@@ -80,7 +81,7 @@ def account_balances(
     display. Each currency's rate to the base is resolved once, not per
     account.
     """
-    as_of = as_of or dt.date.today()
+    as_of = as_of or clock.today(db)
     native = native_balances(db, as_of)
     accounts = (
         db.execute(select(Account).order_by(Account.sort_order, Account.name))
