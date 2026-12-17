@@ -9,6 +9,7 @@ import {
   CardTitle,
   ErrorText,
   Field,
+  GhostButton,
   FieldLabel,
   Input,
   Muted,
@@ -33,7 +34,7 @@ import {
   WideTd,
   WideTh,
 } from "../components/listing";
-import { toneFill, toneText, type Tone } from "../components/placar";
+import { toneText, type Tone } from "../components/placar";
 import { useT } from "../i18n";
 import { errorText, type UiError } from "../i18n/errors";
 import { ApiError } from "../lib/api";
@@ -51,50 +52,83 @@ import type { PersonRole } from "../lib/types";
 
 const ROLES: PersonRole[] = ["roommate", "parent", "other", "me"];
 
-const SectionTitle = styled(CardTitle)`
-  margin-bottom: ${({ theme }) => theme.space.md};
+const BalanceList = styled.ul`
+  margin: 0;
+  padding: 0;
+  list-style: none;
 `;
 
-const BalanceGrid = styled.div`
+const BalanceItem = styled.li`
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
-  gap: ${({ theme }) => theme.space.md};
-`;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.xs} ${({ theme }) => theme.space.lg};
+  padding: ${({ theme }) => theme.space.md} 0;
+  border-bottom: 1px solid ${({ theme }) => theme.color.borderSoft};
 
-// Owed to you = good (success); you owe = needs attention (warning).
-const BalanceCard = styled(Card)<{ $tone: Tone }>`
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.space.xs};
-  border-left: 4px solid
-    ${({ theme, $tone }) =>
-      $tone === "neutral" ? theme.color.borderSoft : toneFill(theme, $tone).bg};
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  @media (max-width: ${({ theme }) => theme.bp.sm}) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
 `;
 
 const NetValue = styled.span<{ $tone: Tone }>`
   font-family: ${({ theme }) => theme.font.mono};
-  font-size: ${({ theme }) => theme.fontSize.xl};
+  font-size: ${({ theme }) => theme.fontSize.lg};
   font-weight: ${({ theme }) => theme.fontWeight.bold};
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
+  text-align: right;
   color: ${({ theme, $tone }) => toneText(theme, $tone)};
 `;
 
-const SettleRow = styled.div`
+// While its settle-up is open the button keeps its space on wide screens
+// (so the amount doesn't jump) and leaves the row on phones.
+const SettleCell = styled.div<{ $open: boolean }>`
+  visibility: ${({ $open }) => ($open ? "hidden" : "visible")};
+
+  @media (max-width: ${({ theme }) => theme.bp.sm}) {
+    display: ${({ $open }) => ($open ? "none" : "block")};
+    grid-column: 2;
+    justify-self: end;
+  }
+`;
+
+const SettlePanel = styled.div`
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.space.sm};
   flex-wrap: wrap;
+  padding: ${({ theme }) => theme.space.md};
+  background: ${({ theme }) => theme.color.bg};
+  border-radius: ${({ theme }) => theme.radius.md};
+
+  label {
+    font-size: ${({ theme }) => theme.fontSize.sm};
+    color: ${({ theme }) => theme.color.textMuted};
+  }
+
+  select {
+    flex: 1 1 10rem;
+    max-width: 18rem;
+  }
 `;
 
+/** Sign of an API money string, read off its digits (no float). */
 function tone(net: string): Tone {
-  if (net.startsWith("-")) return "warning";
-  if (Number.parseFloat(net) > 0) return "success";
-  return "neutral";
+  if (!/[1-9]/.test(net)) return "neutral";
+  return net.trim().startsWith("-") ? "warning" : "success";
 }
 
-/** "Who owes whom": balances per person, with settle-up. Lançamentos → Pessoas. */
-export function PeopleBalances() {
+const nonZero = (amount: string) => /[1-9]/.test(amount);
+
+/** "Who owes whom": balances per person, with settle-up. Lançamentos → Pessoas.
+ *  `action` sits beside the title (e.g. a link to manage people). */
+export function PeopleBalances({ action }: { action?: React.ReactNode } = {}) {
   const people = usePeople();
   const balances = usePeopleBalances();
   const accounts = useAccounts();
@@ -105,67 +139,91 @@ export function PeopleBalances() {
   const ownAccounts = (accounts.data ?? []).filter(
     (a) => a.is_owned && a.is_active,
   );
-  const [settleAccount, setSettleAccount] = useState<Record<number, string>>({});
+  // The person whose settle-up is open, and the account picked for it.
+  const [settling, setSettling] = useState<number | null>(null);
+  const [settleAccount, setSettleAccount] = useState("");
 
   const nameById = useMemo(
     () => new Map((people.data ?? []).map((p) => [p.id, p.name] as const)),
     [people.data],
   );
 
+  function openSettle(personId: number) {
+    setError(null);
+    setSettling(personId);
+    setSettleAccount(String(ownAccounts[0]?.id ?? ""));
+  }
+
   async function doSettle(personId: number) {
     setError(null);
-    const accountId = Number(settleAccount[personId] ?? ownAccounts[0]?.id);
+    const accountId = Number(settleAccount);
     if (!accountId) return;
     try {
       await settle.mutateAsync({ id: personId, account_id: accountId });
+      setSettling(null);
     } catch (err) {
       setError(err instanceof ApiError ? err : "people.couldNotSettle");
     }
   }
 
+  const rows = balances.data ?? [];
+
   return (
-    <div>
-      <SectionTitle>{t("people.whoOwes")}</SectionTitle>
-      {(balances.data ?? []).length === 0 && (
-        <Muted>{t("people.allSettled")}</Muted>
-      )}
-      <BalanceGrid>
-        {(balances.data ?? []).map((b) => {
+    <Card>
+      <CardHead>
+        <CardTitle>{t("people.whoOwes")}</CardTitle>
+        {action}
+      </CardHead>
+      {rows.length === 0 && <Muted>{t("people.allSettled")}</Muted>}
+      <BalanceList>
+        {rows.map((b) => {
           const tn = tone(b.net_usd);
+          const both = nonZero(b.owed_to_me_usd) && nonZero(b.i_owe_usd);
+          const open = settling === b.person_id;
           return (
-            <BalanceCard key={b.person_id} $tone={tn}>
-              <strong>{nameById.get(b.person_id) ?? b.name}</strong>
+            <BalanceItem key={b.person_id}>
+              <div>
+                <Primary>{nameById.get(b.person_id) ?? b.name}</Primary>
+                <Secondary>
+                  {tn === "warning"
+                    ? t("people.youOweShort")
+                    : tn === "success"
+                      ? t("people.owesYouShort")
+                      : t("people.settled")}
+                  {both &&
+                    ` · ${t("people.breakdown", {
+                      owed: formatMoney(b.owed_to_me_usd),
+                      owe: formatMoney(b.i_owe_usd),
+                    })}`}
+                </Secondary>
+              </div>
               <NetValue $tone={tn}>
                 {tn === "warning"
-                  ? t("people.youOwe", { amount: formatMoney(b.i_owe_usd) })
+                  ? formatMoney(b.i_owe_usd)
                   : tn === "success"
-                    ? t("people.owesYou", {
-                        amount: formatMoney(b.owed_to_me_usd),
-                      })
-                    : t("people.settled")}
+                    ? formatMoney(b.owed_to_me_usd)
+                    : formatMoney("0")}
               </NetValue>
-              {tn !== "neutral" && (
-                <Muted>
-                  {t("people.breakdown", {
-                    owed: formatMoney(b.owed_to_me_usd),
-                    owe: formatMoney(b.i_owe_usd),
-                  })}
-                </Muted>
-              )}
               {!meta.demo_mode && tn !== "neutral" && (
-                <SettleRow>
+                <SettleCell $open={open}>
+                  <GhostButton
+                    type="button"
+                    disabled={open}
+                    onClick={() => openSettle(b.person_id)}
+                  >
+                    <HandCoins size={16} aria-hidden /> {t("people.settle")}
+                  </GhostButton>
+                </SettleCell>
+              )}
+              {open && (
+                <SettlePanel>
+                  <label htmlFor={`settle-${b.person_id}`}>
+                    {t("people.settleInto")}
+                  </label>
                   <Select
-                    aria-label={t("people.settleInto")}
-                    value={
-                      settleAccount[b.person_id] ??
-                      String(ownAccounts[0]?.id ?? "")
-                    }
-                    onChange={(e) =>
-                      setSettleAccount({
-                        ...settleAccount,
-                        [b.person_id]: e.target.value,
-                      })
-                    }
+                    id={`settle-${b.person_id}`}
+                    value={settleAccount}
+                    onChange={(e) => setSettleAccount(e.target.value)}
                   >
                     {ownAccounts.map((a) => (
                       <option key={a.id} value={a.id}>
@@ -175,19 +233,26 @@ export function PeopleBalances() {
                   </Select>
                   <Button
                     type="button"
-                    disabled={settle.isPending}
+                    disabled={settle.isPending || !settleAccount}
                     onClick={() => doSettle(b.person_id)}
                   >
-                    <HandCoins size={16} /> {t("people.markSettled")}
+                    {t("people.markSettled")}
                   </Button>
-                </SettleRow>
+                  <IconButton
+                    type="button"
+                    aria-label={t("common.cancel")}
+                    onClick={() => setSettling(null)}
+                  >
+                    <X size={18} />
+                  </IconButton>
+                </SettlePanel>
               )}
-            </BalanceCard>
+            </BalanceItem>
           );
         })}
-      </BalanceGrid>
+      </BalanceList>
       {error != null && <ErrorText role="alert">{errorText(error)}</ErrorText>}
-    </div>
+    </Card>
   );
 }
 

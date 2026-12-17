@@ -1378,14 +1378,18 @@ export function Transactions() {
         {tab === "transfers" && <TransfersView />}
         {tab === "people" && (
           <Stack $gap="lg">
-            <PeopleBalances />
-            <Row $gap="sm">
-              <Muted as="span">{t("transactions.ledger.peopleHint")}</Muted>
-              <GhostButton as={Link} to={settingsPath("people")}>
-                <UsersThree size={16} aria-hidden />
-                {t("transactions.ledger.managePeople")}
-              </GhostButton>
-            </Row>
+            <PeopleBalances
+              action={
+                <GhostButton
+                  as={Link}
+                  to={settingsPath("people")}
+                  title={t("transactions.ledger.peopleHint")}
+                >
+                  <UsersThree size={16} aria-hidden />
+                  {t("transactions.ledger.managePeople")}
+                </GhostButton>
+              }
+            />
           </Stack>
         )}
         {tab === "review" && (
