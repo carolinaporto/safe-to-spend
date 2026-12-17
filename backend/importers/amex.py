@@ -33,7 +33,9 @@ def sniff(header: list[str]) -> bool:
     return has_core and amex_marker
 
 
-def parse(rows: list[dict[str, str]], currency: str) -> list[ParsedRow]:
+def parse(
+    rows: list[dict[str, str]], currency: str, header: list[str] | None = None
+) -> list[ParsedRow]:
     def col(row: dict[str, str], *names: str) -> str:
         lower = {k.lower(): v for k, v in row.items()}
         for n in names:
