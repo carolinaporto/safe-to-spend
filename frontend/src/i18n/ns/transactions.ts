@@ -41,8 +41,8 @@ export default defineNs({
       source: "Source",
     },
     edit: {
-      heading: "Edit transaction #{id}",
-      hint: "— balances recompute automatically on save",
+      heading: "Edit transaction",
+      hint: "Balances update when you save.",
       date: "Date",
       account: "Account",
       kind: "Kind",
@@ -145,8 +145,8 @@ export default defineNs({
       source: "Origem",
     },
     edit: {
-      heading: "Editar lançamento #{id}",
-      hint: "— os saldos são recalculados ao salvar",
+      heading: "Editar lançamento",
+      hint: "Os saldos se ajustam ao salvar.",
       date: "Data",
       account: "Conta",
       kind: "Tipo",
