@@ -88,6 +88,12 @@ function stepsFor(mode: "pot" | "monthly"): Step[] {
       title: "tour.steps.settings.title",
       body: "tour.steps.settings.body",
     },
+    {
+      path: "/",
+      target: "feedback",
+      title: "tour.steps.feedback.title",
+      body: "tour.steps.feedback.body",
+    },
     { path: "/", title: "tour.steps.rules.title", rules: true },
   ];
 }

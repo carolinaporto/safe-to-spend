@@ -21,6 +21,8 @@ export default defineNs({
       generic: "generic CSV",
     },
     file: "File (CSV or OFX)",
+    banks: "Reads Nubank (account and card), Inter (account and card), Itaú, Chase, Amex, Wise, the OFX file almost any bank exports, and any CSV with date, description and amount columns.",
+    otherBank: "Bank not on the list, or a file that came out wrong? Tell us with the Feedback button at the top and we'll add it.",
     reading: "Reading…",
     preview: "Preview",
     result: {
@@ -93,6 +95,8 @@ export default defineNs({
       generic: "CSV genérico",
     },
     file: "Arquivo (CSV ou OFX)",
+    banks: "Lê Nubank (conta e cartão), Inter (conta e cartão), Itaú, Chase, Amex, Wise, o arquivo OFX que quase todo banco exporta e qualquer CSV com colunas de data, descrição e valor.",
+    otherBank: "Seu banco não está na lista, ou o arquivo veio errado? Avise pelo botão Feedback, lá em cima, que a gente adiciona.",
     reading: "Lendo…",
     preview: "Pré-visualizar",
     result: {

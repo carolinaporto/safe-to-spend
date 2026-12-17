@@ -62,6 +62,13 @@ const STATUS_TOKEN: Record<ImportRowStatus, keyof Theme["color"]> = {
   card_payment: "textMuted",
 };
 
+const BankNote = styled.p`
+  margin: ${({ theme }) => theme.space.md} 0 0;
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  color: ${({ theme }) => theme.color.textMuted};
+  line-height: ${({ theme }) => theme.lineHeight.normal};
+`;
+
 const Controls = styled.div`
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
@@ -448,6 +455,9 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
                 {preview.isPending ? t("importer.reading") : t("importer.preview")}
               </Button>
             </Controls>
+            <BankNote>
+              {t("importer.banks")} {t("importer.otherBank")}
+            </BankNote>
           </Card>
 
           {result && (

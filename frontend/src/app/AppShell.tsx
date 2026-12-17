@@ -21,6 +21,7 @@ import styled, { css } from "styled-components";
 
 import { useAuth } from "../auth/AuthContext";
 import { AddTransactionForm } from "../components/AddTransactionForm";
+import { FeedbackButton } from "../components/Feedback";
 import { LocaleSwitch } from "../components/LocaleSwitch";
 import { Sheet } from "../components/Sheet";
 import { ThemeSwitch } from "../components/ThemeSwitch";
@@ -648,6 +649,7 @@ export function AppShell() {
           </DesktopNav>
           <Grow />
           <AddMenu openAdd={openAdd} />
+          <FeedbackButton />
           <UserMenu onSignOut={logout} />
         </TopBar>
 

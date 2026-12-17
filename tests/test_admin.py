@@ -37,6 +37,8 @@ ADMIN_ROUTES = [
     ("GET", "/api/admin/password-resets", None),
     ("POST", "/api/admin/users/1/password-reset", None),
     ("POST", "/api/admin/password-resets/1/revoke", None),
+    ("GET", "/api/admin/feedback", None),
+    ("POST", "/api/admin/feedback/1/done", {"done": True}),
 ]
 
 
