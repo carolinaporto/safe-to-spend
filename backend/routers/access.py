@@ -19,6 +19,8 @@ from backend.schemas.access import (
     CompleteResetRequest,
     InviteInfo,
     LinkRequest,
+    ResetDataOut,
+    ResetDataRequest,
     ResetInfo,
     TokenResponse,
 )
@@ -31,6 +33,7 @@ from backend.services.login_throttle import (
     record_attempt,
     record_token_failure,
 )
+from backend.services.reset import reset_user_data
 
 router = APIRouter(prefix="/api/auth", tags=["account"])
 
@@ -177,6 +180,33 @@ def change_password(
     links.set_password(user, body.new_password)
     db.commit()
     return _token_for(user)
+
+
+@router.post(
+    "/reset-data",
+    response_model=ResetDataOut,
+    dependencies=[Depends(deny_in_demo)],
+)
+def reset_data(
+    body: ResetDataRequest,
+    request: Request,
+    user: User = Depends(require_auth),
+    db: Session = Depends(get_db),
+) -> ResetDataOut:
+    """Delete all of this user's data (accounts, transactions, plan, ...) and
+    keep the login, so they can start over from the first-run wizard. Needs
+    the current password, throttled like a login."""
+    ip = client_ip(request)
+    enforce_not_locked_out(db, ip, user.email)
+    if not verify_password(body.current_password, user.password_hash):
+        record_attempt(db, ip, succeeded=False, email=user.email)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect.",
+        )
+    deleted = reset_user_data(db, user.id, keep_categories=body.keep_categories)
+    db.commit()
+    return ResetDataOut(deleted=deleted)
 
 
 @router.post(

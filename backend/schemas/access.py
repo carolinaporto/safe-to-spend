@@ -91,6 +91,15 @@ class ChangePasswordRequest(BaseModel):
     new_password: NewPassword
 
 
+class ResetDataRequest(BaseModel):
+    current_password: str = Field(max_length=256)
+    keep_categories: bool = True
+
+
+class ResetDataOut(BaseModel):
+    deleted: dict[str, int]
+
+
 # ------------------------------------------------------------------- admin
 
 

@@ -476,3 +476,94 @@ def test_cron_jobs_still_cover_every_user(
     backup = _ok(client.post("/api/cron/backup", headers=cron))
     owners = {row["user_id"] for row in backup["tables"]["accounts"]}
     assert len(owners) == 2
+
+
+# ------------------------------------------------------------- start over
+
+def _reset(client, headers, *, keep=True, password="correct-horse-battery-staple"):
+    return client.post(
+        "/api/auth/reset-data",
+        json={"current_password": password, "keep_categories": keep},
+        headers=headers,
+    )
+
+
+def _other_ledger(client: TestClient, h: dict) -> None:
+    _ok(client.post("/api/accounts", json={
+        "name": "Nubank", "kind": "checking", "currency": "BRL",
+        "opening_balance": "100.00", "opening_date": TODAY.isoformat(),
+    }, headers=h), 201)
+    _ok(client.post("/api/categories", json={"name": "Mercado", "nature": "essential"},
+                    headers=h), 201)
+
+
+def test_another_users_reset_leaves_the_owner_untouched(
+    client: TestClient, owner_ledger: dict, auth_headers: dict,
+    other_headers: dict,
+) -> None:
+    before = _snapshot(client, auth_headers)
+    _other_ledger(client, other_headers)
+    _ok(_reset(client, other_headers, keep=False))
+    assert _snapshot(client, auth_headers) == before
+    assert _ok(client.get("/api/accounts", headers=other_headers)) == []
+
+
+def test_reset_deletes_everything_of_mine_and_nothing_else(
+    client: TestClient, owner_ledger: dict, auth_headers: dict,
+    other_headers: dict,
+) -> None:
+    _other_ledger(client, other_headers)
+    theirs = _snapshot(client, other_headers)
+
+    body = _ok(_reset(client, auth_headers, keep=False))
+    assert body["deleted"]["accounts"] == 2
+    assert body["deleted"]["transactions"] >= 3
+
+    h = auth_headers
+    assert _ok(client.get("/api/accounts", headers=h)) == []
+    assert _ok(client.get("/api/categories", headers=h)) == []
+    assert _ok(client.get("/api/people", headers=h)) == []
+    assert _ok(client.get("/api/transactions", headers=h))["items"] == []
+    assert _ok(client.get("/api/transfers", headers=h)) == []
+    assert _ok(client.get("/api/recurring-rules", headers=h)) == []
+    assert _ok(client.get("/api/merchant-rules", headers=h)) == []
+    assert _ok(client.get("/api/plan", headers=h))["configured"] is False
+    # still signed in, same login
+    assert client.get("/api/auth/me", headers=h).status_code == 200
+
+    assert _snapshot(client, other_headers) == theirs
+
+
+def test_reset_can_keep_categories_and_merchant_rules(
+    client: TestClient, owner_ledger: dict, auth_headers: dict,
+) -> None:
+    h = auth_headers
+    cats = _ok(client.get("/api/categories", headers=h))
+    rules = _ok(client.get("/api/merchant-rules", headers=h))
+    _ok(_reset(client, h, keep=True))
+    assert _ok(client.get("/api/categories", headers=h)) == cats
+    assert _ok(client.get("/api/merchant-rules", headers=h)) == rules
+    assert _ok(client.get("/api/accounts", headers=h)) == []
+    assert _ok(client.get("/api/transactions", headers=h))["items"] == []
+
+
+def test_reset_needs_the_password(
+    client: TestClient, owner_ledger: dict, auth_headers: dict,
+) -> None:
+    resp = _reset(client, auth_headers, password="wrong")
+    assert resp.status_code == 400
+    assert len(_ok(client.get("/api/accounts", headers=auth_headers))) == 2
+    assert client.post("/api/auth/reset-data", json={
+        "current_password": "x"}).status_code == 401
+
+
+def test_backup_downloads_with_transfers(
+    client: TestClient, owner_ledger: dict, auth_headers: dict,
+) -> None:
+    # the owner's ledger has a transfer: its legs carry a UUID group id
+    resp = client.get("/api/backup", headers=auth_headers)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["counts"]["transfers"] == 1
+    legs = [t for t in body["tables"]["transactions"] if t["transfer_group_id"]]
+    assert len(legs) == 2 and isinstance(legs[0]["transfer_group_id"], str)

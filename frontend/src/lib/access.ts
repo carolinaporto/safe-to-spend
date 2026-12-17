@@ -87,6 +87,20 @@ export function useChangePassword() {
   });
 }
 
+/** Delete every row of mine (keeps the login). Everything cached is stale
+ *  afterwards, so the whole query cache is dropped. */
+export function useResetData() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { current_password: string; keep_categories: boolean }) =>
+      api<{ deleted: Record<string, number> }>("/api/auth/reset-data", {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => qc.resetQueries(),
+  });
+}
+
 export function useLogoutEverywhere() {
   return useMutation({
     mutationFn: () => api<void>("/api/auth/logout-all", { method: "POST" }),
