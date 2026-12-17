@@ -1,8 +1,8 @@
 import {
   ArrowRight,
   PencilSimple,
-  Plus,
   TrashSimple,
+  X,
 } from "@phosphor-icons/react";
 import { useMemo, useRef, useState } from "react";
 import styled from "styled-components";
@@ -10,17 +10,27 @@ import styled from "styled-components";
 import { ConversionCostChart, TransferCostChart } from "../components/charts";
 import { DecimalInput } from "../components/DecimalInput";
 import {
+  Actions,
+  FormFoot,
+  FormHead,
+  FormPanel,
+  IconButton,
+  PhoneOnly,
+  Primary,
+  Secondary,
+  WideTd,
+  WideTh,
+} from "../components/listing";
+import {
   Button,
   Card,
   CardTitle,
   ErrorText,
   Field,
   FieldLabel,
-  GhostButton,
   Input,
   Muted,
   PageTitle,
-  Row,
   Select,
   Stack,
   Table,
@@ -58,13 +68,6 @@ const Grid = styled.div`
   gap: ${({ theme }) => theme.space.lg};
 `;
 
-const FormGrid = styled.form`
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
-  gap: ${({ theme }) => theme.space.md};
-  align-items: end;
-`;
-
 const SectionTitle = styled(CardTitle)`
   margin-bottom: ${({ theme }) => theme.space.md};
 `;
@@ -95,6 +98,10 @@ const RouteCell = styled.span`
   }
 `;
 
+/** "21.75" → true, "0.00" / "-1.20" → false; read off the digits, no float. */
+const costsSomething = (amount: string) =>
+  !amount.trim().startsWith("-") && /[1-9]/.test(amount);
+
 const emptyDraft = {
   from_account_id: "",
   to_account_id: "",
@@ -121,6 +128,8 @@ export function TransfersView() {
   const t = useT();
   const [draft, setDraft] = useState(emptyDraft);
   const [editingId, setEditingId] = useState<number | null>(null);
+  // The form shows only when asked for: "New transfer", an edit, or ?new=transfer.
+  const [formOpen, setFormOpen] = useState(false);
   const [error, setError] = useState<UiError>(null);
   const formRef = useRef<HTMLDivElement>(null);
   const firstFieldRef = useRef<HTMLSelectElement>(null);
@@ -132,7 +141,8 @@ export function TransfersView() {
 
   useUrlIntent("new", "transfer", () => {
     if (meta.demo_mode) return true; // no form to show
-    if (!firstFieldRef.current) return false;
+    setFormOpen(true);
+    if (!firstFieldRef.current) return false; // next frame, once it's drawn
     revealForm();
     return true;
   });
@@ -149,11 +159,13 @@ export function TransfersView() {
       date: tr.date.slice(0, 10),
     });
     setError(null);
-    revealForm();
+    setFormOpen(true);
+    requestAnimationFrame(revealForm);
   }
 
   function cancelEdit() {
     setEditingId(null);
+    setFormOpen(false);
     setDraft(emptyDraft);
     setError(null);
   }
@@ -189,6 +201,7 @@ export function TransfersView() {
       } else {
         await create.mutateAsync(body);
         setDraft({ ...emptyDraft, date: draft.date, provider: draft.provider });
+        setFormOpen(false);
       }
     } catch (err) {
       setError(err instanceof ApiError ? err : "transfers.couldNotSave");
@@ -231,7 +244,7 @@ export function TransfersView() {
                         <Num>{p.count}</Num>
                       </Td>
                       <Td $align="right">
-                        <Num>{formatDecimal(p.avg_effective_rate)}</Num>
+                        <Num>{formatDecimal(p.avg_effective_rate, 4)}</Num>
                       </Td>
                       <Td $align="right">
                         <Num>{formatMoney(p.fx_cost_usd)}</Num>
@@ -257,14 +270,23 @@ export function TransfersView() {
         </Card>
       </Grid>
 
-      {!meta.demo_mode && (
-        <Card ref={formRef}>
-          <SectionTitle>
-            {editingId !== null
-              ? t("transfers.editTitle", { id: editingId })
-              : t("transfers.logTitle")}
-          </SectionTitle>
-          <FormGrid onSubmit={submit}>
+      {!meta.demo_mode && formOpen && (
+        <div ref={formRef}>
+          <FormPanel onSubmit={submit}>
+            <FormHead>
+              <h3>
+                {editingId !== null
+                  ? t("transfers.editTitle", { id: editingId })
+                  : t("transfers.logTitle")}
+              </h3>
+              <IconButton
+                type="button"
+                aria-label={t("common.close")}
+                onClick={cancelEdit}
+              >
+                <X size={18} />
+              </IconButton>
+            </FormHead>
             <Field>
               <FieldLabel>{t("transfers.from")}</FieldLabel>
               <Select
@@ -347,28 +369,26 @@ export function TransfersView() {
                 onChange={(e) => setDraft({ ...draft, date: e.target.value })}
               />
             </Field>
-            <Button
-              type="submit"
-              disabled={create.isPending || update.isPending}
-            >
-              <Plus size={16} />{" "}
-              {editingId !== null
-                ? t("transfers.saveChanges")
-                : t("transfers.addTransfer")}
-            </Button>
-            {editingId !== null && (
-              <GhostButton type="button" onClick={cancelEdit}>
-                {t("common.cancel")}
-              </GhostButton>
-            )}
-          </FormGrid>
-          {preview && (
-            <Muted>
-              {t("transfers.effectivePreview", { rate: formatDecimal(preview) })}
-            </Muted>
-          )}
+            <FormFoot>
+              <Button
+                type="submit"
+                disabled={create.isPending || update.isPending}
+              >
+                {editingId !== null
+                  ? t("transfers.saveChanges")
+                  : t("transfers.addTransfer")}
+              </Button>
+              {preview && (
+                <p>
+                  {t("transfers.effectivePreview", {
+                    rate: formatDecimal(preview, 4),
+                  })}
+                </p>
+              )}
+            </FormFoot>
+          </FormPanel>
           {error != null && <ErrorText>{errorText(error)}</ErrorText>}
-        </Card>
+        </div>
       )}
 
       <Card>
@@ -377,13 +397,11 @@ export function TransfersView() {
           <Table>
             <thead>
               <tr>
-                <Th>{t("transfers.date")}</Th>
                 <Th>{t("transfers.route")}</Th>
-                <Th $align="right">{t("transfers.out")}</Th>
+                <WideTh $align="right">{t("transfers.out")}</WideTh>
                 <Th $align="right">{t("transfers.in")}</Th>
-                <Th $align="right">{t("transfers.effective")}</Th>
-                <Th $align="right">{t("transfers.market")}</Th>
-                <Th $align="right">{t("transfers.fxCost")}</Th>
+                <WideTh $align="right">{t("transfers.effective")}</WideTh>
+                <WideTh $align="right">{t("transfers.fxCost")}</WideTh>
                 <Th />
               </tr>
             </thead>
@@ -391,59 +409,69 @@ export function TransfersView() {
               {(transfers.data ?? []).map((tr) => (
                 <tr key={tr.id}>
                   <Td>
-                    <Num>{formatDate(tr.date)}</Num>
-                  </Td>
-                  <Td>
-                    <RouteCell>
-                      {accountName.get(tr.from_account_id)?.name ?? "?"}
-                      <ArrowRight size={12} aria-hidden />
-                      {accountName.get(tr.to_account_id)?.name ?? "?"}
+                    <Primary>
+                      <RouteCell>
+                        {accountName.get(tr.from_account_id)?.name ?? "?"}
+                        <ArrowRight size={12} aria-hidden />
+                        {accountName.get(tr.to_account_id)?.name ?? "?"}
+                      </RouteCell>
+                    </Primary>
+                    <Secondary>
+                      {formatDate(tr.date)}
                       {tr.provider ? ` · ${tr.provider}` : ""}
-                    </RouteCell>
+                    </Secondary>
                   </Td>
-                  <Td $align="right">
+                  <WideTd $align="right">
                     <Num>{formatMoney(tr.amount_out, tr.currency_out)}</Num>
-                  </Td>
+                  </WideTd>
                   <Td $align="right">
                     <Num>{formatMoney(tr.amount_in, tr.currency_in)}</Num>
+                    <PhoneOnly>
+                      {t("transfers.out")} {formatMoney(tr.amount_out, tr.currency_out)}
+                    </PhoneOnly>
                   </Td>
-                  <Td $align="right">
-                    <Num>{formatDecimal(tr.effective_rate)}</Num>
-                  </Td>
-                  <Td $align="right">
-                    <Num>{formatDecimal(tr.market_rate)}</Num>
-                  </Td>
-                  <Td $align="right">
-                    <Num>{formatMoney(tr.fx_cost_usd)}</Num>
-                  </Td>
-                  <Td $align="right">
+                  <WideTd $align="right">
+                    <Num>{formatDecimal(tr.effective_rate, 4)}</Num>
+                    {tr.market_rate && (
+                      <Secondary>
+                        {t("transfers.market")} {formatDecimal(tr.market_rate, 4)}
+                      </Secondary>
+                    )}
+                  </WideTd>
+                  <WideTd $align="right">
+                    <Num $tone={costsSomething(tr.fx_cost_usd) ? "warning" : undefined}>
+                      {formatMoney(tr.fx_cost_usd)}
+                    </Num>
+                  </WideTd>
+                  <Td>
                     {!meta.demo_mode && (
-                      <Row $gap="xs">
-                        <GhostButton
+                      <Actions>
+                        <IconButton
                           type="button"
                           aria-label={t("transfers.editAria")}
                           onClick={() => editTransfer(tr)}
                         >
-                          <PencilSimple size={14} />
-                        </GhostButton>
-                        <GhostButton
+                          <PencilSimple size={18} />
+                        </IconButton>
+                        <IconButton
                           type="button"
+                          $danger
                           aria-label={t("transfers.deleteAria")}
                           onClick={() => {
                             if (window.confirm(t("transfers.confirmDelete")))
                               remove.mutate(tr.id);
                           }}
                         >
-                          <TrashSimple size={14} />
-                        </GhostButton>
-                      </Row>
+                          <TrashSimple size={18} />
+                        </IconButton>
+                      </Actions>
                     )}
                   </Td>
                 </tr>
               ))}
               {(transfers.data ?? []).length === 0 && (
                 <tr>
-                  <Td colSpan={8}>
+                  <Td colSpan={6}>
                     <Muted>{t("transfers.empty")}</Muted>
                   </Td>
                 </tr>

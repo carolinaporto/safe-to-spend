@@ -2,6 +2,7 @@ import styled, { useTheme } from "styled-components";
 
 import { TransferCostChart } from "../components/charts";
 import { SplitBar } from "../components/dashboard";
+import { Primary, Secondary } from "../components/listing";
 import { StatTiles } from "../components/placar";
 import {
   Card,
@@ -143,9 +144,10 @@ export function IncomeView() {
         ]}
       />
 
-      {(s.held.length > 0 || s.conversions.length > 0) && (
+      {(s.held.length > 1 || s.conversions.length > 0) && (
         <Halves>
-          {s.held.length > 0 && (
+          {/* One currency is a 100% bar: only worth a card with two or more. */}
+          {s.held.length > 1 && (
             <Card>
               <SectionTitle>{t("income.byCurrency", { currency: base })}</SectionTitle>
               <SplitBar
@@ -212,30 +214,32 @@ export function IncomeView() {
             <Table>
               <thead>
                 <tr>
-                  <Th>{t("income.date")}</Th>
                   <Th>{t("income.what")}</Th>
-                  <Th>{t("income.account")}</Th>
                   <Th $align="right">{t("income.amount")}</Th>
-                  <Th $align="right">{t("transactions.col.inBase", { currency: base })}</Th>
-                  {canAddToPot && <Th>{t("income.pot")}</Th>}
+                  {canAddToPot && <Th $align="right">{t("income.pot")}</Th>}
                 </tr>
               </thead>
               <tbody>
                 {s.entries.map((e) => (
                   <tr key={e.id}>
                     <Td>
-                      <Num>{formatDate(e.date)}</Num>
-                    </Td>
-                    <Td>{e.description || e.category || "—"}</Td>
-                    <Td>{accountName.get(e.account_id) ?? "—"}</Td>
-                    <Td $align="right">
-                      <Num>{formatMoney(e.amount, e.currency)}</Num>
+                      <Primary>{e.description || e.category || "—"}</Primary>
+                      <Secondary>
+                        {formatDate(e.date)} · {accountName.get(e.account_id) ?? "—"}
+                      </Secondary>
                     </Td>
                     <Td $align="right">
-                      <Num>{formatMoney(e.amount_base)}</Num>
+                      <Num $tone="success">{formatMoney(e.amount, e.currency)}</Num>
+                      {e.currency !== base && (
+                        <Secondary
+                          title={t("transactions.col.inBase", { currency: base })}
+                        >
+                          ≈ {formatMoney(e.amount_base)}
+                        </Secondary>
+                      )}
                     </Td>
                     {canAddToPot && (
-                      <Td>
+                      <Td $align="right">
                         <PotToggle
                           inPot={e.adds_to_pot}
                           disabled={update.isPending}

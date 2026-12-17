@@ -95,11 +95,21 @@ export function formatMoneyWhole(value: string, currency: string = baseCurrency)
   return `${negative ? "−" : ""}${p.prefix}${groupDigits(whole || "0", p.group)}${p.suffix}`;
 }
 
-/** A plain decimal string ("8.87") in the locale's separators ("8,87"). */
-export function formatDecimal(value: string): string {
+/** A plain decimal string ("8.87") in the locale's separators ("8,87").
+ *  `places` rounds half-up to that many decimals ("0.19268500", 4 → "0,1927"),
+ *  on the digits themselves, never through a float. */
+export function formatDecimal(value: string, places?: number): string {
   const p = moneyPattern("USD");
   const negative = value.trim().startsWith("-");
-  const [whole = "0", frac] = value.trim().replace(/^[-+]/, "").split(".");
+  let [whole = "0", frac = ""] = value.trim().replace(/^[-+]/, "").split(".");
+  if (places !== undefined && frac.length > places) {
+    const roundUp = Number(frac[places]) >= 5;
+    let digits = BigInt(`${whole}${frac.slice(0, places)}` || "0");
+    if (roundUp) digits += 1n;
+    const s = digits.toString().padStart(places + 1, "0");
+    whole = s.slice(0, s.length - places) || "0";
+    frac = places > 0 ? s.slice(s.length - places) : "";
+  }
   return `${negative ? "−" : ""}${groupDigits(whole, p.group)}${frac ? p.decimal + frac : ""}`;
 }
 
