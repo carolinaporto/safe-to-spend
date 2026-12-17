@@ -24,7 +24,7 @@ export default defineNs({
       },
       money: {
         title: "Your money",
-        body: "Every account and card with today's balance, totals per currency, income received and what currency exchange has cost you.",
+        body: "In Insights: every account and card with today's balance, totals per currency, income received and what currency exchange has cost you. Beside it, the charts for the month, the year and your net worth.",
       },
       import: {
         title: "Import statements",
@@ -84,7 +84,7 @@ export default defineNs({
       },
       money: {
         title: "Seu dinheiro",
-        body: "Cada conta e cartão com o saldo de hoje, o total por moeda, as entradas recebidas e quanto o câmbio já te custou.",
+        body: "Em Análises: cada conta e cartão com o saldo de hoje, o total por moeda, as entradas recebidas e quanto o câmbio já te custou. Ao lado, os gráficos do mês, do ano e do patrimônio.",
       },
       import: {
         title: "Importar extrato",

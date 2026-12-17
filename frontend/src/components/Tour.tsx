@@ -63,7 +63,7 @@ function stepsFor(mode: "pot" | "monthly"): Step[] {
       body: `tour.steps.${hero}.body`,
     },
     { path: "/", target: "add", title: "tour.steps.add.title", body: "tour.steps.add.body" },
-    { path: "/", target: "money", title: "tour.steps.money.title", body: "tour.steps.money.body" },
+    { path: "/insights", target: "money", title: "tour.steps.money.title", body: "tour.steps.money.body" },
     {
       path: "/transactions",
       target: "import",

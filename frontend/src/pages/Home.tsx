@@ -1,35 +1,26 @@
 import {
   ArrowRight,
   CalendarBlank,
-  CaretLeft,
-  CaretRight,
   CreditCard,
   HandCoins,
   Tray,
   Warning,
   type Icon,
 } from "@phosphor-icons/react";
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import styled, { useTheme } from "styled-components";
 
-import { AddTransactionForm } from "../components/AddTransactionForm";
 import {
-  CashflowChart,
   MonthPaceChart,
-  NATURE_ORDER,
-  ProjectionChart,
 } from "../components/charts";
 import {
-  AllocationBar,
   BudgetStatus,
-  CategoryBars,
 } from "../components/dashboard";
 import {
   Card,
   CardHead,
   CardTitle,
-  GhostButton,
   Muted,
 } from "../components/ui";
 import {
@@ -40,28 +31,22 @@ import {
   StatTiles,
   type DaySquare,
 } from "../components/placar";
-import { t as translate, useT, type TKey } from "../i18n";
+import { useT } from "../i18n";
 import {
   formatDate,
   formatDecimal,
   formatLongDay,
   formatMoney,
-  formatMonth,
   formatShortDate,
   getBaseCurrency,
-  localISOMonth,
   toPlotNumber,
 } from "../lib/format";
-import { ledgerPath, settingsPath } from "../lib/routes";
+import { ledgerPath } from "../lib/routes";
 import {
   useBudget,
   useCards,
   useCategories,
-  useIncomeSummary,
-  useCashflow,
-  useDashboardBalances,
   useMonthPace,
-  useMonthSummary,
   useOverview,
   usePeopleBalances,
   useProjection,
@@ -69,22 +54,42 @@ import {
 } from "../lib/queries";
 import type { MonthPace, TrafficLight } from "../lib/types";
 import { MonthlyCards, PotCard } from "./home/PlanCards";
+import {
+  abs,
+  currentMonth,
+  BigLine,
+  BigNum,
+  ItemSub,
+  ItemText,
+  MoneyAmount,
+  MoneyRow,
+  MoneyRows,
+  monthLabel,
+  MoreLink,
+  neg,
+  type Tone,
+} from "./home/parts";
 
-const currentMonth = () => localISOMonth();
+// The way to the charts that moved out of Início.
+const InsightsLink = styled(Link)`
+  display: inline-flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.xs};
+  align-self: flex-start;
+  font-size: ${({ theme }) => theme.fontSize.sm};
+  font-weight: ${({ theme }) => theme.fontWeight.medium};
+  color: ${({ theme }) => theme.color.textMuted};
 
-function shiftMonth(month: string, delta: number): string {
-  const [y, m] = month.split("-").map(Number);
-  const d = new Date(y, m - 1 + delta, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
+  &:hover {
+    color: ${({ theme }) => theme.color.text};
+  }
+`;
 
-function monthLabel(month: string, style: "long" | "short" = "long"): string {
-  return formatMonth(month, style);
-}
+
+
 
 const todayLabel = () => formatLongDay();
 
-type Tone = "success" | "warning" | "danger";
 
 const LIGHT_TOKEN: Record<TrafficLight, Tone> = {
   green: "success",
@@ -92,8 +97,6 @@ const LIGHT_TOKEN: Record<TrafficLight, Tone> = {
   danger: "danger",
 };
 
-const neg = (v: string) => v.trim().startsWith("-");
-const abs = (v: string) => v.replace("-", "");
 
 /** One square per day of the month from the pace series: past days over the
  *  even daily share of the ceiling turn coral. Display only. */
@@ -113,16 +116,6 @@ function monthSquares(pace: MonthPace, today: string) {
   return { days, over, past, target: target.toFixed(2) };
 }
 
-const ACCOUNT_KIND: Record<string, TKey> = {
-  checking: "settings.accounts.kinds.checking",
-  savings: "settings.accounts.kinds.savings",
-  investment: "settings.accounts.kinds.investment",
-  credit_card: "settings.accounts.kinds.credit_card",
-  cash: "settings.accounts.kinds.cash",
-  external: "settings.accounts.kinds.external",
-};
-const accountKindLabel = (kind: string) =>
-  kind in ACCOUNT_KIND ? translate(ACCOUNT_KIND[kind]) : kind.replace("_", " ");
 
 /* ------------------------------------------------------------------ layout */
 
@@ -201,16 +194,6 @@ const Column = styled.div`
   min-width: 0;
 `;
 
-
-const TwoOne = styled.div`
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: ${({ theme }) => theme.space.lg};
-
-  @media (max-width: 89.99em) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-`;
 
 const Halves = styled.div`
   display: grid;
@@ -322,77 +305,13 @@ const Swatch = styled.span<{ $color: string; $dashed?: boolean }>`
 
 /* ------------------------------------------------------------------- cards */
 
-const HeadRight = styled.div`
-  display: flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.space.sm};
-  font-size: ${({ theme }) => theme.fontSize.xs};
-  color: ${({ theme }) => theme.color.textMuted};
-  font-variant-numeric: tabular-nums;
-`;
 
-const Chip = styled.span<{ $tone?: Tone }>`
-  padding: ${({ theme }) => `${theme.space.xxs} ${theme.space.sm}`};
-  border-radius: ${({ theme }) => theme.radius.pill};
-  background: ${({ theme }) => theme.color.surfaceRaised};
-  color: ${({ theme, $tone }) =>
-    $tone ? theme.color[$tone] : theme.color.textMuted};
-  font-size: ${({ theme }) => theme.fontSize.xs};
-  font-weight: ${({ theme }) => theme.fontWeight.medium};
-  white-space: nowrap;
-`;
 
-const MoreLink = styled(Link)`
-  display: inline-flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.space.xs};
-  font-size: ${({ theme }) => theme.fontSize.xs};
-  color: ${({ theme }) => theme.color.textMuted};
 
-  &:hover {
-    color: ${({ theme }) => theme.color.text};
-  }
-`;
 
-const StepBtn = styled(GhostButton)`
-  min-height: 1.75rem;
-  padding: ${({ theme }) => `0 ${theme.space.sm}`};
-  font-size: ${({ theme }) => theme.fontSize.xs};
-  border-color: ${({ theme }) => theme.color.borderSoft};
-`;
 
-const BigLine = styled.div`
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: ${({ theme }) => `${theme.space.xs} ${theme.space.md}`};
-  margin-bottom: ${({ theme }) => theme.space.lg};
-  font-variant-numeric: tabular-nums;
-`;
 
-const BigNum = styled.span`
-  font-size: ${({ theme }) => theme.fontSize.xl};
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
-  letter-spacing: -0.01em;
-`;
 
-const NatureKey = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: ${({ theme }) => theme.space.md};
-  margin-top: ${({ theme }) => theme.space.sm};
-  font-size: ${({ theme }) => theme.fontSize.xs};
-  color: ${({ theme }) => theme.color.textMuted};
-`;
-
-const NatureDot = styled.span<{ $color: string }>`
-  display: inline-block;
-  width: 0.5rem;
-  height: 0.5rem;
-  margin-right: ${({ theme }) => theme.space.xs};
-  border-radius: ${({ theme }) => theme.radius.sm};
-  background: ${({ $color }) => $color};
-`;
 
 /* ---------------------------------------------------------------- heads-up */
 
@@ -420,16 +339,7 @@ const Item = styled.li<{ $tone?: Tone }>`
   }
 `;
 
-const ItemText = styled.div`
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-`;
 
-const ItemSub = styled.span`
-  color: ${({ theme }) => theme.color.textFaint};
-  font-size: ${({ theme }) => theme.fontSize.xs};
-`;
 
 const ItemAmount = styled.span<{ $tone?: Tone }>`
   font-variant-numeric: tabular-nums;
@@ -472,168 +382,12 @@ function HeadsUpItem({
 
 /* -------------------------------------------------------------------- page */
 
-const MoneyRows = styled.ul`
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-`;
 
-const MoneyRow = styled.li`
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: ${({ theme }) => theme.space.xs} ${({ theme }) => theme.space.md};
-  padding: ${({ theme }) => theme.space.sm} 0;
-  border-bottom: 1px solid ${({ theme }) => theme.color.borderSoft};
 
-  &:last-child {
-    border-bottom: 0;
-  }
-`;
 
-const MoneyAmount = styled.span<{ $negative?: boolean; $tone?: Tone }>`
-  font-family: ${({ theme }) => theme.font.mono};
-  font-variant-numeric: tabular-nums;
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
-  text-align: right;
-  white-space: nowrap;
-  color: ${({ theme, $negative, $tone }) =>
-    $negative ? theme.color.danger : $tone ? theme.color[$tone] : theme.color.text};
-`;
 
-const Approx = styled.span`
-  display: block;
-  font-family: ${({ theme }) => theme.font.body};
-  font-size: ${({ theme }) => theme.fontSize.xs};
-  font-weight: ${({ theme }) => theme.fontWeight.regular};
-  color: ${({ theme }) => theme.color.textMuted};
-`;
 
-const SubHead = styled.h3`
-  margin: ${({ theme }) => theme.space.md} 0 0;
-  font-family: ${({ theme }) => theme.font.mono};
-  font-size: ${({ theme }) => theme.fontSize.xs};
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: ${({ theme }) => theme.color.textMuted};
-`;
 
-const MoneyLinks = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: ${({ theme }) => theme.space.md};
-  margin-top: ${({ theme }) => theme.space.md};
-`;
-
-/** Accounts, money per currency, income received and FX cost (was Renda). */
-function MoneyCard({
-  cardByAccount,
-}: {
-  cardByAccount: Map<number, { due_date: string | null; statement_balance_usd: string }>;
-}) {
-  const t = useT();
-  const balances = useDashboardBalances();
-  const income = useIncomeSummary();
-  const base = getBaseCurrency();
-  const accounts = (balances.data?.accounts ?? []).filter((a) => a.is_active);
-  const s = income.data;
-  const held = s?.held ?? [];
-  const multiCurrency = held.some((h) => h.currency !== base);
-  const fxCost = s && s.cumulative_fx_cost !== "0.00" ? s.cumulative_fx_cost : null;
-
-  return (
-    <Card data-tour="money">
-      <CardHead>
-        <CardTitle>{t("home.money")}</CardTitle>
-        <MoreLink to={settingsPath("accounts")}>
-          {t("home.accountsLink")} <ArrowRight size={12} />
-        </MoreLink>
-      </CardHead>
-      <MoneyRows aria-label={t("home.accounts")}>
-        {accounts.map((a) => {
-          const card = cardByAccount.get(a.id);
-          return (
-            <MoneyRow key={a.id}>
-              <ItemText>
-                <span>{a.name}</span>
-                <ItemSub>
-                  {a.is_owned
-                    ? a.institution || accountKindLabel(a.kind)
-                    : t("home.someoneElses")}
-                  {card?.due_date &&
-                    ` · ${t("home.statement", {
-                      amount: formatMoney(card.statement_balance_usd),
-                      date: formatShortDate(card.due_date),
-                    })}`}
-                </ItemSub>
-              </ItemText>
-              <MoneyAmount $negative={neg(a.balance)}>
-                {formatMoney(a.balance, a.currency)}
-                {a.currency !== base && (
-                  <Approx>
-                    ≈ {formatMoney(a.balance_usd)}
-                  </Approx>
-                )}
-              </MoneyAmount>
-            </MoneyRow>
-          );
-        })}
-      </MoneyRows>
-
-      {s && (
-        <>
-          <SubHead>{t("home.byCurrency")}</SubHead>
-          <MoneyRows>
-            {multiCurrency ? (
-              held.map((h) => (
-                <MoneyRow key={h.currency}>
-                  <span>{h.currency}</span>
-                  <MoneyAmount $negative={neg(h.amount)}>
-                    {formatMoney(h.amount, h.currency)}
-                    {h.currency !== base && (
-                      <Approx>
-                        ≈ {formatMoney(h.amount_base)}
-                      </Approx>
-                    )}
-                  </MoneyAmount>
-                </MoneyRow>
-              ))
-            ) : (
-              <MoneyRow>
-                <Muted as="span">{t("home.allIn", { currency: base })}</Muted>
-              </MoneyRow>
-            )}
-            {s.total_income !== "0.00" && (
-              <MoneyRow>
-                <span>{t("home.received")}</span>
-                <MoneyAmount $tone="success">{formatMoney(s.total_income)}</MoneyAmount>
-              </MoneyRow>
-            )}
-            {fxCost && (
-              <MoneyRow>
-                <span>{t("home.fxCost")}</span>
-                <MoneyAmount $tone="warning">{formatMoney(fxCost)}</MoneyAmount>
-              </MoneyRow>
-            )}
-          </MoneyRows>
-          <MoneyLinks>
-            <MoreLink to={ledgerPath("income")}>
-              {t("home.incomeLink")} <ArrowRight size={12} />
-            </MoreLink>
-            {(multiCurrency || fxCost) && (
-              <MoreLink to={ledgerPath("transfers")}>
-                {t("home.transfersLink")} <ArrowRight size={12} />
-              </MoreLink>
-            )}
-          </MoneyLinks>
-        </>
-      )}
-    </Card>
-  );
-}
 
 /** The last few transactions, newest first; each opens Lançamentos. */
 function RecentCard() {
@@ -680,12 +434,9 @@ function RecentCard() {
 export function Home() {
   const theme = useTheme();
   const t = useT();
-  const [month, setMonth] = useState(currentMonth());
   const overview = useOverview();
   const pace = useMonthPace();
   const projection = useProjection();
-  const monthView = useMonthSummary(month);
-  const cashflow = useCashflow(6);
   const review = useTransactions({ needs_review: true, page_size: 1 });
   const budget = useBudget(currentMonth());
   const cards = useCards();
@@ -711,7 +462,6 @@ export function Home() {
   );
   const unreviewed = review.data?.total ?? 0;
   const cardPanels = cards.data ?? [];
-  const cardByAccount = new Map(cardPanels.map((c) => [c.account_id, c]));
   const upcomingCards = cardPanels.filter(
     (c) =>
       c.due_date &&
@@ -733,7 +483,6 @@ export function Home() {
     owedToMe.length > 0 ||
     iOwe.length > 0;
 
-  const zero = projection.data?.zero_crossing_date;
 
   return (
     <Page>
@@ -935,36 +684,6 @@ export function Home() {
           ) : (
             <>
               <PotCard o={o} />
-              <Card>
-                <CardHead>
-                  <CardTitle>{t("home.whereNetWorth")}</CardTitle>
-                  <HeadRight>{formatMoney(o.net_worth_usd)}</HeadRight>
-                </CardHead>
-                <AllocationBar o={o} />
-              </Card>
-              <TwoOne>
-            <Card>
-              <CardHead>
-                <CardTitle>{t("home.balanceToYearEnd")}</CardTitle>
-                <HeadRight>
-                  {zero ? (
-                    <Chip $tone="danger">
-                      {t("home.runsOut", { date: formatShortDate(zero) })}
-                    </Chip>
-                  ) : (
-                    <Chip $tone="success">
-                      {t("home.lastsTo", { date: formatShortDate(o.academic_year_end) })}
-                    </Chip>
-                  )}
-                  {projection.data && (
-                    <span>
-                      {t("home.burn", { amount: formatMoney(projection.data.daily_burn_usd) })}
-                    </span>
-                  )}
-                </HeadRight>
-              </CardHead>
-              {projection.data && <ProjectionChart data={projection.data} />}
-            </Card>
             <Card>
               <CardHead>
                 <CardTitle>{t("home.budgetMonth", { month: monthLabel(currentMonth(), "short") })}</CardTitle>
@@ -988,80 +707,12 @@ export function Home() {
                 <Muted>{t("home.noCategoryBudgets")}</Muted>
               )}
             </Card>
-              </TwoOne>
             </>
           )}
 
-          <Halves>
-            <Card>
-              <CardHead>
-                <CardTitle>{monthLabel(month)}</CardTitle>
-                <HeadRight>
-                  <StepBtn
-                    type="button"
-                    aria-label={t("common.previousMonth")}
-                    onClick={() => setMonth((m) => shiftMonth(m, -1))}
-                  >
-                    <CaretLeft size={12} />
-                  </StepBtn>
-                  {month !== currentMonth() && (
-                    <StepBtn
-                      type="button"
-                      onClick={() => setMonth(currentMonth())}
-                    >
-                      {t("common.today")}
-                    </StepBtn>
-                  )}
-                  <StepBtn
-                    type="button"
-                    aria-label={t("common.nextMonth")}
-                    onClick={() => setMonth((m) => shiftMonth(m, 1))}
-                  >
-                    <CaretRight size={12} />
-                  </StepBtn>
-                </HeadRight>
-              </CardHead>
-              <BigLine>
-                <BigNum>
-                  {formatMoney(monthView.data?.spent_usd ?? "0.00")}
-                </BigNum>
-                <Muted as="span">{t("home.spent")}</Muted>
-                {monthView.data && monthView.data.scheduled_usd !== "0.00" && (
-                  <Muted as="span">
-                    {t("home.scheduled", { amount: formatMoney(monthView.data.scheduled_usd) })}
-                  </Muted>
-                )}
-              </BigLine>
-              {monthView.data && monthView.data.categories.length > 0 ? (
-                <CategoryBars rows={monthView.data.categories} />
-              ) : (
-                <Muted>{t("home.nothingLogged", { month: monthLabel(month) })}</Muted>
-              )}
-            </Card>
-
-            <Card>
-              <CardHead>
-                <CardTitle>{t("home.spendByMonth")}</CardTitle>
-                <MoreLink to="/transactions">
-                  {t("home.transactionsLink")} <ArrowRight size={12} />
-                </MoreLink>
-              </CardHead>
-              {cashflow.data && <CashflowChart months={cashflow.data.months} />}
-              <NatureKey>
-                {NATURE_ORDER.map((n) => (
-                  <span key={n}>
-                    <NatureDot $color={theme.nature[n]} />
-                    {t(`common.nature.${n}`)}
-                  </span>
-                ))}
-                <span>
-                  <NatureDot $color={theme.color.textFaint} />
-                  {t("common.nature.uncategorized")}
-                </span>
-              </NatureKey>
-            </Card>
-          </Halves>
-
+          <InsightsLink to="/insights">
+            {t("home.moreInsights")} <ArrowRight size={14} />
+          </InsightsLink>
         </Column>
 
         <AsideWrap>
@@ -1146,15 +797,8 @@ export function Home() {
             )}
           </Card>
           </Slot>
-          <Slot $order={1}>
-            <MoneyCard cardByAccount={cardByAccount} />
-          </Slot>
           </AsideCol>
           <AsideCol>
-          {/* On a phone the bottom bar's "+ Gasto" opens the add sheet. */}
-          <Slot $order={-2} data-desktop>
-            <AddTransactionForm />
-          </Slot>
           <Slot $order={2}>
             <RecentCard />
           </Slot>

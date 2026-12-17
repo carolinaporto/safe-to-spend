@@ -2,6 +2,7 @@ import { defineNs } from "../types";
 
 export default defineNs({
   en: {
+    moreInsights: "Net worth, balance to year end, spending by month and accounts in Insights",
     loading: "Loading dashboard…",
     error: "Could not load the dashboard.",
     freeToday: "Free today",
@@ -77,6 +78,7 @@ export default defineNs({
     allClear: "Nothing needs your attention.",
   },
   "pt-BR": {
+    moreInsights: "Patrimônio, saldo até o fim do ano, gastos por mês e contas em Análises",
     loading: "Carregando o painel…",
     error: "Não foi possível carregar o painel.",
     freeToday: "Livre hoje",

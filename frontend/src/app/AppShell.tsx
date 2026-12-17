@@ -627,6 +627,7 @@ export function AppShell() {
     </Brand>
   );
 
+  const phoneItems = navItems.filter((i) => !i.desktopOnly);
   const tab = ({ to, label, icon: Icon, end }: (typeof navItems)[number]) => (
     <Tab key={to} to={to} end={end} data-tour={`nav-${to}`}>
       <Icon size={22} />
@@ -658,7 +659,7 @@ export function AppShell() {
         </Main>
 
         <BottomNav aria-label={t("nav.main")}>
-          {navItems.slice(0, 2).map(tab)}
+          {phoneItems.slice(0, 2).map(tab)}
           <PhoneAdd
             type="button"
             data-tour="add"
@@ -683,7 +684,7 @@ export function AppShell() {
             <Plus size={16} weight="bold" />
             {t("nav.add")}
           </PhoneAdd>
-          {navItems.slice(2).map(tab)}
+          {phoneItems.slice(2).map(tab)}
         </BottomNav>
 
         <Sheet open={choosing} onClose={() => setChoosing(false)} title={t("nav.newTitle")}>
