@@ -15,12 +15,18 @@ import {
 } from "../lib/queries";
 import {
   decimalSeparator,
+  formatDecimal,
   formatMoney,
   getBaseCurrency,
   localISODate,
 } from "../lib/format";
 import { useMediaQuery } from "../lib/useMediaQuery";
-import { DecimalInput, normalizeDecimalInput } from "./DecimalInput";
+import {
+  centsToAmount,
+  DecimalInput,
+  normalizeDecimalInput,
+  pressCentsKey,
+} from "./DecimalInput";
 import {
   Button,
   Card,
@@ -144,21 +150,8 @@ const Pad = styled.div`
 `;
 
 
-const PAD_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"];
-
-/** Apply one number-pad key to an amount string, keeping it a valid
- *  `12.50`-style value (max 2 decimals, no leading zeros, ≤ 9 digits). */
-function pressKey(current: string, key: string): string {
-  if (key === "⌫") return current.slice(0, -1);
-  if (key === ".") {
-    if (current.includes(".")) return current;
-    return (current || "0") + ".";
-  }
-  const [whole, dec] = current.split(".");
-  if (dec != null) return dec.length >= 2 ? current : current + key;
-  if (whole.replace(/^0+/, "").length >= 9) return current;
-  return whole === "0" ? key : current + key;
-}
+// No separator key: the amount fills in from the cents, like a bank app.
+const PAD_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "00", "0", "⌫"];
 
 const KindToggle = styled.div`
   display: grid;
@@ -411,8 +404,9 @@ export function AddTransactionForm({
     }
   }
 
-  // With the on-screen pad the figure is a display (in the UI's decimal
-  // separator); the form value itself stays "12.50".
+  // On touch screens the amount is keyed in cents (pad or phone keyboard), so
+  // there is no comma-or-dot to get wrong. The figure is a display in the
+  // UI's separators; the form value itself stays "12.50".
   const amountField = showPad ? (
     <>
       <input type="hidden" {...register("amount")} />
@@ -423,8 +417,25 @@ export function AddTransactionForm({
         aria-live="polite"
         style={amountStr ? undefined : { opacity: 0.4 }}
       >
-        {amountStr ? amountStr.replace(".", decimalSeparator()) : `0${decimalSeparator()}00`}
+        {amountStr ? formatDecimal(amountStr) : `0${decimalSeparator()}00`}
       </Amount>
+    </>
+  ) : touch ? (
+    <>
+      <input type="hidden" {...register("amount")} />
+      <Amount
+        $big={sheet}
+        inputMode="numeric"
+        placeholder={`0${decimalSeparator()}00`}
+        aria-label={t("add.amount")}
+        autoComplete="off"
+        value={amountStr ? formatDecimal(amountStr) : ""}
+        onChange={(e) =>
+          setValue("amount", centsToAmount(e.target.value), {
+            shouldValidate: isSubmitted,
+          })
+        }
+      />
     </>
   ) : (
     <Amount
@@ -479,14 +490,14 @@ export function AddTransactionForm({
               <button
                 key={k}
                 type="button"
-                aria-label={k === "⌫" ? t("add.deleteKey") : k === "." ? t("add.decimalKey") : k}
+                aria-label={k === "⌫" ? t("add.deleteKey") : k}
                 onClick={() =>
-                  setValue("amount", pressKey(amountStr ?? "", k), {
+                  setValue("amount", pressCentsKey(amountStr ?? "", k), {
                     shouldValidate: isSubmitted,
                   })
                 }
               >
-                {k === "." ? decimalSeparator() : k}
+                {k}
               </button>
             ))}
           </Pad>
