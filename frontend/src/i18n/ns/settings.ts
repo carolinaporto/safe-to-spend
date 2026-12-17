@@ -6,6 +6,7 @@ export default defineNs({
     menu: {
       label: "Settings sections",
       back: "Settings",
+      howItWorks: "How it works",
       groups: {
         use: "Everyday",
         prefs: "Preferences",
@@ -160,6 +161,7 @@ export default defineNs({
     menu: {
       label: "Seções de Ajustes",
       back: "Ajustes",
+      howItWorks: "Como funciona",
       groups: {
         use: "Uso",
         prefs: "Preferências",

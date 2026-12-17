@@ -187,7 +187,8 @@ export function PeopleBalances() {
 }
 
 /** The people list: add / delete people you share costs with. No page title. */
-export function PeopleRegistry() {
+/** `titled={false}` where the page already names the section (Settings). */
+export function PeopleRegistry({ titled = true }: { titled?: boolean }) {
   const people = usePeople();
   const save = useSavePerson();
   const remove = useDeletePerson();
@@ -209,7 +210,7 @@ export function PeopleRegistry() {
 
   return (
     <Card>
-      <SectionTitle>{t("people.title")}</SectionTitle>
+      {titled && <SectionTitle>{t("people.title")}</SectionTitle>}
       <TableScroll>
         <Table>
           <thead>

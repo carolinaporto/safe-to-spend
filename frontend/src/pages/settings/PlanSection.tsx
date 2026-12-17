@@ -2,6 +2,7 @@
 // same fields as the onboarding wizard; switching mode keeps the other
 // mode's numbers for when you come back.
 
+import { LockSimple } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import styled from "styled-components";
 
@@ -16,7 +17,6 @@ import {
 import {
   Button,
   Card,
-  CardTitle,
   ErrorText,
   Muted,
   Row,
@@ -36,17 +36,46 @@ import { useAccounts, usePlan, useSavePlan } from "../../lib/queries";
 const Section = styled(Card)`
   display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.space.lg};
+  gap: ${({ theme }) => theme.space.xl};
+`;
+
+/* Each part of the plan is a block with a real heading, split by a rule. */
+const Block = styled.section`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.space.md};
+
+  & + & {
+    padding-top: ${({ theme }) => theme.space.xl};
+    border-top: 1px solid ${({ theme }) => theme.color.borderSoft};
+  }
 `;
 
 const Sub = styled.h3`
-  font-family: ${({ theme }) => theme.font.mono};
-  font-size: ${({ theme }) => theme.fontSize.xs};
+  font-size: ${({ theme }) => theme.fontSize.lg};
   font-weight: ${({ theme }) => theme.fontWeight.bold};
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: ${({ theme }) => theme.color.textMuted};
-  margin-bottom: ${({ theme }) => theme.space.sm};
+  letter-spacing: -0.01em;
+  color: ${({ theme }) => theme.color.text};
+`;
+
+/* Base currency once it can no longer change: one line, not two cards. */
+const Locked = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.md};
+  flex-wrap: wrap;
+
+  strong {
+    display: inline-flex;
+    align-items: center;
+    gap: ${({ theme }) => theme.space.sm};
+    font-size: ${({ theme }) => theme.fontSize.md};
+  }
+
+  span {
+    color: ${({ theme }) => theme.color.textMuted};
+    font-size: ${({ theme }) => theme.fontSize.sm};
+  }
 `;
 
 const Actions = styled(Row)`
@@ -96,28 +125,32 @@ export function PlanSection() {
 
   return (
     <Section as="form" onSubmit={persist}>
-      <CardTitle>{t("plan.title")}</CardTitle>
-      <div>
+      <Block>
         <Sub>{t("plan.baseCurrency")}</Sub>
-        <CurrencyPicker
-          draft={draft}
-          onChange={edit}
-          disabled={disabled}
-          lockedReason={plan.data.base_currency_lock_reason}
-        />
-      </div>
-      <div>
+        {plan.data.base_currency_lock_reason ? (
+          <Locked>
+            <strong>
+              <LockSimple size={16} aria-hidden />
+              {t(`plan.currency.${draft.baseCurrency}.label`)}
+            </strong>
+            <span>{t("plan.currencyLocked")}</span>
+          </Locked>
+        ) : (
+          <CurrencyPicker draft={draft} onChange={edit} disabled={disabled} />
+        )}
+      </Block>
+      <Block>
         <Sub>{t("plan.howYouBudget")}</Sub>
         <ModePicker draft={draft} onChange={edit} disabled={disabled} />
-      </div>
+      </Block>
       {draft.mode === "pot" && (
-        <div>
+        <Block>
           <Sub>{t("plan.yourPot")}</Sub>
           <PotFields draft={draft} onChange={edit} disabled={disabled} />
-        </div>
+        </Block>
       )}
       {draft.mode === "monthly" && (
-        <div>
+        <Block>
           <Sub>{t("plan.yourMonth")}</Sub>
           <MonthlyFields
             draft={draft}
@@ -126,7 +159,7 @@ export function PlanSection() {
             accounts={accounts.data ?? []}
           />
           <MonthlyEquation draft={draft} />
-        </div>
+        </Block>
       )}
       {error != null && <ErrorText role="alert">{errorText(error)}</ErrorText>}
       {!disabled && (

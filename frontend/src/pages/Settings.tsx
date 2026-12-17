@@ -1,9 +1,20 @@
 import {
+  ArrowsClockwise,
+  Bank,
   CaretLeft,
   CaretRight,
+  Info,
+  Palette,
   PencilSimple,
   Plus,
+  ShieldCheck,
+  Storefront,
+  Tag,
+  Target,
   TrashSimple,
+  UserCircle,
+  UsersThree,
+  type Icon,
 } from "@phosphor-icons/react";
 import { Fragment, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -16,7 +27,6 @@ import {
   Badge,
   Button,
   Card,
-  CardTitle,
   ErrorText,
   Field,
   FieldLabel,
@@ -128,8 +138,6 @@ const Section = styled(Card)`
   gap: ${({ theme }) => theme.space.lg};
 `;
 
-const SectionTitle = styled(CardTitle)``;
-
 const AddForm = styled.form`
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.75rem), 1fr));
@@ -206,7 +214,6 @@ function AppearanceSection() {
   const t = useT();
   return (
     <Section>
-      <SectionTitle>{t("settings.appearance.title")}</SectionTitle>
       <PrefRow>
         <FieldLabel as="span">{t("settings.appearance.theme")}</FieldLabel>
         <PrefControl>
@@ -346,7 +353,6 @@ export function AccountsSection() {
 
   return (
     <Section>
-      <SectionTitle>{t("settings.accounts.title")}</SectionTitle>
 
       <TableScroll>
         <Table>
@@ -583,7 +589,6 @@ function CategoriesSection() {
 
   return (
     <Section>
-      <SectionTitle>{t("settings.categories.title")}</SectionTitle>
       <Stack $gap="md">
         {NATURES.map((nature) => {
           const inNature = (categories.data ?? []).filter(
@@ -711,7 +716,6 @@ function MerchantRulesSection() {
 
   return (
     <Section>
-      <SectionTitle>{t("settings.merchant.title")}</SectionTitle>
       <Muted>{t("settings.merchant.intro")}</Muted>
 
       <TableScroll>
@@ -926,7 +930,6 @@ function RecurringRulesSection() {
 
   return (
     <Section>
-      <SectionTitle>{t("settings.recurring.title")}</SectionTitle>
       <Muted>{t("settings.recurring.intro")}</Muted>
 
       <TableScroll>
@@ -1168,7 +1171,7 @@ function SectionBody({ id }: { id: SettingsSection }) {
     case "rules":
       return <MerchantRulesSection />;
     case "people":
-      return <PeopleRegistry />;
+      return <PeopleRegistry titled={false} />;
     case "appearance":
       return <AppearanceSection />;
     case "access":
@@ -1180,14 +1183,27 @@ function SectionBody({ id }: { id: SettingsSection }) {
 
 /* ------------------------------------------------------------ layout */
 
+const SECTION_ICON: Record<SettingsSection, Icon> = {
+  plan: Target,
+  accounts: Bank,
+  recurring: ArrowsClockwise,
+  categories: Tag,
+  rules: Storefront,
+  people: UsersThree,
+  appearance: Palette,
+  access: UserCircle,
+  admin: ShieldCheck,
+};
+
 const Layout = styled.div`
   display: grid;
-  grid-template-columns: 15rem minmax(0, 55rem);
-  gap: ${({ theme }) => theme.space.lg};
+  grid-template-columns: 15.5rem minmax(0, 68rem);
+  gap: ${({ theme }) => theme.space.xxxl};
   align-items: start;
 
-  @media (min-width: ${({ theme }) => theme.bp.xxl}) {
-    grid-template-columns: 16rem minmax(0, 55rem) 22rem;
+  @media (max-width: calc(${({ theme }) => theme.bp.lg} - 0.02px)) {
+    grid-template-columns: 13rem minmax(0, 1fr);
+    gap: ${({ theme }) => theme.space.xl};
   }
 
   @media (max-width: calc(${({ theme }) => theme.bp.md} - 0.02px)) {
@@ -1199,91 +1215,111 @@ const Menu = styled.nav`
   position: sticky;
   top: calc(
     ${({ theme }) => theme.layout.topNavHeight} +
-      ${({ theme }) => theme.space.lg}
+      ${({ theme }) => theme.space.xl}
   );
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: ${({ theme }) => theme.space.sm};
-  background: ${({ theme }) => theme.color.surface};
-  border: 1px solid ${({ theme }) => theme.color.borderSoft};
-  border-radius: ${({ theme }) => theme.radius.lg};
+  gap: ${({ theme }) => theme.space.xxs};
 
   @media (max-width: calc(${({ theme }) => theme.bp.md} - 0.02px)) {
     position: static;
-    padding: 0;
     gap: 0;
-    background: none;
-    border: none;
   }
 `;
 
+/* Desktop: a thin rule between groups. Phone: the group's name. */
 const GroupLabel = styled.span`
-  font-family: ${({ theme }) => theme.font.mono};
-  font-size: ${({ theme }) => theme.fontSize.xs};
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: ${({ theme }) => theme.color.textMuted};
-  padding: ${({ theme }) => `${theme.space.md} ${theme.space.sm} ${theme.space.xs}`};
+  display: block;
+  height: 1px;
+  margin: ${({ theme }) => `${theme.space.md} ${theme.space.md}`};
+  background: ${({ theme }) => theme.color.borderSoft};
+  font-size: 0;
 
   &:first-child {
-    padding-top: ${({ theme }) => theme.space.xs};
+    display: none;
   }
 
   @media (max-width: calc(${({ theme }) => theme.bp.md} - 0.02px)) {
-    padding: ${({ theme }) => `${theme.space.lg} 0 ${theme.space.sm}`};
+    height: auto;
+    margin: 0;
+    background: none;
+    padding: ${({ theme }) => `${theme.space.xl} 0 ${theme.space.sm}`};
+    font-size: ${({ theme }) => theme.fontSize.sm};
+    font-weight: ${({ theme }) => theme.fontWeight.semibold};
+    color: ${({ theme }) => theme.color.textMuted};
+
+    &:first-child {
+      display: block;
+      padding-top: 0;
+    }
   }
 `;
 
 const MenuLink = styled(Link)`
-  display: block;
-  padding: ${({ theme }) => `${theme.space.sm} ${theme.space.sm}`};
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.md};
+  padding: ${({ theme }) => `${theme.space.sm} ${theme.space.md}`};
   border-radius: ${({ theme }) => theme.radius.md};
   color: ${({ theme }) => theme.color.textMuted};
-  font-size: ${({ theme }) => theme.fontSize.sm};
+  font-size: ${({ theme }) => theme.fontSize.md};
+  font-weight: ${({ theme }) => theme.fontWeight.medium};
   text-decoration: none;
+  transition: background ${({ theme }) => theme.transition.fast},
+    color ${({ theme }) => theme.transition.fast};
+
+  svg {
+    flex: none;
+  }
 
   &:hover {
     color: ${({ theme }) => theme.color.text};
-    background: ${({ theme }) => theme.color.surfaceRaised};
+    background: ${({ theme }) => theme.color.surface};
   }
 
   &[aria-current="page"] {
     color: ${({ theme }) => theme.color.text};
     font-weight: ${({ theme }) => theme.fontWeight.bold};
     background: ${({ theme }) => theme.color.surfaceRaised};
-    box-shadow: inset 3px 0 0 ${({ theme }) => theme.color.primary};
+
+    svg {
+      color: ${({ theme }) => theme.color.primary};
+    }
   }
 
   small {
     display: none;
   }
 
-  /* On a phone the menu is the page: full-width rows with a hint. */
+  /* On a phone the menu is the page: one grouped list with a hint per row. */
   @media (max-width: calc(${({ theme }) => theme.bp.md} - 0.02px)) {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: ${({ theme }) => theme.space.md};
-    padding: ${({ theme }) => `${theme.space.md} ${theme.space.md}`};
+    padding: ${({ theme }) => theme.space.md};
     background: ${({ theme }) => theme.color.surface};
     border: 1px solid ${({ theme }) => theme.color.borderSoft};
     border-radius: 0;
     color: ${({ theme }) => theme.color.text};
-    font-size: ${({ theme }) => theme.fontSize.md};
 
     & + & {
       border-top: none;
+    }
+
+    svg:first-child {
+      color: ${({ theme }) => theme.color.primary};
     }
 
     small {
       display: block;
       margin-top: 2px;
       font-size: ${({ theme }) => theme.fontSize.xs};
+      font-weight: ${({ theme }) => theme.fontWeight.regular};
       color: ${({ theme }) => theme.color.textMuted};
     }
   }
+`;
+
+const MenuText = styled.span`
+  flex: 1;
+  min-width: 0;
 `;
 
 const Chevron = styled(CaretRight)`
@@ -1309,23 +1345,47 @@ const BackLink = styled(Link)`
   }
 `;
 
-const Help = styled.aside`
-  position: sticky;
-  top: calc(
-    ${({ theme }) => theme.layout.topNavHeight} +
-      ${({ theme }) => theme.space.lg}
-  );
-  display: none;
+const Header = styled.header`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.space.xs};
+`;
 
-  @media (min-width: ${({ theme }) => theme.bp.xxl}) {
-    display: block;
+const Heading = styled.h2`
+  font-size: ${({ theme }) => theme.fontSize.xl};
+  font-weight: ${({ theme }) => theme.fontWeight.black};
+  letter-spacing: -0.02em;
+  line-height: ${({ theme }) => theme.lineHeight.tight};
+`;
+
+const Lede = styled.p`
+  color: ${({ theme }) => theme.color.textMuted};
+  font-size: ${({ theme }) => theme.fontSize.md};
+`;
+
+/* The longer "how it works" note stays one click away. */
+const HowItWorks = styled.details`
+  font-size: ${({ theme }) => theme.fontSize.sm};
+  color: ${({ theme }) => theme.color.textMuted};
+
+  summary {
+    display: inline-flex;
+    align-items: center;
+    gap: ${({ theme }) => theme.space.xs};
+    cursor: pointer;
+    color: ${({ theme }) => theme.color.primary};
+    font-weight: ${({ theme }) => theme.fontWeight.semibold};
+    list-style: none;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
   }
 
   p {
-    font-size: ${({ theme }) => theme.fontSize.sm};
-    line-height: 1.6;
-    color: ${({ theme }) => theme.color.textMuted};
-    max-width: 65ch;
+    margin-top: ${({ theme }) => theme.space.sm};
+    max-width: 70ch;
+    line-height: ${({ theme }) => theme.lineHeight.normal};
   }
 `;
 
@@ -1350,19 +1410,23 @@ export function Settings() {
         return (
           <Fragment key={g}>
             <GroupLabel>{t(`settings.menu.groups.${g}`)}</GroupLabel>
-            {items.map((s) => (
-              <MenuLink
-                key={s.id}
-                to={settingsPath(s.id)}
-                aria-current={current === s.id ? "page" : undefined}
-              >
-                <span>
-                  {t(`settings.menu.sections.${s.id}`)}
-                  <small>{t(`settings.menu.hints.${s.id}`)}</small>
-                </span>
-                <Chevron size={16} aria-hidden />
-              </MenuLink>
-            ))}
+            {items.map((s) => {
+              const SectionIcon = SECTION_ICON[s.id];
+              return (
+                <MenuLink
+                  key={s.id}
+                  to={settingsPath(s.id)}
+                  aria-current={current === s.id ? "page" : undefined}
+                >
+                  <SectionIcon size={20} aria-hidden />
+                  <MenuText>
+                    {t(`settings.menu.sections.${s.id}`)}
+                    <small>{t(`settings.menu.hints.${s.id}`)}</small>
+                  </MenuText>
+                  <Chevron size={16} aria-hidden />
+                </MenuLink>
+              );
+            })}
           </Fragment>
         );
       })}
@@ -1392,18 +1456,18 @@ export function Settings() {
       <Layout>
         {!phone && menu}
         <Stack $gap="xl">
+          <Header>
+            <Heading>{t(`settings.menu.sections.${section}`)}</Heading>
+            <Lede>{t(`settings.menu.hints.${section}`)}</Lede>
+            <HowItWorks>
+              <summary>
+                <Info size={16} aria-hidden /> {t("settings.menu.howItWorks")}
+              </summary>
+              <p>{t(`settings.menu.help.${section}`)}</p>
+            </HowItWorks>
+          </Header>
           <SectionBody id={section} />
         </Stack>
-        {!phone && (
-          <Help>
-            <Section>
-              <SectionTitle>
-                {t(`settings.menu.sections.${section}`)}
-              </SectionTitle>
-              <p>{t(`settings.menu.help.${section}`)}</p>
-            </Section>
-          </Help>
-        )}
       </Layout>
     </Stack>
   );
