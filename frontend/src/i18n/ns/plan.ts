@@ -22,14 +22,11 @@ export default defineNs({
         name: "Pot",
         title: "A pot until a date",
         text: "You have a sum of money that has to last until a set date — a year abroad, a sabbatical, a grant. The app spreads it over the time left.",
-        example: "Example: {amount} to last until June 30 → about {month} a month, {day} a day.",
       },
       monthly: {
         name: "Monthly",
         title: "A monthly budget",
         text: "You get paid every month. Fixed bills and savings come off the top; what's left is yours to spend that month.",
-        example:
-          "Example: {income} income − {bills} bills − {savings} savings = {left} to spend this month, about {day} a day.",
       },
     },
     pot: {
@@ -108,14 +105,11 @@ export default defineNs({
         name: "Pote",
         title: "Um pote até uma data",
         text: "Você tem um valor que precisa durar até uma data — um ano fora, um período sabático, uma bolsa. O app divide pelo tempo que falta.",
-        example: "Exemplo: {amount} para durar até 30 de junho → cerca de {month} por mês, {day} por dia.",
       },
       monthly: {
         name: "Mensal",
         title: "Orçamento mensal",
         text: "Você recebe todo mês. Custos fixos e poupança saem antes; o que sobra é seu para gastar no mês.",
-        example:
-          "Exemplo: {income} de renda − {bills} de contas − {savings} de poupança = {left} para gastar no mês, cerca de {day} por dia.",
       },
     },
     pot: {

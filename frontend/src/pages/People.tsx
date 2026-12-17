@@ -1,16 +1,15 @@
-import { HandCoins, Plus, TrashSimple } from "@phosphor-icons/react";
+import { HandCoins, Plus, TrashSimple, X } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import styled from "styled-components";
 
 import {
-  Badge,
   Button,
   Card,
+  CardHead,
   CardTitle,
   ErrorText,
   Field,
   FieldLabel,
-  GhostButton,
   Input,
   Muted,
   PageTitle,
@@ -21,6 +20,19 @@ import {
   Td,
   Th,
 } from "../components/ui";
+import {
+  Actions,
+  FormFoot,
+  FormHead,
+  FormPanel,
+  HeaderAction,
+  IconButton,
+  PhoneOnly,
+  Primary,
+  Secondary,
+  WideTd,
+  WideTh,
+} from "../components/listing";
 import { toneFill, toneText, type Tone } from "../components/placar";
 import { useT } from "../i18n";
 import { errorText, type UiError } from "../i18n/errors";
@@ -73,13 +85,6 @@ const SettleRow = styled.div`
   align-items: center;
   gap: ${({ theme }) => theme.space.sm};
   flex-wrap: wrap;
-`;
-
-const AddForm = styled.form`
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
-  gap: ${({ theme }) => theme.space.sm};
-  align-items: end;
 `;
 
 function tone(net: string): Tone {
@@ -186,8 +191,9 @@ export function PeopleBalances() {
   );
 }
 
-/** The people list: add / delete people you share costs with. No page title. */
-export function PeopleRegistry() {
+/** The people list: add / delete people you share costs with. */
+/** `titled={false}` where the page already names the section (Settings). */
+export function PeopleRegistry({ titled = true }: { titled?: boolean }) {
   const people = usePeople();
   const save = useSavePerson();
   const remove = useDeletePerson();
@@ -195,6 +201,7 @@ export function PeopleRegistry() {
   const t = useT();
   const [error, setError] = useState<UiError>(null);
   const [draft, setDraft] = useState({ name: "", role: "roommate", notes: "" });
+  const [formOpen, setFormOpen] = useState(false);
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
@@ -202,85 +209,121 @@ export function PeopleRegistry() {
     try {
       await save.mutateAsync({ ...draft });
       setDraft({ ...draft, name: "", notes: "" });
+      setFormOpen(false);
     } catch (err) {
       setError(err instanceof ApiError ? err : "people.couldNotSave");
     }
   }
 
+  const list = people.data ?? [];
+  const showForm = !meta.demo_mode && formOpen;
+  const newButton = !meta.demo_mode && !showForm && (
+    <Button type="button" onClick={() => setFormOpen(true)}>
+      <Plus size={16} /> {t("people.newPerson")}
+    </Button>
+  );
+
   return (
     <Card>
-      <SectionTitle>{t("people.title")}</SectionTitle>
-      <TableScroll>
-        <Table>
-          <thead>
-            <tr>
-              <Th>{t("people.name")}</Th>
-              <Th>{t("people.role")}</Th>
-              <Th>{t("people.notes")}</Th>
-              <Th />
-            </tr>
-          </thead>
-          <tbody>
-            {(people.data ?? []).map((p) => (
-              <tr key={p.id}>
-                <Td>{p.name}</Td>
-                <Td>
-                  <Badge>{t(`people.roles.${p.role}`)}</Badge>
-                </Td>
-                <Td>{p.notes || "—"}</Td>
-                <Td>
-                  {!meta.demo_mode && p.role !== "me" && (
-                    <GhostButton
-                      type="button"
-                      aria-label={t("people.deleteAria", { name: p.name })}
-                      onClick={() => remove.mutate(p.id)}
-                    >
-                      <TrashSimple size={14} />
-                    </GhostButton>
-                  )}
-                </Td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-      </TableScroll>
+      <Stack>
+        {titled ? (
+          <CardHead>
+            <CardTitle>{t("people.title")}</CardTitle>
+            {newButton}
+          </CardHead>
+        ) : (
+          newButton && <HeaderAction>{newButton}</HeaderAction>
+        )}
 
-      {!meta.demo_mode && (
-        <AddForm onSubmit={add}>
-          <Field>
-            <FieldLabel>{t("people.name")}</FieldLabel>
-            <Input
-              required
-              value={draft.name}
-              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-            />
-          </Field>
-          <Field>
-            <FieldLabel>{t("people.role")}</FieldLabel>
-            <Select
-              value={draft.role}
-              onChange={(e) => setDraft({ ...draft, role: e.target.value })}
-            >
-              {ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {t(`people.roles.${r}`)}
-                </option>
+        {showForm && (
+          <FormPanel onSubmit={add}>
+            <FormHead>
+              <h3>{t("people.newPerson")}</h3>
+              <IconButton
+                type="button"
+                aria-label={t("common.close")}
+                onClick={() => setFormOpen(false)}
+              >
+                <X size={18} />
+              </IconButton>
+            </FormHead>
+            <Field>
+              <FieldLabel>{t("people.name")}</FieldLabel>
+              <Input
+                required
+                value={draft.name}
+                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+              />
+            </Field>
+            <Field>
+              <FieldLabel>{t("people.role")}</FieldLabel>
+              <Select
+                value={draft.role}
+                onChange={(e) => setDraft({ ...draft, role: e.target.value })}
+              >
+                {ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {t(`people.roles.${r}`)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel>{t("people.notes")}</FieldLabel>
+              <Input
+                value={draft.notes}
+                onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+              />
+            </Field>
+            <FormFoot>
+              <Button type="submit" disabled={save.isPending}>
+                {t("people.addPerson")}
+              </Button>
+            </FormFoot>
+          </FormPanel>
+        )}
+
+        <TableScroll>
+          <Table>
+            <thead>
+              <tr>
+                <Th>{t("people.name")}</Th>
+                <WideTh>{t("people.notes")}</WideTh>
+                <Th />
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((p) => (
+                <tr key={p.id}>
+                  <Td>
+                    <Primary>{p.name}</Primary>
+                    <Secondary>{t(`people.roles.${p.role}`)}</Secondary>
+                    {p.notes && <PhoneOnly>{p.notes}</PhoneOnly>}
+                  </Td>
+                  <WideTd>
+                    {p.notes || <Secondary as="span">—</Secondary>}
+                  </WideTd>
+                  <Td>
+                    <Actions>
+                      {!meta.demo_mode && p.role !== "me" && (
+                        <IconButton
+                          type="button"
+                          $danger
+                          aria-label={t("people.deleteAria", { name: p.name })}
+                          onClick={() => remove.mutate(p.id)}
+                        >
+                          <TrashSimple size={18} />
+                        </IconButton>
+                      )}
+                    </Actions>
+                  </Td>
+                </tr>
               ))}
-            </Select>
-          </Field>
-          <Field>
-            <FieldLabel>{t("people.notes")}</FieldLabel>
-            <Input
-              value={draft.notes}
-              onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-            />
-          </Field>
-          <Button type="submit" disabled={save.isPending}>
-            <Plus size={16} /> {t("people.addPerson")}
-          </Button>
-        </AddForm>
-      )}
-      {error != null && <ErrorText role="alert">{errorText(error)}</ErrorText>}
+            </tbody>
+          </Table>
+        </TableScroll>
+        {error != null && <ErrorText role="alert">{errorText(error)}</ErrorText>}
+      </Stack>
     </Card>
   );
 }

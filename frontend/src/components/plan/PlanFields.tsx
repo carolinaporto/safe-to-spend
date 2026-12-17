@@ -6,7 +6,7 @@ import { Check, Plus, TrashSimple } from "@phosphor-icons/react";
 import styled from "styled-components";
 
 import { useT, type TKey } from "../../i18n";
-import { decimalSeparator, formatMoneyWhole } from "../../lib/format";
+import { decimalSeparator } from "../../lib/format";
 import type { PlanDraft } from "../../lib/planDraft";
 import type { Account, BudgetMode, Currency } from "../../lib/types";
 import { DecimalInput } from "../DecimalInput";
@@ -96,13 +96,6 @@ const ChoiceTitle = styled.span`
 const ChoiceText = styled.span`
   color: ${({ theme }) => theme.color.textMuted};
   font-size: ${({ theme }) => theme.fontSize.sm};
-`;
-
-const Example = styled.span`
-  color: ${({ theme }) => theme.color.textFaint};
-  font-family: ${({ theme }) => theme.font.mono};
-  font-size: ${({ theme }) => theme.fontSize.xs};
-  font-variant-numeric: tabular-nums;
 `;
 
 const ListRow = styled.div`
@@ -201,44 +194,20 @@ export function CurrencyPicker({
 
 /* ------------------------------------------------------------------- mode */
 
-// Example figures per base currency (whole units), as before.
-const EXAMPLES: Record<
-  BudgetMode,
-  Record<Currency, Record<string, string>>
-> = {
-  pot: {
-    BRL: { amount: "30000", month: "5000", day: "165" },
-    USD: { amount: "12000", month: "2000", day: "65" },
-  },
-  monthly: {
-    BRL: { income: "8000", bills: "3000", savings: "1000", left: "4000", day: "130" },
-    USD: { income: "5000", bills: "2000", savings: "500", left: "2500", day: "80" },
-  },
-};
-
-const MODES: { mode: BudgetMode; name: TKey; title: TKey; text: TKey; example: TKey }[] = [
+const MODES: { mode: BudgetMode; name: TKey; title: TKey; text: TKey }[] = [
   {
     mode: "pot",
     name: "plan.mode.pot.name",
     title: "plan.mode.pot.title",
     text: "plan.mode.pot.text",
-    example: "plan.mode.pot.example",
   },
   {
     mode: "monthly",
     name: "plan.mode.monthly.name",
     title: "plan.mode.monthly.title",
     text: "plan.mode.monthly.text",
-    example: "plan.mode.monthly.example",
   },
 ];
-
-function exampleParams(mode: BudgetMode, currency: Currency) {
-  const raw = EXAMPLES[mode][currency] ?? EXAMPLES[mode].USD;
-  return Object.fromEntries(
-    Object.entries(raw).map(([k, v]) => [k, formatMoneyWhole(v, currency)]),
-  );
-}
 
 export function ModePicker({ draft, onChange, disabled }: Props) {
   const t = useT();
@@ -261,7 +230,6 @@ export function ModePicker({ draft, onChange, disabled }: Props) {
           <ChoiceKicker>{t(m.name)}</ChoiceKicker>
           <ChoiceTitle>{t(m.title)}</ChoiceTitle>
           <ChoiceText>{t(m.text)}</ChoiceText>
-          <Example>{t(m.example, exampleParams(m.mode, draft.baseCurrency))}</Example>
         </Choice>
       ))}
     </Choices>

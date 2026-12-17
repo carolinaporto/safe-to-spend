@@ -9,7 +9,6 @@ import { useToast } from "../components/Toast";
 import {
   Button,
   Card,
-  CardTitle,
   DangerButton,
   ErrorText,
   Field,
@@ -20,6 +19,7 @@ import {
   PageTitle,
   Stack,
 } from "../components/ui";
+import { SubTitle } from "../components/listing";
 import { useT } from "../i18n";
 import { errorText, type UiError } from "../i18n/errors";
 import {
@@ -77,7 +77,7 @@ function AppearanceSection() {
   const t = useT();
   return (
     <Section>
-      <CardTitle>{t("account.appearance")}</CardTitle>
+      <SubTitle>{t("account.appearance")}</SubTitle>
       <div>
         <SubLabel>{t("common.theme")}</SubLabel>
         <ThemeSwitch />
@@ -96,7 +96,7 @@ function ProfileSection() {
   const t = useT();
   return (
     <Section>
-      <CardTitle>{t("account.profile")}</CardTitle>
+      <SubTitle>{t("account.profile")}</SubTitle>
       {me.data ? (
         <Stack $gap="xs">
           <Detail>{me.data.name || "—"}</Detail>
@@ -148,7 +148,7 @@ function PasswordSection({ disabled }: { disabled: boolean }) {
 
   return (
     <Section>
-      <CardTitle>{t("account.changePassword")}</CardTitle>
+      <SubTitle>{t("account.changePassword")}</SubTitle>
       <PasswordForm onSubmit={onSubmit}>
         <Field>
           <FieldLabel htmlFor="current-password">{t("account.currentPassword")}</FieldLabel>
@@ -218,7 +218,7 @@ function SessionsSection({ disabled }: { disabled: boolean }) {
 
   return (
     <Section>
-      <CardTitle>{t("account.devices")}</CardTitle>
+      <SubTitle>{t("account.devices")}</SubTitle>
       <Muted>{t("account.devicesHint")}</Muted>
       <Actions>
         <GhostButton
@@ -277,7 +277,7 @@ function StartOverSection({ disabled }: { disabled: boolean }) {
 
   return (
     <Section>
-      <CardTitle>{t("account.startOver")}</CardTitle>
+      <SubTitle>{t("account.startOver")}</SubTitle>
       <Muted>{t("account.startOverHint")}</Muted>
       <Actions>
         <GhostButton type="button" onClick={backup} disabled={disabled}>
