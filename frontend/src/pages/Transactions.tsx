@@ -305,7 +305,10 @@ function EditTransactionPanel({
         date: form.date,
         account_id: Number(form.account_id),
         kind: form.kind,
-        direction: form.kind === "adjustment" ? form.direction : undefined,
+        direction:
+          form.kind === "adjustment" || form.kind === "transfer"
+            ? form.direction
+            : undefined,
         amount: form.amount,
         category_id: form.category_id ? Number(form.category_id) : null,
         merchant_clean: form.merchant_clean || null,
@@ -367,7 +370,10 @@ function EditTransactionPanel({
                 set("kind", e.target.value as Transaction["kind"])
               }
             >
-              {MANUAL_KINDS.map((k) => (
+              {(txn.kind === "transfer"
+                ? [...MANUAL_KINDS, "transfer" as const]
+                : MANUAL_KINDS
+              ).map((k) => (
                 <option key={k} value={k}>
                   {t(`transactions.kinds.${k}` as TKey)}
                 </option>
@@ -664,7 +670,10 @@ function AllTransactionsView() {
         cell: ({ row }) => {
           const tx = row.original;
           if (meta.demo_mode) return null;
-          if (tx.kind === "transfer") {
+          // A paired transfer is edited from Transferências; a lone leg (an
+          // imported card payment whose other side isn't in yet) is editable
+          // here, e.g. to turn a wrong guess back into an expense.
+          if (tx.kind === "transfer" && tx.transfer_group_id) {
             return (
               <Muted as="span" title={t("transactions.transferHint")}>
                 <ArrowsLeftRight size={14} /> {t("transactions.transfer")}

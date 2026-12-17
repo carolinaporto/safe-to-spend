@@ -48,6 +48,7 @@ const STATUS_TOKEN: Record<ImportRowStatus, keyof Theme["color"]> = {
   new: "success",
   duplicate: "textFaint",
   uncategorized: "warning",
+  card_payment: "textMuted",
 };
 
 const Controls = styled.div`
@@ -134,6 +135,8 @@ interface MerchantGroup {
   category: number | "" | "mixed";
   source: "rule" | "learned" | "bank" | "none";
   bankLabel: string;
+  /** Every row is a card bill payment (imported as a transfer). */
+  payment: boolean;
 }
 
 const Done = styled(Card)`
@@ -278,6 +281,11 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
     });
   }
 
+  /** A bill payment stays one until a category is picked for it. */
+  function isPayment(r: PreviewRow): boolean {
+    return r.status === "card_payment" && (overrides[r.key] ?? null) === null;
+  }
+
   function categoryFor(r: PreviewRow): number | "" {
     const o = overrides[r.key];
     if (o !== undefined) return o ?? "";
@@ -290,7 +298,9 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
   ).length;
 
   const live = rows.filter((r) => r.status !== "duplicate");
-  const filledCount = live.filter((r) => categoryFor(r) !== "").length;
+  const filledCount = live.filter(
+    (r) => categoryFor(r) !== "" || isPayment(r),
+  ).length;
 
   // One line per merchant, most frequent first: a few choices at the top
   // cover most of a long statement.
@@ -312,6 +322,7 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
           category: "",
           source: "none",
           bankLabel: r.bank_category,
+          payment: true,
         };
         byId.set(id, g);
       }
@@ -323,6 +334,7 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
           o !== undefined ? "none" : (r.category_source ?? "none");
       }
       if (g.currency !== r.currency) g.currency = "";
+      g.payment = g.payment && isPayment(r);
       g.keys.push(r.key);
       g.count += 1;
       g.total += Number(g.currency ? r.amount : r.amount_usd);
@@ -333,7 +345,9 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
   }, [rows, overrides]);
 
   const shownGroups = onlyMissing
-    ? groups.filter((g) => g.category === "" || g.category === "mixed")
+    ? groups.filter(
+        (g) => !g.payment && (g.category === "" || g.category === "mixed"),
+      )
     : groups;
 
   function pickGroup(g: MerchantGroup, categoryId: number | null) {
@@ -345,6 +359,7 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
   }
 
   function sourceText(g: MerchantGroup): string {
+    if (g.payment) return t("importer.source.payment");
     if (g.category === "") return t("importer.source.none");
     if (g.source === "rule") return t("importer.source.rule");
     if (g.source === "learned") return t("importer.source.learned");
@@ -447,6 +462,13 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
                     count: preview.data.summary.uncategorized,
                   })}
                 </Badge>
+                {preview.data.summary.card_payment > 0 && (
+                  <Badge>
+                    {t("importer.countPayments", {
+                      count: preview.data.summary.card_payment,
+                    })}
+                  </Badge>
+                )}
                 {learnedCount > 0 && (
                   <Badge>{t("importer.countLearned", { count: learnedCount })}</Badge>
                 )}
@@ -541,9 +563,11 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
                               }
                             >
                               <option value="">
-                                {g.category === "mixed"
-                                  ? t("importer.mixed")
-                                  : t("common.uncategorized")}
+                                {g.payment
+                                  ? t("importer.paymentOption")
+                                  : g.category === "mixed"
+                                    ? t("importer.mixed")
+                                    : t("common.uncategorized")}
                               </option>
                               {activeCategories.map((c) => (
                                 <option key={c.id} value={c.id}>
@@ -555,7 +579,9 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
                           <Td>
                             <Source
                               $tone={
-                                g.category === ""
+                                g.payment
+                                  ? "bank"
+                                  : g.category === ""
                                   ? "none"
                                   : g.source === "none"
                                     ? "learned"
@@ -634,7 +660,11 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
                                 )
                               }
                             >
-                              <option value="">{t("common.uncategorized")}</option>
+                              <option value="">
+                                {r.status === "card_payment"
+                                  ? t("importer.paymentOption")
+                                  : t("common.uncategorized")}
+                              </option>
                               {activeCategories.map((c) => (
                                 <option key={c.id} value={c.id}>
                                   {c.name}
