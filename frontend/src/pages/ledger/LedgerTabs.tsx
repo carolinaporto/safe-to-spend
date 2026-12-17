@@ -189,6 +189,7 @@ export function LedgerTabs({
             aria-controls={panelId(tab)}
             tabIndex={selected ? 0 : -1}
             $active={selected}
+            data-tour={tab === "review" ? "review-tab" : undefined}
             onClick={() => onSelect(tab)}
           >
             <Full>{t(LABEL[tab])}</Full>

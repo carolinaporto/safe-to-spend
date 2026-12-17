@@ -1147,7 +1147,11 @@ export function Transactions() {
       <Header>
         <PageTitle>{t("transactions.title")}</PageTitle>
         <Row $gap="sm">
-          <GhostButton as={Link} to={ledgerPath("review", { import: "1" })}>
+          <GhostButton
+            as={Link}
+            to={ledgerPath("review", { import: "1" })}
+            data-tour="import"
+          >
             <UploadSimple size={16} aria-hidden />
             {t("transactions.ledger.importStatement")}
           </GhostButton>

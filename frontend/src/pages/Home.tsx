@@ -544,7 +544,7 @@ function MoneyCard({
   const fxCost = s && s.cumulative_fx_cost !== "0.00" ? s.cumulative_fx_cost : null;
 
   return (
-    <Card>
+    <Card data-tour="money">
       <CardHead>
         <CardTitle>{t("home.money")}</CardTitle>
         <MoreLink to={settingsPath("accounts")}>
@@ -736,7 +736,7 @@ export function Home() {
 
   return (
     <Page>
-      <Hero>
+      <Hero data-tour="hero">
         <HeroMain>
           <Eyebrow>{todayLabel()}</Eyebrow>
           <HeroFigure

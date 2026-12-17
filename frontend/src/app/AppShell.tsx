@@ -4,6 +4,7 @@ import {
   FileArrowUp,
   Minus,
   Plus,
+  Compass,
   SignOut,
   UserCircle,
 } from "@phosphor-icons/react";
@@ -23,6 +24,7 @@ import { AddTransactionForm } from "../components/AddTransactionForm";
 import { LocaleSwitch } from "../components/LocaleSwitch";
 import { Sheet } from "../components/Sheet";
 import { ThemeSwitch } from "../components/ThemeSwitch";
+import { TourProvider, useStartTour } from "../components/Tour";
 import { useT } from "../i18n";
 import { useMe } from "../lib/access";
 import { useMeta } from "../lib/meta";
@@ -471,7 +473,7 @@ function AddMenu({ openAdd }: { openAdd: (kind?: AddKind) => void }) {
   const { open, setOpen, wrap } = useDropdown();
   const actions = useNewActions(openAdd);
   return (
-    <AddGroup ref={wrap}>
+    <AddGroup ref={wrap} data-tour="add">
       <AddButton type="button" onClick={() => openAdd("expense")}>
         <Plus size={16} weight="bold" />
         {t("nav.add")}
@@ -508,6 +510,7 @@ function AddMenu({ openAdd }: { openAdd: (kind?: AddKind) => void }) {
 
 function UserMenu({ onSignOut }: { onSignOut: () => void }) {
   const me = useMe();
+  const startTour = useStartTour();
   const t = useT();
   const { open, setOpen, wrap } = useDropdown();
 
@@ -538,6 +541,16 @@ function UserMenu({ onSignOut }: { onSignOut: () => void }) {
               <UserCircle size={18} />
               {t("nav.myAccess")}
             </MenuLink>
+            <MenuAction
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                startTour();
+              }}
+            >
+              <Compass size={18} />
+              {t("tour.restart")}
+            </MenuAction>
           </MenuSection>
           <MenuSection>
             <SectionLabel>{t("common.theme")}</SectionLabel>
@@ -614,7 +627,7 @@ export function AppShell() {
   );
 
   const tab = ({ to, label, icon: Icon, end }: (typeof navItems)[number]) => (
-    <Tab key={to} to={to} end={end}>
+    <Tab key={to} to={to} end={end} data-tour={`nav-${to}`}>
       <Icon size={22} />
       {t(label)}
     </Tab>
@@ -622,12 +635,13 @@ export function AppShell() {
 
   return (
     <AddSheetContext.Provider value={openAdd}>
+      <TourProvider>
       <Layout>
         <TopBar>
           {brand}
           <DesktopNav aria-label={t("nav.main")}>
             {navItems.map(({ to, label, end }) => (
-              <TopLink key={to} to={to} end={end}>
+              <TopLink key={to} to={to} end={end} data-tour={`nav-${to}`}>
                 {t(label)}
               </TopLink>
             ))}
@@ -645,6 +659,7 @@ export function AppShell() {
           {navItems.slice(0, 2).map(tab)}
           <PhoneAdd
             type="button"
+            data-tour="add"
             aria-description={t("nav.holdHint")}
             onPointerDown={startHold}
             onPointerUp={endHold}
@@ -705,6 +720,7 @@ export function AppShell() {
           )}
         </Sheet>
       </Layout>
+      </TourProvider>
     </AddSheetContext.Provider>
   );
 }

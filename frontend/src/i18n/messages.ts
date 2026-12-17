@@ -20,6 +20,7 @@ import planCards from "./ns/planCards";
 import review from "./ns/review";
 import settings from "./ns/settings";
 import transactions from "./ns/transactions";
+import tour from "./ns/tour";
 import transfers from "./ns/transfers";
 
 export const namespaces = {
@@ -42,6 +43,7 @@ export const namespaces = {
   planCards,
   review,
   settings,
+  tour,
   transactions,
   transfers,
 };
