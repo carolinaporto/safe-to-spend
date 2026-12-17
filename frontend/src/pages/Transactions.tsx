@@ -3,11 +3,13 @@ import {
   CaretDown,
   DownloadSimple,
   FunnelSimple,
+  MagnifyingGlass,
   PencilSimple,
   TrashSimple,
   UploadSimple,
   UsersThree,
   Warning,
+  X,
 } from "@phosphor-icons/react";
 import {
   createColumnHelper,
@@ -16,18 +18,18 @@ import {
   useReactTable,
   type RowSelectionState,
 } from "@tanstack/react-table";
-import {
-  useCallback,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { Fragment, useCallback, useId, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import styled, { useTheme } from "styled-components";
 
 import { DecimalInput } from "../components/DecimalInput";
+import {
+  Actions,
+  Check,
+  IconButton,
+  Primary,
+  Secondary,
+} from "../components/listing";
 import { PotToggle } from "../components/plan/PotToggle";
 import { ReviewQueue } from "../components/ReviewQueue";
 import { Sheet } from "../components/Sheet";
@@ -54,7 +56,7 @@ import {
 import { useT, type TKey } from "../i18n";
 import { errorText, type UiError } from "../i18n/errors";
 import { getToken } from "../lib/api";
-import { formatDate, formatMoney, getBaseCurrency } from "../lib/format";
+import { formatDayHeading, formatMoney, getBaseCurrency } from "../lib/format";
 import { useMeta } from "../lib/meta";
 import {
   filtersToParams,
@@ -85,34 +87,6 @@ import {
   tabId,
 } from "./ledger/LedgerTabs";
 import { TxCards } from "./ledger/TxCards";
-
-const FilterGrid = styled.div<{ $stacked: boolean }>`
-  display: grid;
-  grid-template-columns: ${({ $stacked }) =>
-    $stacked ? "1fr" : "repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr))"};
-  gap: ${({ theme, $stacked }) => ($stacked ? theme.space.md : theme.space.sm)};
-`;
-
-/** In the wide filter column each control gets a visible label. */
-function FilterField({
-  stacked,
-  label,
-  children,
-}: {
-  stacked: boolean;
-  label: string;
-  children: ReactNode;
-}) {
-  if (!stacked) return <>{children}</>;
-  return (
-    <Field>
-      <FieldLabel as="span" aria-hidden>
-        {label}
-      </FieldLabel>
-      {children}
-    </Field>
-  );
-}
 
 const FILTER_KEYS = [
   "from",
@@ -165,32 +139,181 @@ const Caret = styled(CaretDown)<{ $open: boolean }>`
  * ≥1440: filters | list | edit panel (panel only while editing).
  * ≥1920: wider columns, list capped, third column always present.
  */
-const WideGrid = styled.div<{ $side: boolean; $xxl: boolean }>`
+/** ≥1440: the list, plus the edit panel on the right while editing. */
+const WideGrid = styled.div<{ $side: boolean }>`
   display: grid;
-  gap: ${({ theme }) => theme.space.lg};
+  gap: ${({ theme }) => theme.space.xl};
   align-items: start;
-  grid-template-columns: ${({ $side, $xxl }) =>
-    $xxl
-      ? "17.5rem minmax(0, 68.75rem) 23.75rem"
-      : $side
-        ? "16.25rem minmax(0, 1fr) 21.25rem"
-        : "16.25rem minmax(0, 1fr)"};
+  grid-template-columns: ${({ $side }) =>
+    $side ? "minmax(0, 1fr) 23.75rem" : "minmax(0, 1fr)"};
 `;
 
-const FilterColumn = styled.section`
-  position: sticky;
-  top: ${({ theme }) => theme.space.lg};
+/* Filters above the list: search first, the rest compact. */
+const SearchBox = styled.label`
+  position: relative;
+  display: flex;
+  align-items: center;
+
+  svg {
+    position: absolute;
+    left: ${({ theme }) => theme.space.md};
+    color: ${({ theme }) => theme.color.textMuted};
+    pointer-events: none;
+  }
+
+  input {
+    padding-left: 2.25rem;
+  }
+`;
+
+const CompactSelect = styled(Select)``;
+
+/* Sizes apply only in the horizontal bar; on a phone they stack full width. */
+const FilterBar = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.sm};
+
+  > ${SearchBox} {
+    flex: 1 1 16rem;
+  }
+
+  > ${CompactSelect} {
+    width: auto;
+    flex: 0 1 12rem;
+  }
+`;
+
+const MoreFilters = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: ${({ theme }) => theme.space.sm};
+  width: 100%;
+`;
+
+const MiniField = styled.label`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.space.xxs};
+  flex: 1 1 9rem;
+  max-width: 14rem;
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  font-weight: ${({ theme }) => theme.fontWeight.semibold};
+  color: ${({ theme }) => theme.color.textMuted};
+`;
+
+const Spacer = styled.span`
+  flex: 1 0 0;
+`;
+
+/* One heading row per day. */
+const DayRow = styled.tr`
+  td {
+    padding: ${({ theme }) => `${theme.space.lg} ${theme.space.md} ${theme.space.xs}`};
+    border-bottom: 1px solid ${({ theme }) => theme.color.borderSoft};
+    font-size: ${({ theme }) => theme.fontSize.xs};
+    font-weight: ${({ theme }) => theme.fontWeight.semibold};
+    color: ${({ theme }) => theme.color.textMuted};
+  }
+`;
+
+/* Shown while rows are ticked: what to do with all of them, in one line. */
+const SelectionBar = styled.div`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.space.sm};
+  padding: ${({ theme }) => `${theme.space.sm} ${theme.space.md}`};
+  border-radius: ${({ theme }) => theme.radius.md};
+  background: ${({ theme }) => theme.color.surfaceRaised};
+
+  select {
+    width: auto;
+    min-width: 12rem;
+    min-height: 2.5rem;
+    font-size: ${({ theme }) => theme.fontSize.sm};
+  }
+
+  button {
+    min-height: 2.5rem;
+  }
+`;
+
+/* The ledger table: a narrow checkbox column, the rest share the width. */
+const LedgerTable = styled(Table)`
+  th:first-child,
+  td:first-child {
+    width: 2.5rem;
+  }
+`;
+
+const TxRow = styled.tr<{ $picked: boolean }>`
+  td {
+    background: ${({ theme, $picked }) =>
+      $picked ? theme.color.surfaceRaised : "transparent"};
+  }
+
+  &:hover td {
+    background: ${({ theme }) => theme.color.surface};
+  }
+`;
+
+/* Category: reads as coloured text, shows it's a control on hover/focus. */
+const CategoryCell = styled.span<{ $nature?: keyof Theme["nature"] }>`
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+
+  &::before {
+    content: "";
+    position: absolute;
+    left: ${({ theme }) => theme.space.sm};
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: ${({ theme }) => theme.radius.pill};
+    background: ${({ theme, $nature }) =>
+      $nature ? theme.nature[$nature] : theme.color.warning};
+    pointer-events: none;
+  }
+`;
+
+const CategorySelect = styled.select<{ $nature?: keyof Theme["nature"] }>`
+  appearance: none;
+  max-width: 13rem;
+  padding: ${({ theme }) => `${theme.space.xs} ${theme.space.sm}`};
+  padding-left: 1.5rem;
+  border: 1px solid transparent;
+  border-radius: ${({ theme }) => theme.radius.md};
+  background: transparent;
+  color: ${({ theme, $nature }) =>
+    $nature ? theme.nature[$nature] : theme.color.warning};
+  font: inherit;
+  font-size: ${({ theme }) => theme.fontSize.sm};
+  font-weight: ${({ theme }) => theme.fontWeight.medium};
+  text-overflow: ellipsis;
+  cursor: pointer;
+
+  &:hover,
+  &:focus {
+    border-color: ${({ theme }) => theme.color.border};
+    background: ${({ theme }) => theme.color.bg};
+  }
+`;
+
+const TransferTag = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.xs};
+  padding-left: ${({ theme }) => theme.space.sm};
+  font-size: ${({ theme }) => theme.fontSize.sm};
+  color: ${({ theme }) => theme.color.textMuted};
 `;
 
 const SideColumn = styled.aside`
   position: sticky;
   top: ${({ theme }) => theme.space.lg};
-`;
-
-const SideHint = styled(Muted)`
-  padding: ${({ theme }) => theme.space.lg};
-  border: 1px dashed ${({ theme }) => theme.color.border};
-  border-radius: ${({ theme }) => theme.radius.md};
 `;
 
 const Bar = styled(Row)`
@@ -203,18 +326,19 @@ const InlineSelect = styled(Select)`
   max-width: 11rem;
 `;
 
-const CategorySelect = styled(InlineSelect)<{ $nature?: keyof Theme["nature"] }>`
-  color: ${({ theme, $nature }) =>
-    $nature ? theme.nature[$nature] : theme.color.text};
-`;
-
 const Amount = styled(Num)<{ $in: boolean }>`
   color: ${({ theme, $in }) => ($in ? theme.color.inflow : theme.color.text)};
 `;
 
-const ReviewBadge = styled(Badge)`
+const ReviewBadge = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.xxs};
+  margin-left: ${({ theme }) => theme.space.sm};
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  font-weight: ${({ theme }) => theme.fontWeight.semibold};
   color: ${({ theme }) => theme.color.warning};
-  margin-left: ${({ theme }) => theme.space.xs};
+  vertical-align: middle;
 `;
 
 const RightTh = styled(Th)`
@@ -225,7 +349,13 @@ const RightTd = styled(Td)`
   text-align: right;
 `;
 
-const NATURES = ["essential", "discretionary", "setup", "fee", "income"] as const;
+const NATURES = [
+  "essential",
+  "discretionary",
+  "setup",
+  "fee",
+  "income",
+] as const;
 
 const RulePrompt = styled(Card)`
   display: flex;
@@ -538,13 +668,15 @@ function AllTransactionsView() {
   const isXl = useMediaQuery(`(min-width: ${theme.bp.xl})`);
   const isXxl = useMediaQuery(`(min-width: ${theme.bp.xxl})`);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const filtersId = useId();
   const editRef = useRef<HTMLDivElement>(null);
 
   function openEdit(tx: Transaction) {
     setEditing(tx);
     // Above the list (1024–1440): bring the form into view.
-    if (!isPhone && !isXl) requestAnimationFrame(() => revealElement(editRef.current));
+    if (!isPhone && !isXl)
+      requestAnimationFrame(() => revealElement(editRef.current));
   }
 
   const activeFilterCount = FILTER_KEYS.filter(
@@ -556,7 +688,7 @@ function AllTransactionsView() {
       column.display({
         id: "select",
         header: ({ table }) => (
-          <input
+          <Check
             type="checkbox"
             aria-label={t("transactions.col.selectPage")}
             checked={table.getIsAllRowsSelected()}
@@ -564,17 +696,15 @@ function AllTransactionsView() {
           />
         ),
         cell: ({ row }) => (
-          <input
+          <Check
             type="checkbox"
-            aria-label={t("transactions.col.selectRow", { id: row.original.id })}
+            aria-label={t("transactions.col.selectRow", {
+              id: row.original.id,
+            })}
             checked={row.getIsSelected()}
             onChange={row.getToggleSelectedHandler()}
           />
         ),
-      }),
-      column.accessor("date", {
-        header: () => t("transactions.col.date"),
-        cell: (info) => formatDate(info.getValue()),
       }),
       column.display({
         id: "merchant",
@@ -583,45 +713,54 @@ function AllTransactionsView() {
           const tx = row.original;
           return (
             <>
-              {tx.merchant_clean || tx.merchant_raw || tx.description || "—"}
-              {tx.needs_review && (
-                <ReviewBadge>
-                  <Warning size={12} weight="fill" /> {t("transactions.review")}
-                </ReviewBadge>
-              )}
+              <Primary>
+                {tx.merchant_clean || tx.merchant_raw || tx.description || "—"}
+                {tx.needs_review && (
+                  <ReviewBadge>
+                    <Warning size={12} weight="fill" />{" "}
+                    {t("transactions.review")}
+                  </ReviewBadge>
+                )}
+              </Primary>
+              <Secondary>{accountName.get(tx.account_id) ?? ""}</Secondary>
             </>
           );
         },
-      }),
-      column.accessor("account_id", {
-        header: () => t("transactions.col.account"),
-        cell: (info) => accountName.get(info.getValue()) ?? info.getValue(),
       }),
       column.accessor("category_id", {
         header: () => t("transactions.col.category"),
         cell: ({ row }) => {
           const tx = row.original;
+          if (tx.kind === "transfer") {
+            return (
+              <TransferTag title={t("transactions.transferHint")}>
+                <ArrowsLeftRight size={14} aria-hidden />{" "}
+                {t("transactions.transfer")}
+              </TransferTag>
+            );
+          }
           const category = tx.category_id
             ? categoriesById.get(tx.category_id)
             : undefined;
           return (
-            <CategorySelect
-              value={tx.category_id ?? ""}
-              $nature={category?.nature}
-              onChange={(e) =>
-                categorize(
-                  tx,
-                  e.target.value ? Number(e.target.value) : null,
-                )
-              }
-            >
-              <option value="">{t("common.uncategorized")}</option>
-              {categoryOptions.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </CategorySelect>
+            <CategoryCell $nature={category?.nature}>
+              <CategorySelect
+                value={tx.category_id ?? ""}
+                $nature={category?.nature}
+                aria-label={t("transactions.col.category")}
+                disabled={meta.demo_mode}
+                onChange={(e) =>
+                  categorize(tx, e.target.value ? Number(e.target.value) : null)
+                }
+              >
+                <option value="">{t("common.uncategorized")}</option>
+                {categoryOptions.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </CategorySelect>
+            </CategoryCell>
           );
         },
       }),
@@ -631,7 +770,8 @@ function AllTransactionsView() {
         cell: ({ row }) =>
           row.original.shares.length > 0 ? (
             <Badge>
-              <UsersThree size={12} aria-hidden /> {t("transactions.ledger.split")}
+              <UsersThree size={12} aria-hidden />{" "}
+              {t("transactions.ledger.split")}
             </Badge>
           ) : null,
       }),
@@ -647,22 +787,23 @@ function AllTransactionsView() {
         cell: ({ row }) => {
           const tx = row.original;
           return (
-            <Amount $in={tx.direction === "in"}>
-              {tx.direction === "in" ? "+" : "−"}
-              {formatMoney(tx.amount, tx.currency)}
-            </Amount>
+            <>
+              <Amount $in={tx.direction === "in"}>
+                {tx.direction === "in" ? "+" : "−"}
+                {formatMoney(tx.amount, tx.currency)}
+              </Amount>
+              {tx.currency !== getBaseCurrency() && (
+                <Secondary
+                  title={t("transactions.col.inBase", {
+                    currency: getBaseCurrency(),
+                  })}
+                >
+                  {formatMoney(tx.amount_usd)}
+                </Secondary>
+              )}
+            </>
           );
         },
-      }),
-      column.accessor("amount_usd", {
-        header: () => (
-          <span>{t("transactions.col.inBase", { currency: getBaseCurrency() })}</span>
-        ),
-        cell: ({ row }) => (
-          <Amount $in={row.original.direction === "in"}>
-            {formatMoney(row.original.amount_usd)}
-          </Amount>
-        ),
       }),
       column.display({
         id: "edit",
@@ -673,23 +814,18 @@ function AllTransactionsView() {
           // A paired transfer is edited from Transferências; a lone leg (an
           // imported card payment whose other side isn't in yet) is editable
           // here, e.g. to turn a wrong guess back into an expense.
-          if (tx.kind === "transfer" && tx.transfer_group_id) {
-            return (
-              <Muted as="span" title={t("transactions.transferHint")}>
-                <ArrowsLeftRight size={14} /> {t("transactions.transfer")}
-              </Muted>
-            );
-          }
+          if (tx.kind === "transfer" && tx.transfer_group_id) return null;
           const edit = (
-            <GhostButton
+            <IconButton
               type="button"
               aria-label={t("transactions.editRow", { id: tx.id })}
               onClick={() => openEdit(tx)}
             >
-              <PencilSimple size={14} />
-            </GhostButton>
+              <PencilSimple size={18} />
+            </IconButton>
           );
-          if (tx.kind !== "income" || !canAddToPot) return edit;
+          if (tx.kind !== "income" || !canAddToPot)
+            return <Actions>{edit}</Actions>;
           return (
             <Row $gap="xs">
               <PotToggle
@@ -761,62 +897,86 @@ function AllTransactionsView() {
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const visibleColumns = table.getVisibleLeafColumns().length;
 
-  const rightAlign = new Set(["amount", "amount_usd"]);
+  const rightAlign = new Set(["amount"]);
 
-  const stacked = isXl;
-  const filterFields = (
-    <FilterGrid $stacked={stacked} id={filtersId}>
-      <FilterField stacked={stacked} label={t("transactions.filter.from")}>
+  const clearFilters = () => {
+    setFilters({ ...emptyFilters, page_size: filters.page_size });
+    setRowSelection({});
+  };
+  // From/to, currency and nature live behind "More filters".
+  const moreActive = (["from", "to", "currency", "nature"] as const).some(
+    (k) => filters[k] !== undefined && filters[k] !== "",
+  );
+  const showMore = moreOpen || moreActive;
+
+  const search = (
+    <SearchBox>
+      <MagnifyingGlass size={16} aria-hidden />
+      <Input
+        type="search"
+        aria-label={t("transactions.filter.search")}
+        placeholder={t("transactions.filter.search")}
+        value={filters.q ?? ""}
+        onChange={(e) => setFilter("q", e.target.value)}
+      />
+    </SearchBox>
+  );
+
+  const accountSelect = (
+    <CompactSelect
+      aria-label={t("transactions.filter.account")}
+      value={filters.account ?? ""}
+      onChange={(e) =>
+        setFilter("account", e.target.value ? Number(e.target.value) : "")
+      }
+    >
+      <option value="">{t("transactions.filter.allAccounts")}</option>
+      {(accounts.data ?? []).map((a) => (
+        <option key={a.id} value={a.id}>
+          {a.name}
+        </option>
+      ))}
+    </CompactSelect>
+  );
+
+  const categorySelect = (
+    <CompactSelect
+      aria-label={t("transactions.filter.category")}
+      value={filters.category ?? ""}
+      onChange={(e) =>
+        setFilter("category", e.target.value ? Number(e.target.value) : "")
+      }
+    >
+      <option value="">{t("transactions.filter.allCategories")}</option>
+      {categoryOptions.map((c) => (
+        <option key={c.id} value={c.id}>
+          {c.name}
+        </option>
+      ))}
+    </CompactSelect>
+  );
+
+  const moreFields = (
+    <MoreFilters id={filtersId}>
+      <MiniField>
+        {t("transactions.filter.from")}
         <Input
           type="date"
-          aria-label={t("transactions.filter.from")}
           value={filters.from ?? ""}
           onChange={(e) => setFilter("from", e.target.value)}
         />
-      </FilterField>
-      <FilterField stacked={stacked} label={t("transactions.filter.to")}>
+      </MiniField>
+      <MiniField>
+        {t("transactions.filter.to")}
         <Input
           type="date"
-          aria-label={t("transactions.filter.to")}
           value={filters.to ?? ""}
           onChange={(e) => setFilter("to", e.target.value)}
         />
-      </FilterField>
-      <FilterField stacked={stacked} label={t("transactions.filter.account")}>
+      </MiniField>
+      <MiniField>
+        {t("transactions.filter.currency")}
         <Select
-          aria-label={t("transactions.filter.account")}
-          value={filters.account ?? ""}
-          onChange={(e) =>
-            setFilter("account", e.target.value ? Number(e.target.value) : "")
-          }
-        >
-          <option value="">{t("transactions.filter.allAccounts")}</option>
-          {(accounts.data ?? []).map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </Select>
-      </FilterField>
-      <FilterField stacked={stacked} label={t("transactions.filter.category")}>
-        <Select
-          aria-label={t("transactions.filter.category")}
-          value={filters.category ?? ""}
-          onChange={(e) =>
-            setFilter("category", e.target.value ? Number(e.target.value) : "")
-          }
-        >
-          <option value="">{t("transactions.filter.allCategories")}</option>
-          {categoryOptions.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
-      </FilterField>
-      <FilterField stacked={stacked} label={t("transactions.filter.currency")}>
-        <Select
-          aria-label={t("transactions.filter.currency")}
           value={filters.currency ?? ""}
           onChange={(e) => setFilter("currency", e.target.value)}
         >
@@ -824,10 +984,10 @@ function AllTransactionsView() {
           <option value="USD">USD</option>
           <option value="BRL">BRL</option>
         </Select>
-      </FilterField>
-      <FilterField stacked={stacked} label={t("transactions.filter.nature")}>
+      </MiniField>
+      <MiniField>
+        {t("transactions.filter.nature")}
         <Select
-          aria-label={t("transactions.filter.nature")}
           value={filters.nature ?? ""}
           onChange={(e) => setFilter("nature", e.target.value)}
         >
@@ -838,51 +998,76 @@ function AllTransactionsView() {
             </option>
           ))}
         </Select>
-      </FilterField>
-      <FilterField stacked={stacked} label={t("transactions.filter.search")}>
-        <Input
-          type="search"
-          aria-label={t("transactions.filter.search")}
-          placeholder={stacked ? undefined : t("transactions.filter.search")}
-          value={filters.q ?? ""}
-          onChange={(e) => setFilter("q", e.target.value)}
-        />
-      </FilterField>
-      {activeFilterCount > 0 && (
-        <GhostButton
-          type="button"
-          onClick={() => {
-            setFilters({ ...emptyFilters, page_size: filters.page_size });
-            setRowSelection({});
-          }}
-        >
-          {t("transactions.ledger.clearFilters")}
-        </GhostButton>
-      )}
-    </FilterGrid>
+      </MiniField>
+    </MoreFilters>
+  );
+
+  const clearButton = activeFilterCount > 0 && (
+    <GhostButton type="button" onClick={clearFilters}>
+      <X size={16} aria-hidden /> {t("transactions.ledger.clearFilters")}
+    </GhostButton>
+  );
+
+  const exportButton = (
+    <GhostButton type="button" onClick={exportCsv}>
+      <DownloadSimple size={16} aria-hidden />
+      {t("transactions.exportCsv")}
+    </GhostButton>
   );
 
   const filtersBlock = isPhone ? (
     <Stack $gap="sm">
-      <FilterToggle
-        type="button"
-        aria-expanded={filtersOpen}
-        aria-controls={filtersId}
-        onClick={() => setFiltersOpen((o) => !o)}
-      >
-        <FunnelSimple size={16} aria-hidden />
-        {t("transactions.ledger.filters")}
-        {activeFilterCount > 0 && (
-          <FilterCount>
-            {t("transactions.ledger.activeFilters", { count: activeFilterCount })}
-          </FilterCount>
-        )}
-        <Caret size={14} $open={filtersOpen} aria-hidden />
-      </FilterToggle>
-      {filtersOpen && filterFields}
+      {search}
+      <Row $gap="sm">
+        <FilterToggle
+          type="button"
+          aria-expanded={filtersOpen}
+          aria-controls={filtersId}
+          onClick={() => setFiltersOpen((o) => !o)}
+        >
+          <FunnelSimple size={16} aria-hidden />
+          {t("transactions.ledger.filters")}
+          {activeFilterCount > 0 && (
+            <FilterCount>
+              {t("transactions.ledger.activeFilters", {
+                count: activeFilterCount,
+              })}
+            </FilterCount>
+          )}
+          <Caret size={14} $open={filtersOpen} aria-hidden />
+        </FilterToggle>
+        <Spacer />
+        {exportButton}
+      </Row>
+      {filtersOpen && (
+        <Stack $gap="sm">
+          {accountSelect}
+          {categorySelect}
+          {moreFields}
+          {clearButton}
+        </Stack>
+      )}
     </Stack>
   ) : (
-    filterFields
+    <FilterBar>
+      {search}
+      {accountSelect}
+      {categorySelect}
+      <GhostButton
+        type="button"
+        aria-expanded={showMore}
+        aria-controls={filtersId}
+        onClick={() => setMoreOpen((o) => !o)}
+      >
+        <FunnelSimple size={16} aria-hidden />
+        {t("transactions.ledger.moreFilters")}
+        <Caret size={14} $open={showMore} aria-hidden />
+      </GhostButton>
+      {clearButton}
+      <Spacer />
+      {exportButton}
+      {showMore && moreFields}
+    </FilterBar>
   );
 
   const ruleBlock = rulePrompt && (
@@ -910,47 +1095,41 @@ function AllTransactionsView() {
     </RulePrompt>
   );
 
-  const toolbar = (
-    <Bar>
-      <Row $gap="sm">
-        {!isPhone && selectedIds.length > 0 && !meta.demo_mode && (
-          <>
-            <Muted as="span">{t("transactions.selected", { count: selectedIds.length })}</Muted>
-            <InlineSelect
-              value={bulkCategory}
-              onChange={(e) => setBulkCategory(e.target.value)}
-            >
-              <option value="">{t("transactions.setCategory")}</option>
-              <option value="none">{t("common.uncategorized")}</option>
-              {categoryOptions.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </InlineSelect>
-            <Button
-              type="button"
-              disabled={!bulkCategory || bulk.isPending}
-              onClick={async () => {
-                await bulk.mutateAsync({
-                  transaction_ids: selectedIds,
-                  category_id:
-                    bulkCategory === "none" ? null : Number(bulkCategory),
-                });
-                setRowSelection({});
-                setBulkCategory("");
-              }}
-            >
-              {t("transactions.apply")}
-            </Button>
-          </>
-        )}
-      </Row>
-      <GhostButton type="button" onClick={exportCsv}>
-        <DownloadSimple size={16} />
-        {t("transactions.exportCsv")}
+  const toolbar = !isPhone && selectedIds.length > 0 && !meta.demo_mode && (
+    <SelectionBar>
+      <strong>
+        {t("transactions.selected", { count: selectedIds.length })}
+      </strong>
+      <InlineSelect
+        value={bulkCategory}
+        onChange={(e) => setBulkCategory(e.target.value)}
+      >
+        <option value="">{t("transactions.setCategory")}</option>
+        <option value="none">{t("common.uncategorized")}</option>
+        {categoryOptions.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </InlineSelect>
+      <Button
+        type="button"
+        disabled={!bulkCategory || bulk.isPending}
+        onClick={async () => {
+          await bulk.mutateAsync({
+            transaction_ids: selectedIds,
+            category_id: bulkCategory === "none" ? null : Number(bulkCategory),
+          });
+          setRowSelection({});
+          setBulkCategory("");
+        }}
+      >
+        {t("transactions.apply")}
+      </Button>
+      <GhostButton type="button" onClick={() => setRowSelection({})}>
+        {t("common.cancel")}
       </GhostButton>
-    </Bar>
+    </SelectionBar>
   );
 
   const list = isPhone ? (
@@ -968,7 +1147,7 @@ function AllTransactionsView() {
     />
   ) : (
     <TableScroll>
-      <Table>
+      <LedgerTable>
         <thead>
           {table.getHeaderGroups().map((hg) => (
             <tr key={hg.id}>
@@ -989,21 +1168,33 @@ function AllTransactionsView() {
           ))}
         </thead>
         <tbody>
-          {table.getRowModel().rows.map((row) => (
-            <tr key={row.id}>
-              {row.getVisibleCells().map((cell) => {
-                const Cell = rightAlign.has(cell.column.id) ? RightTd : Td;
-                return (
-                  <Cell key={cell.id}>
-                    {flexRender(
-                      cell.column.columnDef.cell,
-                      cell.getContext(),
-                    )}
-                  </Cell>
-                );
-              })}
-            </tr>
-          ))}
+          {table.getRowModel().rows.map((row, i, all) => {
+            const day = row.original.date.slice(0, 10);
+            const newDay =
+              i === 0 || all[i - 1].original.date.slice(0, 10) !== day;
+            return (
+              <Fragment key={row.id}>
+                {newDay && (
+                  <DayRow>
+                    <td colSpan={visibleColumns}>{formatDayHeading(day)}</td>
+                  </DayRow>
+                )}
+                <TxRow $picked={editing?.id === row.original.id}>
+                  {row.getVisibleCells().map((cell) => {
+                    const Cell = rightAlign.has(cell.column.id) ? RightTd : Td;
+                    return (
+                      <Cell key={cell.id}>
+                        {flexRender(
+                          cell.column.columnDef.cell,
+                          cell.getContext(),
+                        )}
+                      </Cell>
+                    );
+                  })}
+                </TxRow>
+              </Fragment>
+            );
+          })}
           {rows.length === 0 && (
             <tr>
               <Td colSpan={visibleColumns}>
@@ -1012,22 +1203,18 @@ function AllTransactionsView() {
             </tr>
           )}
         </tbody>
-      </Table>
+      </LedgerTable>
     </TableScroll>
   );
 
   const pagination = (
     <Bar>
-      <Muted as="span">
-        {t("transactions.total", { count: total })}
-      </Muted>
+      <Muted as="span">{t("transactions.total", { count: total })}</Muted>
       <Row $gap="sm">
         <GhostButton
           type="button"
           disabled={pageNum <= 1}
-          onClick={() =>
-            setFilters((f) => ({ ...f, page: (f.page ?? 1) - 1 }))
-          }
+          onClick={() => setFilters((f) => ({ ...f, page: (f.page ?? 1) - 1 }))}
         >
           {t("transactions.previous")}
         </GhostButton>
@@ -1037,9 +1224,7 @@ function AllTransactionsView() {
         <GhostButton
           type="button"
           disabled={pageNum >= pageCount}
-          onClick={() =>
-            setFilters((f) => ({ ...f, page: (f.page ?? 1) + 1 }))
-          }
+          onClick={() => setFilters((f) => ({ ...f, page: (f.page ?? 1) + 1 }))}
         >
           {t("transactions.next")}
         </GhostButton>
@@ -1088,28 +1273,20 @@ function AllTransactionsView() {
   }
 
   if (isXl) {
-    const showSide = isXxl || editing !== null;
+    const showSide = editing !== null;
     return (
-      <WideGrid $side={showSide} $xxl={isXxl}>
-        <FilterColumn aria-label={t("transactions.ledger.filters")}>
-          {filtersBlock}
-        </FilterColumn>
-        <Stack $gap="md">
-          {ruleBlock}
-          {toolbar}
-          {list}
-          {pagination}
-        </Stack>
-        {showSide && (
-          <SideColumn>
-            {editing ? (
-              editPanel("side")
-            ) : (
-              <SideHint>{t("transactions.ledger.pickToEdit")}</SideHint>
-            )}
-          </SideColumn>
-        )}
-      </WideGrid>
+      <Stack $gap="md">
+        {filtersBlock}
+        <WideGrid $side={showSide}>
+          <Stack $gap="md">
+            {ruleBlock}
+            {toolbar}
+            {list}
+            {pagination}
+          </Stack>
+          {showSide && <SideColumn>{editPanel("side")}</SideColumn>}
+        </WideGrid>
+      </Stack>
     );
   }
 
