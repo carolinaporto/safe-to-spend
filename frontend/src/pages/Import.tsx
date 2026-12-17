@@ -195,6 +195,27 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
     }
   }
 
+  // One choice also fills the file's other rows of the same merchant that
+  // are still empty, so a repeated merchant is picked once.
+  function pickCategory(row: PreviewRow, categoryId: number | null) {
+    setOverrides((o) => {
+      const next = { ...o, [row.key]: categoryId };
+      if (categoryId === null || !row.merchant_key) return next;
+      for (const other of preview.data?.rows ?? []) {
+        if (
+          other.key !== row.key &&
+          other.status !== "duplicate" &&
+          other.merchant_key === row.merchant_key &&
+          other.category_id === null &&
+          o[other.key] === undefined
+        ) {
+          next[other.key] = categoryId;
+        }
+      }
+      return next;
+    });
+  }
+
   function categoryFor(r: PreviewRow): number | "" {
     const o = overrides[r.key];
     if (o !== undefined) return o ?? "";
@@ -202,6 +223,9 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
   }
 
   const showBody = open || !collapsible;
+  const learnedCount = (preview.data?.rows ?? []).filter(
+    (r) => r.category_source === "learned" && r.status !== "duplicate",
+  ).length;
 
   return (
     <Stack $gap="lg" ref={panelRef}>
@@ -297,12 +321,18 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
                     count: preview.data.summary.uncategorized,
                   })}
                 </Badge>
+                {learnedCount > 0 && (
+                  <Badge>{t("importer.countLearned", { count: learnedCount })}</Badge>
+                )}
                 <Badge>
                   {t("importer.countDuplicate", {
                     count: preview.data.summary.duplicate,
                   })}
                 </Badge>
               </SummaryRow>
+              {preview.data.summary.uncategorized > 0 && (
+                <Muted>{t("importer.sameMerchantHint")}</Muted>
+              )}
 
               <TableScroll>
                 <Table>
@@ -359,12 +389,10 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
                               value={categoryFor(r)}
                               disabled={isDup}
                               onChange={(e) =>
-                                setOverrides((o) => ({
-                                  ...o,
-                                  [r.key]: e.target.value
-                                    ? Number(e.target.value)
-                                    : null,
-                                }))
+                                pickCategory(
+                                  r,
+                                  e.target.value ? Number(e.target.value) : null,
+                                )
                               }
                             >
                               <option value="">{t("common.uncategorized")}</option>

@@ -19,6 +19,8 @@ class PreviewRowOut(ApiModel):
     fx_stale: bool
     status: str
     external_id: str | None
+    merchant_key: str
+    category_source: str | None
 
 
 class PreviewOut(ApiModel):

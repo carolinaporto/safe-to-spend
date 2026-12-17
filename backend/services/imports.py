@@ -20,6 +20,7 @@ from backend.models.enums import (
 from backend.models.import_batch import ImportBatch
 from backend.models.transaction import Transaction
 from backend.services.fx import convert_to_base
+from backend.services.merchant_memory import learned_categories, merchant_key
 from backend.services.merchant_rules import (
     bump_hit_counts,
     load_rules,
@@ -48,6 +49,10 @@ class PreviewRow:
     status: str
     external_id: str | None = None
     rule_id: int | None = None
+    merchant_key: str = ""
+    # Where the category came from: "rule", "learned" (the user's history)
+    # or None when the row still needs one.
+    category_source: str | None = None
 
 
 @dataclass
@@ -107,6 +112,7 @@ def build_preview(
 ) -> Preview:
     parser, parsed = parse_csv(content, account.currency.value, parser_name)
     rules = load_rules(db)
+    learned = learned_categories(db)
     categories = {
         c.id: c.name for c in db.execute(select(Category)).scalars()
     }
@@ -127,6 +133,13 @@ def build_preview(
         rule = match_merchant(rules, row.merchant_raw)
         category_id = rule.category_id if rule else None
         merchant_clean = rule.merchant_clean if rule else None
+        source = "rule" if category_id is not None else None
+        mkey = merchant_key(row.merchant_raw)
+        memory = learned.get(mkey) if category_id is None else None
+        if memory is not None:
+            category_id = memory.category_id
+            merchant_clean = merchant_clean or memory.merchant_clean
+            source = "learned"
 
         conversion = convert_to_base(db, row.amount, row.currency, row.date)
         fx_stale = conversion.stale
@@ -155,6 +168,8 @@ def build_preview(
                 status=status,
                 external_id=row.external_id,
                 rule_id=rule.rule_id if rule else None,
+                merchant_key=mkey,
+                category_source=source,
             )
         )
     return preview
@@ -193,6 +208,14 @@ def commit_import(
     duplicates = 0
     rule_hits: Counter[int] = Counter()
 
+    # A category picked for one row also fills the file's other rows of the
+    # same merchant that have none, so a repeated merchant is chosen once.
+    picked: dict[str, int] = {}
+    for row in preview.rows:
+        chosen = overrides.get(row.key)
+        if chosen is not None and row.merchant_key:
+            picked.setdefault(row.merchant_key, chosen)
+
     for row in preview.rows:
         if row.status == DUPLICATE:
             duplicates += 1
@@ -200,7 +223,10 @@ def commit_import(
         if row.key in skip:
             continue
 
-        category_id = overrides.get(row.key, row.category_id)
+        if row.key in overrides:
+            category_id = overrides[row.key]
+        else:
+            category_id = row.category_id or picked.get(row.merchant_key)
         needs_review = row.fx_stale or category_id is None
         direction = TransactionDirection(row.direction)
         db.add(

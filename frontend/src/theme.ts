@@ -288,7 +288,9 @@ const shared = {
   },
 
   layout: {
-    contentMax: "none", // full width: the owner wants no side margins
+    // Wide, with a small margin: full width felt too stretched (owner, 12/2026).
+    contentMax: "1600px",
+    gutter: "clamp(1.5rem, 4vw, 4rem)",
     sidebarWidth: "13.5rem",
     asideWidth: "23rem",
     topNavHeight: "3.75rem",

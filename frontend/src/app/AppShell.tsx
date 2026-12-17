@@ -58,7 +58,12 @@ const TopBar = styled.header`
   align-items: center;
   gap: ${({ theme }) => theme.space.lg};
   height: ${({ theme }) => theme.layout.topNavHeight};
-  padding: 0 ${({ theme }) => theme.space.xl};
+  /* Lines the bar up with the centred content below. */
+  padding: 0
+    max(
+      ${({ theme }) => theme.layout.gutter},
+      calc((100% - ${({ theme }) => theme.layout.contentMax}) / 2 + ${({ theme }) => theme.layout.gutter})
+    );
   background: ${({ theme }) => theme.color.bg};
   border-bottom: 1px solid ${({ theme }) => theme.color.borderSoft};
 
@@ -386,7 +391,7 @@ const Main = styled.main`
   width: 100%;
   max-width: ${({ theme }) => theme.layout.contentMax};
   margin: 0 auto;
-  padding: ${({ theme }) => `${theme.space.xl} ${theme.space.xl} ${theme.space.xxxl}`};
+  padding: ${({ theme }) => `${theme.space.xl} ${theme.layout.gutter} ${theme.space.xxxl}`};
   min-width: 0;
 
   @media (max-width: ${({ theme }) => theme.bp.md}) {

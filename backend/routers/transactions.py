@@ -18,7 +18,11 @@ from backend.schemas.transaction import (
     TransactionPage,
     TransactionUpdate,
 )
-from backend.services.transactions import create_transaction, update_transaction
+from backend.services.transactions import (
+    create_transaction,
+    rate_is_stale,
+    update_transaction,
+)
 
 router = APIRouter(
     prefix="/api/transactions",
@@ -204,14 +208,17 @@ def bulk_categorize(
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown category_id"
         )
-    updated = (
+    txns = (
         db.query(Transaction)
         .filter(Transaction.id.in_(body.transaction_ids))
-        .update(
-            {Transaction.category_id: body.category_id},
-            synchronize_session=False,
-        )
+        .all()
     )
+    for txn in txns:
+        txn.category_id = body.category_id
+        # Categorising is the review (see update_transaction).
+        if body.category_id is not None and txn.needs_review:
+            txn.needs_review = rate_is_stale(db, txn)
+    updated = len(txns)
     db.commit()
     return {"updated": updated}
 
