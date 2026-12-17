@@ -17,7 +17,6 @@ import {
   ErrorText,
   GhostButton,
   Muted,
-  Num,
   PageTitle,
   Stack,
 } from "../components/ui";
@@ -46,10 +45,16 @@ function shiftMonth(month: string, delta: number): string {
   return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}`;
 }
 
+// One limit: name with "spent of limit" under it, the limit field and the
+// rollover toggle on the right, a thin bar below the name.
 const Line = styled.div`
   display: grid;
-  grid-template-columns: minmax(9rem, 18rem) 7rem 4.5rem minmax(3rem, 1fr) 15.5rem;
-  gap: ${({ theme }) => theme.space.md};
+  grid-template-columns: minmax(0, 1fr) 7rem auto;
+  grid-template-areas:
+    "name amount roll"
+    "bar . .";
+  column-gap: ${({ theme }) => theme.space.md};
+  row-gap: ${({ theme }) => theme.space.xs};
   align-items: center;
   padding: ${({ theme }) => `${theme.space.sm} 0`};
 
@@ -57,41 +62,50 @@ const Line = styled.div`
     border-top: 1px solid ${({ theme }) => theme.color.borderSoft};
   }
 
-  @media (max-width: ${({ theme }) => theme.bp.sm}) {
-    grid-template-columns: 6.5rem auto minmax(0, 1fr);
-    grid-template-areas:
-      "name name name"
-      "bar bar bar"
-      "amount roll remaining";
-    gap: ${({ theme }) => theme.space.sm};
-    column-gap: ${({ theme }) => theme.space.md};
+  & > *:nth-child(1) {
+    grid-area: name;
+    min-width: 0;
+  }
+  & > *:nth-child(2) {
+    grid-area: amount;
+  }
+  & > *:nth-child(3) {
+    grid-area: roll;
+  }
+  & > *:nth-child(4) {
+    grid-area: bar;
+  }
 
-    & > *:nth-child(1) {
-      grid-area: name;
-    }
-    & > *:nth-child(2) {
-      grid-area: amount;
-    }
-    & > *:nth-child(3) {
-      grid-area: roll;
-    }
-    & > *:nth-child(4) {
-      grid-area: bar;
-    }
-    & > *:nth-child(5) {
-      grid-area: remaining;
-      text-align: right;
-    }
+  @media (max-width: ${({ theme }) => theme.bp.sm}) {
+    grid-template-columns: minmax(0, 1fr) 6rem auto;
+    column-gap: ${({ theme }) => theme.space.sm};
   }
 `;
 
-const Name = styled.span<{ $strong?: boolean }>`
-  font-weight: ${({ theme, $strong }) =>
-    $strong ? theme.fontWeight.semibold : theme.fontWeight.regular};
+const Name = styled.div<{ $strong?: boolean }>`
+  > span:first-child {
+    font-weight: ${({ theme, $strong }) =>
+      $strong ? theme.fontWeight.semibold : theme.fontWeight.medium};
+  }
+`;
+
+const Spent = styled.span<{ $negative: boolean }>`
+  display: block;
+  font-family: ${({ theme }) => theme.font.mono};
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  font-variant-numeric: tabular-nums;
+  color: ${({ theme, $negative }) =>
+    $negative ? theme.color.danger : theme.color.textMuted};
+`;
+
+const Carry = styled.span`
+  display: block;
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  color: ${({ theme }) => theme.color.success};
 `;
 
 const Bar = styled.div`
-  height: 0.5rem;
+  height: 0.25rem;
   border-radius: 2px;
   background: ${({ theme }) => theme.color.dayFuture};
   overflow: hidden;
@@ -109,27 +123,6 @@ const BarFill = styled.div<{ $pct: number; $over: boolean }>`
         : theme.color.successFill};
 `;
 
-const Remaining = styled.span<{ $negative: boolean }>`
-  text-align: right;
-  white-space: nowrap;
-  font-family: ${({ theme }) => theme.font.mono};
-  font-size: ${({ theme }) => theme.fontSize.sm};
-  font-variant-numeric: tabular-nums;
-  color: ${({ theme, $negative }) =>
-    $negative ? theme.color.danger : theme.color.textMuted};
-
-  /* Phone: "spent of budget" may break before "de/of" instead of overflowing. */
-  @media (max-width: ${({ theme }) => theme.bp.sm}) {
-    white-space: normal;
-    font-size: ${({ theme }) => theme.fontSize.xs};
-
-    & > * {
-      white-space: normal;
-      font-size: inherit;
-    }
-  }
-`;
-
 const Toolbar = styled.div`
   display: flex;
   align-items: center;
@@ -142,12 +135,42 @@ const Grow = styled.div`
 `;
 
 const MonthName = styled.strong`
-  min-width: 8rem;
+  min-width: 9rem;
   text-align: center;
-  font-family: ${({ theme }) => theme.font.mono};
-  font-size: ${({ theme }) => theme.fontSize.sm};
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: ${({ theme }) => theme.fontSize.md};
+  font-weight: ${({ theme }) => theme.fontWeight.semibold};
+
+  &::first-letter {
+    text-transform: uppercase;
+  }
+`;
+
+// Shows only with unsaved edits, pinned above the phone's bottom nav.
+const SaveBar = styled.div`
+  position: sticky;
+  bottom: ${({ theme }) => theme.space.md};
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: ${({ theme }) => theme.space.md};
+  padding: ${({ theme }) => `${theme.space.sm} ${theme.space.md}`};
+  background: ${({ theme }) => theme.color.surfaceRaised};
+  border: 1px solid ${({ theme }) => theme.color.border};
+  border-radius: ${({ theme }) => theme.radius.lg};
+  box-shadow: ${({ theme }) => theme.shadow.md};
+
+  span {
+    font-size: ${({ theme }) => theme.fontSize.sm};
+    color: ${({ theme }) => theme.color.textMuted};
+  }
+
+  @media (max-width: ${({ theme }) => theme.bp.md}) {
+    bottom: calc(
+      ${({ theme }) => theme.layout.bottomNavHeight} +
+        ${({ theme }) => theme.space.sm}
+    );
+  }
 `;
 
 const Roll = styled.label`
@@ -471,13 +494,6 @@ export function Budget() {
             <GhostButton type="button" onClick={copyPrevious}>
               <Copy size={16} /> {t("budget.copyLastMonth")}
             </GhostButton>
-            <Button
-              type="button"
-              disabled={!dirty || save.isPending}
-              onClick={persist}
-            >
-              {save.isPending ? t("common.saving") : t("budget.save")}
-            </Button>
           </>
         )}
       </Toolbar>
@@ -517,21 +533,32 @@ export function Budget() {
               // amount neutral until a limit is typed.
               const over = hasBudget && spent > budgeted;
               const pct = hasBudget ? (spent / budgeted) * 100 : 0;
+              const label =
+                line.category_id === null ? t("budget.overall") : line.name;
               return (
                 <Line key={key(line)}>
                   <Name $strong={line.category_id === null}>
-                    {line.category_id === null ? t("budget.plan.ceiling") : line.name}
+                    <span>{label}</span>
+                    <Spent $negative={over}>
+                      {hasBudget
+                        ? t("budget.spentOf", {
+                            spent: formatMoney(line.spent_usd),
+                            budget: formatMoney(d.amount),
+                          })
+                        : t("budget.noLimit", {
+                            spent: formatMoney(line.spent_usd),
+                          })}
+                    </Spent>
                     {toPlotNumber(line.rollover_in_usd) > 0 && (
-                      <Muted as="span">
-                        {" "}
+                      <Carry>
                         {t("budget.rolledOver", {
                           amount: formatMoney(line.rollover_in_usd),
                         })}
-                      </Muted>
+                      </Carry>
                     )}
                   </Name>
                   <SmallInput
-                    aria-label={t("budget.budgetFor", { name: line.category_id === null ? t("budget.plan.ceiling") : line.name })}
+                    aria-label={t("budget.budgetFor", { name: label })}
                     disabled={meta.demo_mode}
                     value={d.amount}
                     onChange={(e) =>
@@ -544,7 +571,7 @@ export function Budget() {
                   <Roll title={t("budget.rollHint")}>
                     <input
                       type="checkbox"
-                      aria-label={t("budget.rolloverFor", { name: line.category_id === null ? t("budget.plan.ceiling") : line.name })}
+                      aria-label={t("budget.rolloverFor", { name: label })}
                       disabled={meta.demo_mode}
                       checked={d.rollover}
                       onChange={(e) =>
@@ -557,23 +584,8 @@ export function Budget() {
                     <Muted as="span">{t("budget.roll")}</Muted>
                   </Roll>
                   <Bar>
-                    <BarFill
-                      $pct={pct}
-                      $over={over}
-                    />
+                    <BarFill $pct={pct} $over={over} />
                   </Bar>
-                  <Remaining $negative={over}>
-                    <Num>
-                      {hasBudget
-                        ? t("budget.spentOf", {
-                            spent: formatMoney(line.spent_usd),
-                            budget: formatMoney(d.amount),
-                          })
-                        : t("budget.noLimit", {
-                            spent: formatMoney(line.spent_usd),
-                          })}
-                    </Num>
-                  </Remaining>
                 </Line>
               );
             })}
@@ -603,6 +615,15 @@ export function Budget() {
       </Columns>
 
       {error != null && <ErrorText>{errorText(error)}</ErrorText>}
+
+      {dirty && !meta.demo_mode && (
+        <SaveBar role="status">
+          <span>{t("budget.unsaved")}</span>
+          <Button type="button" disabled={save.isPending} onClick={persist}>
+            {save.isPending ? t("common.saving") : t("budget.save")}
+          </Button>
+        </SaveBar>
+      )}
     </Stack>
   );
 }
