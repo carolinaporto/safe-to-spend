@@ -35,6 +35,7 @@ import {
 } from "../lib/access";
 import { useT } from "../i18n";
 import { errorText, type UiError } from "../i18n/errors";
+import { useFeedbackList, useMarkFeedback } from "../lib/feedback";
 import { formatDate, formatDateTime } from "../lib/format";
 import { useMeta } from "../lib/meta";
 
@@ -358,6 +359,93 @@ function ResetLinksSection({ disabled }: { disabled: boolean }) {
   );
 }
 
+const FeedbackItem = styled.li<{ $done: boolean }>`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.space.xs};
+  padding: ${({ theme }) => `${theme.space.md} 0`};
+  border-top: 1px solid ${({ theme }) => theme.color.borderSoft};
+  opacity: ${({ $done }) => ($done ? 0.55 : 1)};
+
+  &:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+`;
+
+const FeedbackList = styled.ul`
+  list-style: none;
+  margin: 0;
+  padding: 0;
+`;
+
+const FeedbackMeta = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.sm};
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  color: ${({ theme }) => theme.color.textMuted};
+`;
+
+const FeedbackText = styled.p`
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+`;
+
+function FeedbackSection({ disabled }: { disabled: boolean }) {
+  const list = useFeedbackList();
+  const mark = useMarkFeedback();
+  const toast = useToast();
+  const t = useT();
+
+  async function onMark(id: number, done: boolean) {
+    try {
+      await mark.mutateAsync({ id, done });
+    } catch (err) {
+      toast.error(errorText(err));
+    }
+  }
+
+  return (
+    <Section>
+      <SubTitle>{t("feedback.admin.title")}</SubTitle>
+      <Muted>{t("feedback.admin.hint")}</Muted>
+      {list.isError ? (
+        <ErrorText>{errorText(list.error)}</ErrorText>
+      ) : list.data && list.data.length === 0 ? (
+        <Muted>{t("feedback.admin.empty")}</Muted>
+      ) : (
+        <FeedbackList>
+          {(list.data ?? []).map((f) => (
+            <FeedbackItem key={f.id} $done={f.done_at != null}>
+              <FeedbackMeta>
+                <b>{f.user_name || f.user_email || t("feedback.admin.unknownUser")}</b>
+                <span>{when(f.created_at)}</span>
+                {f.page && (
+                  <span>
+                    {t("feedback.admin.page")}: <code>{f.page}</code>
+                  </span>
+                )}
+                {f.done_at && <Badge>{t("feedback.admin.doneTag")}</Badge>}
+                <TextButton
+                  type="button"
+                  disabled={disabled || mark.isPending}
+                  onClick={() => onMark(f.id, f.done_at == null)}
+                >
+                  {f.done_at ? t("feedback.admin.reopen") : t("feedback.admin.done")}
+                </TextButton>
+              </FeedbackMeta>
+              <FeedbackText>{f.message}</FeedbackText>
+            </FeedbackItem>
+          ))}
+        </FeedbackList>
+      )}
+    </Section>
+  );
+}
+
 /** Users, invites and reset links, without a page title — the Admin section
  *  of Ajustes. */
 export function AdminSections() {
@@ -366,6 +454,7 @@ export function AdminSections() {
   return (
     <Stack>
       {meta.demo_mode && <Muted>{t("admin.demoDisabled")}</Muted>}
+      <FeedbackSection disabled={meta.demo_mode} />
       <InvitesSection disabled={meta.demo_mode} />
       <UsersSection disabled={meta.demo_mode} />
       <ResetLinksSection disabled={meta.demo_mode} />
@@ -380,6 +469,7 @@ export function Admin() {
     <Stack>
       <PageTitle>{t("admin.title")}</PageTitle>
       {meta.demo_mode && <Muted>{t("admin.demoDisabled")}</Muted>}
+      <FeedbackSection disabled={meta.demo_mode} />
       <InvitesSection disabled={meta.demo_mode} />
       <UsersSection disabled={meta.demo_mode} />
       <ResetLinksSection disabled={meta.demo_mode} />

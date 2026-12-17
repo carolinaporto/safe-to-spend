@@ -9,6 +9,7 @@ import charts from "./ns/charts";
 import common from "./ns/common";
 import dashboard from "./ns/dashboard";
 import errors from "./ns/errors";
+import feedback from "./ns/feedback";
 import home from "./ns/home";
 import importer from "./ns/importer";
 import income from "./ns/income";
@@ -33,6 +34,7 @@ export const namespaces = {
   common,
   dashboard,
   errors,
+  feedback,
   home,
   importer,
   income,

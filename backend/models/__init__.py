@@ -7,6 +7,7 @@ from backend.models.budget import Budget
 from backend.models.budget_month import BudgetMonth
 from backend.models.category import Category
 from backend.models.expense_share import ExpenseShare
+from backend.models.feedback import Feedback
 from backend.models.fx_rate import FxRate
 from backend.models.import_batch import ImportBatch
 from backend.models.login_attempt import LoginAttempt
@@ -43,6 +44,7 @@ __all__ = [
     "BudgetMonth",
     "Category",
     "ExpenseShare",
+    "Feedback",
     "FxRate",
     "ImportBatch",
     "Invite",

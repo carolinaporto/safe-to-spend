@@ -28,7 +28,7 @@ export default defineNs({
       },
       import: {
         title: "Import statements",
-        body: "Upload the CSV or OFX your bank exports. Repeated merchants are grouped, so you pick a category once for each place.",
+        body: "Upload the CSV or OFX your bank exports: Nubank, Inter, Itaú, OFX from almost any bank, or a plain CSV. Repeated merchants are grouped, so you pick a category once for each place.",
       },
       review: {
         title: "To review",
@@ -41,6 +41,10 @@ export default defineNs({
       settings: {
         title: "Settings",
         body: "Your plan, accounts and cards (type each one's balance today here), categories, merchant rules, people who split costs with you, appearance and language.",
+      },
+      feedback: {
+        title: "Feedback",
+        body: "Something broke, something's confusing, or your bank isn't supported? Tap here and write. It goes straight to the person who builds the app, along with the page you were on, so it gets fixed as you use it.",
       },
       rules: {
         title: "What it does on its own",
@@ -84,7 +88,7 @@ export default defineNs({
       },
       import: {
         title: "Importar extrato",
-        body: "Suba o CSV ou OFX que o banco exporta. Os estabelecimentos repetidos vêm agrupados, então você escolhe a categoria uma vez por lugar.",
+        body: "Suba o CSV ou OFX que o banco exporta: Nubank, Inter, Itaú, OFX de quase qualquer banco ou um CSV simples. Os estabelecimentos repetidos vêm agrupados, então você escolhe a categoria uma vez por lugar.",
       },
       review: {
         title: "Para revisar",
@@ -97,6 +101,10 @@ export default defineNs({
       settings: {
         title: "Ajustes",
         body: "Seu plano, contas e cartões (é aqui que você digita o saldo de hoje de cada um), categorias, regras de estabelecimento, pessoas que dividem gastos com você, aparência e idioma.",
+      },
+      feedback: {
+        title: "Feedback",
+        body: "Algo quebrou, ficou confuso, ou seu banco não é lido? Toque aqui e escreva. Chega direto pra quem faz o app, junto com a página em que você estava, e ele vai sendo ajustado conforme vocês usam.",
       },
       rules: {
         title: "O que ele faz sozinho",

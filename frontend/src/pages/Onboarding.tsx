@@ -130,6 +130,21 @@ const StepItem = styled.li<{ $state: "done" | "current" | "todo" }>`
     $state === "current" ? theme.fontWeight.bold : theme.fontWeight.medium};
 `;
 
+const Banks = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.space.xs};
+  padding: ${({ theme }) => theme.space.md};
+  border: 1px solid ${({ theme }) => theme.color.borderSoft};
+  border-radius: ${({ theme }) => theme.radius.md};
+  font-size: ${({ theme }) => theme.fontSize.sm};
+  color: ${({ theme }) => theme.color.textMuted};
+
+  b {
+    color: ${({ theme }) => theme.color.text};
+  }
+`;
+
 const Heading = styled.h2`
   font-size: ${({ theme }) => theme.fontSize.xl};
   font-weight: ${({ theme }) => theme.fontWeight.black};
@@ -276,6 +291,11 @@ export function Onboarding() {
                 ? t("onboarding.donePot")
                 : t("onboarding.doneMonthly")}
             </Muted>
+            <Banks>
+              <b>{t("onboarding.banksHeading")}</b>
+              <span>{t("importer.banks")}</span>
+              <span>{t("importer.otherBank")}</span>
+            </Banks>
             <Muted>{t("onboarding.tourOffer")}</Muted>
             <Nav>
               <GhostButton type="button" onClick={() => navigate("/")}>
