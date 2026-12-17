@@ -21,6 +21,9 @@ class ParsedRow:
     description: str = ""
     external_id: str | None = None
     tags: list[str] = field(default_factory=list)
+    # The bank's own label for the purchase ("Groceries", "Food & Drink"),
+    # when the export has one. Only a hint for categorising.
+    bank_category: str = ""
 
     def dedupe_key(self) -> str:
         """Hash of (date, amount, merchant, currency) — the spec's dedupe tuple
@@ -87,6 +90,7 @@ def signed_to_row(
     outflow_is_negative: bool = True,
     description: str = "",
     external_id: str | None = None,
+    bank_category: str = "",
 ) -> ParsedRow:
     """Build a ParsedRow from a signed amount, normalising to positive."""
     is_out = (signed_amount < 0) == outflow_is_negative
@@ -98,6 +102,7 @@ def signed_to_row(
         merchant_raw=merchant_raw.strip(),
         description=description.strip(),
         external_id=external_id or None,
+        bank_category=(bank_category or "").strip(),
     )
 
 

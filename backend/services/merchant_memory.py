@@ -72,3 +72,83 @@ def learned_categories(db: Session) -> dict[str, Learned]:
         if n / by_category.total() >= _MIN_SHARE:
             learned[key] = Learned(category_id, clean.get((key, category_id)))
     return learned
+
+
+# ------------------------------------------------------------ bank categories
+
+# What the bank calls a purchase -> names the user's own categories tend to
+# have (the English and pt-BR starter sets, and common variants), best first.
+# Keys and names are compared through ``merchant_key`` (lower, no accents,
+# no punctuation).
+_BANK_SYNONYMS: dict[str, list[str]] = {
+    # Chase card export
+    "groceries": ["groceries", "grocery", "mercado", "supermercado"],
+    "food drink": ["eating out", "restaurants", "restaurantes", "food",
+                   "dining", "alimentacao"],
+    "gas": ["gas", "fuel", "transport", "transporte", "combustivel"],
+    "automotive": ["car", "carro", "transport", "transporte"],
+    "travel": ["travel", "viagens", "viagem"],
+    "shopping": ["shopping", "compras"],
+    "entertainment": ["fun", "entertainment", "lazer"],
+    "health wellness": ["health", "saude"],
+    "bills utilities": ["utilities", "contas da casa", "bills", "contas"],
+    "fees adjustments": ["bank fees", "fees", "tarifas bancarias", "tarifas"],
+    "gifts donations": ["gifts", "presentes", "donations", "doacoes"],
+    "home": ["home", "casa"],
+    "personal": ["personal", "pessoal"],
+    "education": ["education", "educacao"],
+    # Brazilian exports with a category column
+    "supermercado": ["mercado", "supermercado", "groceries"],
+    "mercado": ["mercado", "supermercado", "groceries"],
+    "alimentacao": ["restaurantes", "alimentacao", "eating out", "restaurants"],
+    "restaurante": ["restaurantes", "eating out", "restaurants"],
+    "restaurantes": ["restaurantes", "eating out", "restaurants"],
+    "transporte": ["transporte", "transport"],
+    "saude": ["saude", "health"],
+    "lazer": ["lazer", "fun", "entertainment"],
+    "viagem": ["viagens", "viagem", "travel"],
+    "educacao": ["educacao", "education"],
+    "vestuario": ["compras", "roupas", "shopping", "clothes"],
+    "casa": ["casa", "contas da casa", "home"],
+    "servicos": ["assinaturas", "subscriptions"],
+    "assinaturas": ["assinaturas", "subscriptions"],
+}
+
+
+def bank_category_guesser(
+    categories: dict[int, str],
+    known_pairs: list[tuple[str, str, int]],
+):
+    """Build ``guess(bank_category) -> category_id | None``.
+
+    ``known_pairs`` are (bank label, merchant key, user category) from rows of
+    the same file whose category is already known (rule or history): the
+    user's own habit for a bank label wins over the name synonyms. A habit is
+    counted in distinct merchants, so one café visited daily doesn't decide
+    what every "Food & Drink" place is.
+    """
+    by_name: dict[str, int] = {}
+    for cid, name in categories.items():
+        by_name.setdefault(merchant_key(name), cid)
+
+    seen: dict[str, Counter[int]] = defaultdict(Counter)
+    for label, merchant, cid in set(known_pairs):
+        key = merchant_key(label)
+        if key and merchant:
+            seen[key][cid] += 1
+
+    def guess(label: str) -> int | None:
+        key = merchant_key(label)
+        if not key:
+            return None
+        habit = seen.get(key)
+        if habit:
+            cid, n = habit.most_common(1)[0]
+            if n >= 2 and n / habit.total() >= _MIN_SHARE:
+                return cid
+        for name in [key, *_BANK_SYNONYMS.get(key, [])]:
+            if name in by_name:
+                return by_name[name]
+        return None
+
+    return guess

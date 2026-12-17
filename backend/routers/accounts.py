@@ -6,8 +6,13 @@ from backend.database import get_db
 from backend.deps import deny_in_demo, require_auth
 from backend.models.account import Account
 from backend.models.transaction import Transaction
+from backend.money import money
 from backend.schemas.account import AccountCreate, AccountOut, AccountUpdate
-from backend.services.balances import AccountBalance, account_balances
+from backend.services.balances import (
+    AccountBalance,
+    account_balance_native,
+    account_balances,
+)
 
 router = APIRouter(
     prefix="/api/accounts", tags=["accounts"], dependencies=[Depends(require_auth)]
@@ -60,8 +65,14 @@ def update_account(
     account = db.get(Account, account_id)
     if account is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "account not found")
-    for field, value in body.model_dump(exclude_unset=True).items():
+    data = body.model_dump(exclude_unset=True)
+    current = data.pop("current_balance", None)
+    for field, value in data.items():
         setattr(account, field, value)
+    if current is not None:
+        db.flush()
+        movement = account_balance_native(db, account_id) - account.opening_balance
+        account.opening_balance = money(current - movement)
     db.commit()
     return _one(db, account_id)
 

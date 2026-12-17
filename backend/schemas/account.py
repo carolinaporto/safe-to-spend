@@ -36,6 +36,9 @@ class AccountUpdate(BaseModel):
     is_active: bool | None = None
     sort_order: int | None = None
     owner_person_id: int | None = None
+    # Not stored: "the bank shows this today". The opening balance is solved
+    # so the computed balance lands on it, whatever was imported before.
+    current_balance: MoneyStr | None = None
 
 
 class AccountOut(ApiModel):

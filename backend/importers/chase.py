@@ -39,6 +39,7 @@ def parse(rows: list[dict[str, str]], currency: str) -> list[ParsedRow]:
                 currency=currency,
                 merchant_raw=row.get("Description", ""),
                 description=row.get("Memo", "") or row.get("Type", ""),
+                bank_category=row.get("Category", ""),
             )
         )
     return out
