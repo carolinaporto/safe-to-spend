@@ -20,6 +20,11 @@ from backend.models.enums import (
 )
 from backend.models.import_batch import ImportBatch
 from backend.models.transaction import Transaction
+from backend.services.card_payments import (
+    card_name_keys,
+    is_card_payment,
+    pair_card_payments,
+)
 from backend.services.fx import convert_to_base
 from backend.services.merchant_memory import (
     bank_category_guesser,
@@ -35,6 +40,8 @@ from backend.services.merchant_rules import (
 NEW = "new"
 DUPLICATE = "duplicate"
 UNCATEGORIZED = "uncategorized"
+# Paying a card's bill: imported as a transfer leg, never spending/income.
+CARD_PAYMENT = "card_payment"
 
 
 @dataclass
@@ -76,6 +83,7 @@ class Preview:
             "new": counts[NEW],
             "duplicate": counts[DUPLICATE],
             "uncategorized": counts[UNCATEGORIZED],
+            "card_payment": counts[CARD_PAYMENT],
         }
 
 
@@ -102,8 +110,7 @@ def _existing_keys(
         )
     ).all()
     keys = {
-        content_key(r.date, r.amount, r.merchant_raw or "", r.currency)
-        for r in rows
+        content_key(r.date, r.amount, r.merchant_raw or "", r.currency) for r in rows
     }
     externals = {r.external_id for r in rows if r.external_id}
     return keys, externals
@@ -119,6 +126,7 @@ def build_preview(
     parser, parsed = parse_csv(content, account.currency.value, parser_name)
     rules = load_rules(db)
     learned = learned_categories(db)
+    cards = card_name_keys(db)
     all_categories = list(db.execute(select(Category)).scalars())
     categories = {c.id: c.name for c in all_categories}
     existing_keys, existing_externals = _existing_keys(db, account.id, parsed)
@@ -149,8 +157,14 @@ def build_preview(
         conversion = convert_to_base(db, row.amount, row.currency, row.date)
         fx_stale = conversion.stale
 
+        card_payment = is_card_payment(account, row.direction, row.merchant_raw, cards)
+        if card_payment:
+            category_id, merchant_clean, source = None, merchant_clean, None
+
         if is_dup:
             status = DUPLICATE
+        elif card_payment:
+            status = CARD_PAYMENT
         elif category_id is None:
             status = UNCATEGORIZED
         else:
@@ -201,6 +215,7 @@ def _fill_from_bank_labels(preview: Preview, categories: list[Category]) -> None
     for r in preview.rows:
         if (
             r.category_id is not None
+            or r.status in (CARD_PAYMENT, DUPLICATE)
             or not r.bank_category
             or r.direction != TransactionDirection.out.value
         ):
@@ -247,6 +262,7 @@ def commit_import(
     imported = 0
     duplicates = 0
     rule_hits: Counter[int] = Counter()
+    payment_legs: list[Transaction] = []
 
     # A category picked for one row also fills the file's other rows of the
     # same merchant that have none, so a repeated merchant is chosen once.
@@ -263,31 +279,40 @@ def commit_import(
         if row.key in skip:
             continue
 
-        if row.key in overrides:
-            category_id = overrides[row.key]
-        else:
-            category_id = row.category_id or picked.get(row.merchant_key)
-        needs_review = row.fx_stale or category_id is None
         direction = TransactionDirection(row.direction)
-        db.add(
-            Transaction(
-                date=row.date,
-                account_id=account.id,
-                direction=direction,
-                kind=_KIND_BY_DIRECTION[direction],
-                amount=row.amount,
-                currency=row.currency,
-                fx_rate_to_usd=row.fx_rate,
-                amount_usd=row.amount_usd,
-                category_id=category_id,
-                merchant_raw=row.merchant_raw,
-                merchant_clean=row.merchant_clean,
-                source=TransactionSource.csv,
-                external_id=row.external_id,
-                import_batch_id=batch.id,
-                needs_review=needs_review,
-            )
+        # Picking a category for a row taken for a bill payment says it isn't.
+        is_payment = row.status == CARD_PAYMENT and overrides.get(row.key) is None
+        if is_payment:
+            category_id = None
+            needs_review = row.fx_stale
+            kind = TransactionKind.transfer
+        else:
+            if row.key in overrides:
+                category_id = overrides[row.key]
+            else:
+                category_id = row.category_id or picked.get(row.merchant_key)
+            needs_review = row.fx_stale or category_id is None
+            kind = _KIND_BY_DIRECTION[direction]
+        txn = Transaction(
+            date=row.date,
+            account_id=account.id,
+            direction=direction,
+            kind=kind,
+            amount=row.amount,
+            currency=row.currency,
+            fx_rate_to_usd=row.fx_rate,
+            amount_usd=row.amount_usd,
+            category_id=category_id,
+            merchant_raw=row.merchant_raw,
+            merchant_clean=row.merchant_clean,
+            source=TransactionSource.csv,
+            external_id=row.external_id,
+            import_batch_id=batch.id,
+            needs_review=needs_review,
         )
+        db.add(txn)
+        if is_payment:
+            payment_legs.append(txn)
         imported += 1
         if row.rule_id is not None:
             rule_hits[row.rule_id] += 1
@@ -295,6 +320,8 @@ def commit_import(
     batch.imported_count = imported
     batch.duplicate_count = duplicates
     bump_hit_counts(db, rule_hits)
+    db.flush()
+    pair_card_payments(db, payment_legs)
     db.commit()
     db.refresh(batch)
     return batch

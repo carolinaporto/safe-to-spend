@@ -108,3 +108,24 @@ export async function apiForm<T>(path: string, form: FormData): Promise<T> {
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
+
+/** GET a file with the session token and hand it to the browser as a
+ *  download (an <a href> can't carry the Authorization header). */
+export async function apiDownload(path: string, fallbackName: string): Promise<void> {
+  const headers = new Headers();
+  const token = getToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const res = await fetch(`${BASE_URL}${path}`, { headers });
+  dropSessionIfRejected(res, token);
+  if (!res.ok) throw new ApiError(res.status, res.statusText);
+  const disposition = res.headers.get("Content-Disposition") ?? "";
+  const name = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await res.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}

@@ -1,6 +1,7 @@
 """Full-database JSON snapshot for the weekly backup job (spec section 9)."""
 
 import datetime as dt
+import uuid
 from decimal import Decimal
 from typing import Any
 
@@ -15,6 +16,8 @@ def _serialize(value: Any) -> Any:
         return format(value, "f")
     if isinstance(value, dt.date | dt.datetime):
         return value.isoformat()
+    if isinstance(value, uuid.UUID):  # transfer legs' group id
+        return str(value)
     return value
 
 

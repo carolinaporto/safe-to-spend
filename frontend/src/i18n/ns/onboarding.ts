@@ -27,7 +27,9 @@ export default defineNs({
       "Home shows what you can spend per day and per week until your end date, and whether you're on track.",
     doneMonthly:
       "Home shows what's left to spend this month, what you've spent so far and your daily pace. Record your savings there each month.",
-    goHome: "Go to Home",
+    tourOffer: "Want a quick look around? Eight short steps show what each page does and what the app works out on its own.",
+    startTour: "Show me around",
+    skipTour: "Skip, go to Home",
     back: "Back",
     continue: "Continue",
     saveContinue: "Save and continue",
@@ -58,7 +60,9 @@ export default defineNs({
       "O Início mostra quanto dá para gastar por dia e por semana até a data final, e se você está no ritmo.",
     doneMonthly:
       "O Início mostra o que sobra para gastar no mês, quanto já foi e seu ritmo por dia. Registre a poupança lá todo mês.",
-    goHome: "Ir para o Início",
+    tourOffer: "Quer uma volta rápida? Oito passos curtos mostram o que tem em cada página e o que o sistema faz sozinho.",
+    startTour: "Me mostra",
+    skipTour: "Pular, ir para o Início",
     back: "Voltar",
     continue: "Continuar",
     saveContinue: "Salvar e continuar",

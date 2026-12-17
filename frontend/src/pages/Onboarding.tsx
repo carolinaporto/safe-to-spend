@@ -20,6 +20,7 @@ import {
   Muted,
   Stack,
 } from "../components/ui";
+import { queueTour } from "../components/Tour";
 import { useT } from "../i18n";
 import { AccountsSection } from "./Settings";
 import { errorText } from "../i18n/errors";
@@ -275,10 +276,19 @@ export function Onboarding() {
                 ? t("onboarding.donePot")
                 : t("onboarding.doneMonthly")}
             </Muted>
+            <Muted>{t("onboarding.tourOffer")}</Muted>
             <Nav>
-              <span />
-              <Primary type="button" onClick={() => navigate("/")}>
-                {t("onboarding.goHome")}
+              <GhostButton type="button" onClick={() => navigate("/")}>
+                {t("onboarding.skipTour")}
+              </GhostButton>
+              <Primary
+                type="button"
+                onClick={() => {
+                  queueTour();
+                  navigate("/");
+                }}
+              >
+                {t("onboarding.startTour")}
               </Primary>
             </Nav>
           </Stack>

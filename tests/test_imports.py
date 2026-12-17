@@ -189,6 +189,7 @@ def test_preview_classifies_rows_and_applies_rules(
         "new": 1,
         "duplicate": 0,
         "uncategorized": 2,
+        "card_payment": 0,
     }
     tj = body["rows"][0]
     assert tj["category_name"] == "Groceries"
@@ -522,3 +523,135 @@ def test_commit_keeps_bank_guesses(
     _upload(api_client, "/api/imports/commit", chase, BANK_CSV)
     market = db.query(Transaction).filter_by(merchant_raw="NEW CORNER MARKET").one()
     assert (market.category_id, market.needs_review) == (mercado.id, False)
+
+
+# ----------------------------------------------------------- card payments
+
+from backend.models.transfer import Transfer  # noqa: E402
+from backend.services.card_payments import is_card_payment  # noqa: E402
+
+CHECKING_CSV = (
+    b"Details,Posting Date,Description,Amount,Type,Balance,Check or Slip #\n"
+    b"DEBIT,12/03/2026,AMEX EPAYMENT ACH PMT W1234,-500.00,ACH_DEBIT,,\n"
+    b"DEBIT,12/04/2026,ZELLE PAYMENT TO JOHN 123,-40.00,QUICKPAY,,\n"
+    b"DEBIT,12/05/2026,WHOLE FOODS MARKET,-30.00,DEBIT_CARD,,\n"
+)
+CARD_CSV = (
+    b"Date,Description,Card Member,Account #,Amount\n"
+    b"12/05/2026,AUTOPAY PAYMENT - THANK YOU,JANE DOE,-12345,-500.00\n"
+    b"12/06/2026,UNIQLO USA,JANE DOE,-12345,84.20\n"
+    b"12/07/2026,UNIQLO USA REFUND,JANE DOE,-12345,-20.00\n"
+)
+
+
+@pytest.fixture
+def amex(db: Session) -> Account:
+    a = Account(
+        name="Amex", institution="American Express", kind=AccountKind.credit_card,
+        currency=Currency.USD, opening_balance=Decimal("0.00"),
+        opening_date=dt.date(2026, 1, 1),
+    )
+    db.add(a)
+    db.flush()
+    return a
+
+
+@pytest.mark.parametrize(
+    ("kind", "direction", "text", "expected"),
+    [
+        (AccountKind.checking, "out", "AMEX EPAYMENT ACH PMT", True),
+        (AccountKind.checking, "out", "Payment to Chase card ending in 1234", True),
+        (AccountKind.checking, "out", "CHASE CREDIT CRD AUTOPAY", True),
+        (AccountKind.checking, "out", "Pagamento de fatura", True),
+        (AccountKind.checking, "out", "NU PAGAMENTOS PAGTO FATURA", True),
+        (AccountKind.checking, "out", "ZELLE PAYMENT TO JOHN", False),
+        (AccountKind.checking, "out", "PAG*JoseDaSilva", False),
+        (AccountKind.checking, "out", "WHOLE FOODS MARKET", False),
+        (AccountKind.checking, "in", "AMEX EPAYMENT", False),
+        (AccountKind.credit_card, "in", "AUTOPAY PAYMENT - THANK YOU", True),
+        (AccountKind.credit_card, "in", "Pagamento recebido", True),
+        (AccountKind.credit_card, "in", "PAYMENT REFUND", False),
+        (AccountKind.credit_card, "in", "UNIQLO USA", False),
+        (AccountKind.credit_card, "out", "AUTOPAY PAYMENT", False),
+    ],
+)
+def test_card_payment_detection(kind, direction, text, expected) -> None:
+    account = Account(name="x", institution="", kind=kind)
+    assert is_card_payment(
+        account, TransactionDirection(direction), text, set()
+    ) is expected
+
+
+def test_card_payment_matches_the_users_own_card_name() -> None:
+    checking = Account(name="Chase", institution="Chase", kind=AccountKind.checking)
+    assert is_card_payment(
+        checking, TransactionDirection.out, "MACYS ONLINE PAYMENT", {"macy s", "macys"}
+    )
+
+
+def test_card_payments_import_as_one_transfer(
+    api_client: TestClient, auth_headers: dict, chase: Account, amex: Account,
+    db: Session,
+) -> None:
+    api_client.headers.update(auth_headers)
+    preview = _upload(api_client, "/api/imports/preview", chase, CHECKING_CSV).json()
+    assert preview["summary"]["card_payment"] == 1
+    payment_row = next(r for r in preview["rows"] if r["merchant_raw"].startswith("AMEX"))
+    assert payment_row["status"] == "card_payment"
+    assert payment_row["category_id"] is None
+
+    _upload(api_client, "/api/imports/commit", chase, CHECKING_CSV)
+    out_leg = db.query(Transaction).filter(Transaction.merchant_raw.like("AMEX%")).one()
+    assert out_leg.kind == TransactionKind.transfer
+    assert out_leg.needs_review is False
+    assert out_leg.transfer_group_id is None  # the card side isn't in yet
+
+    _upload(api_client, "/api/imports/commit", amex, CARD_CSV)
+    in_leg = db.query(Transaction).filter(Transaction.merchant_raw.like("AUTOPAY%")).one()
+    db.refresh(out_leg)
+    assert in_leg.kind == TransactionKind.transfer
+    assert in_leg.transfer_group_id == out_leg.transfer_group_id is not None
+    transfer = db.query(Transfer).one()
+    assert (transfer.from_account_id, transfer.to_account_id) == (chase.id, amex.id)
+    assert transfer.fx_cost_usd == 0
+
+    refund = db.query(Transaction).filter(Transaction.merchant_raw.like("%REFUND")).one()
+    assert refund.kind == TransactionKind.income
+
+    # balances still move: checking -500 -40 -30; the card +500 +20 -84.20
+    balances = {a["name"]: a["balance"] for a in api_client.get("/api/accounts").json()}
+    assert balances["Chase"] == "-570.00"
+    assert balances["Amex"] == "435.80"
+
+
+def test_choosing_a_category_unmarks_a_payment(
+    api_client: TestClient, auth_headers: dict, chase: Account, db: Session
+) -> None:
+    import json
+
+    other = Category(name="Bills", nature=CategoryNature.fixed)
+    db.add(other)
+    db.flush()
+    api_client.headers.update(auth_headers)
+    preview = _upload(api_client, "/api/imports/preview", chase, CHECKING_CSV).json()
+    key = next(r["key"] for r in preview["rows"] if r["status"] == "card_payment")
+    _upload(api_client, "/api/imports/commit", chase, CHECKING_CSV,
+            overrides=json.dumps({key: other.id}))
+    leg = db.query(Transaction).filter(Transaction.merchant_raw.like("AMEX%")).one()
+    assert (leg.kind, leg.category_id) == (TransactionKind.expense, other.id)
+
+
+def test_a_lone_payment_leg_can_be_turned_back_into_an_expense(
+    api_client: TestClient, auth_headers: dict, chase: Account, db: Session
+) -> None:
+    api_client.headers.update(auth_headers)
+    _upload(api_client, "/api/imports/commit", chase, CHECKING_CSV)
+    leg = db.query(Transaction).filter(Transaction.merchant_raw.like("AMEX%")).one()
+    # editing other fields keeps it a transfer
+    kept = api_client.patch(f"/api/transactions/{leg.id}",
+                            json={"kind": "transfer", "direction": "out",
+                                  "notes": "checked"})
+    assert kept.status_code == 200 and kept.json()["kind"] == "transfer"
+    resp = api_client.patch(f"/api/transactions/{leg.id}", json={"kind": "expense"})
+    assert resp.status_code == 200
+    assert (resp.json()["kind"], resp.json()["direction"]) == ("expense", "out")

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import styled from "styled-components";
 
 import { useAuth } from "../auth/AuthContext";
@@ -8,6 +9,7 @@ import { useToast } from "../components/Toast";
 import {
   Button,
   Card,
+  DangerButton,
   ErrorText,
   Field,
   FieldLabel,
@@ -26,7 +28,10 @@ import {
   useChangePassword,
   useLogoutEverywhere,
   useMe,
+  useResetData,
 } from "../lib/access";
+import { apiDownload } from "../lib/api";
+import { ONBOARDING_PATH } from "../app/PlanGate";
 import { useMeta } from "../lib/meta";
 
 const Section = styled(Card)`
@@ -228,6 +233,103 @@ function SessionsSection({ disabled }: { disabled: boolean }) {
   );
 }
 
+const CheckLabel = styled.label`
+  display: flex;
+  gap: ${({ theme }) => theme.space.sm};
+  align-items: flex-start;
+  cursor: pointer;
+`;
+
+/** Delete all of my data and go through the setup again. Needs the password
+ *  and a typed confirmation word; offers a backup download first. */
+function StartOverSection({ disabled }: { disabled: boolean }) {
+  const reset = useResetData();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const t = useT();
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [keep, setKeep] = useState(true);
+  const [error, setError] = useState<UiError>(null);
+  const word = t("account.confirmWord");
+  const ready = !disabled && password !== "" && confirm.trim().toUpperCase() === word;
+
+  async function backup() {
+    try {
+      await apiDownload("/api/backup", "safe-to-spend-backup.json");
+    } catch {
+      toast.error(t("account.backupFailed"));
+    }
+  }
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!ready) return;
+    setError(null);
+    try {
+      await reset.mutateAsync({ current_password: password, keep_categories: keep });
+      toast.success(t("account.startedOver"));
+      navigate(ONBOARDING_PATH, { replace: true });
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  return (
+    <Section>
+      <SubTitle>{t("account.startOver")}</SubTitle>
+      <Muted>{t("account.startOverHint")}</Muted>
+      <Actions>
+        <GhostButton type="button" onClick={backup} disabled={disabled}>
+          {t("account.downloadBackup")}
+        </GhostButton>
+      </Actions>
+      <PasswordForm onSubmit={onSubmit}>
+        <CheckLabel>
+          <input
+            type="checkbox"
+            checked={keep}
+            onChange={(e) => setKeep(e.target.checked)}
+            disabled={disabled}
+          />
+          <span>{t("account.keepCategories")}</span>
+        </CheckLabel>
+        <Field>
+          <FieldLabel htmlFor="start-over-password">
+            {t("account.currentPassword")}
+          </FieldLabel>
+          <Input
+            id="start-over-password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            disabled={disabled}
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="start-over-confirm">
+            {t("account.typeToConfirm", { word })}
+          </FieldLabel>
+          <Input
+            id="start-over-confirm"
+            autoComplete="off"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            disabled={disabled}
+          />
+        </Field>
+        {error != null && <ErrorText>{errorText(error)}</ErrorText>}
+        <Actions>
+          <DangerButton type="submit" disabled={!ready || reset.isPending}>
+            {t("account.startOverButton")}
+          </DangerButton>
+        </Actions>
+      </PasswordForm>
+    </Section>
+  );
+}
+
 /** Everything in "Meu acesso" (profile, password, devices), without a page
  *  title — used as a section of Ajustes. */
 export function AccessSections() {
@@ -239,6 +341,7 @@ export function AccessSections() {
       <ProfileSection />
       <PasswordSection disabled={meta.demo_mode} />
       <SessionsSection disabled={meta.demo_mode} />
+      <StartOverSection disabled={meta.demo_mode} />
     </Stack>
   );
 }

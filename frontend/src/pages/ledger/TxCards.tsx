@@ -125,7 +125,7 @@ export function TxCards({
         const category = tx.category_id
           ? categoriesById.get(tx.category_id)
           : undefined;
-        const isTransfer = tx.kind === "transfer";
+        const isTransfer = tx.kind === "transfer" && !!tx.transfer_group_id;
         const editable = !readOnly && !isTransfer;
         return (
           <Item key={tx.id}>
