@@ -270,6 +270,10 @@ export interface PreviewRow {
   fx_stale: boolean;
   status: ImportRowStatus;
   external_id: string | null;
+  /** Normalised merchant, shared by rows of the same merchant. */
+  merchant_key: string;
+  /** "rule", "learned" (from the user's history) or null. */
+  category_source: "rule" | "learned" | null;
 }
 
 export interface ImportPreview {

@@ -7,6 +7,7 @@ Currency conversion happens here, at write time, and is persisted on the row
 import datetime as dt
 
 from fastapi import HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.models.account import Account
@@ -28,6 +29,7 @@ from backend.schemas.transaction import (
     TransactionUpdate,
 )
 from backend.services.fx import convert_to_base
+from backend.services.merchant_memory import merchant_key
 
 _DIRECTION_BY_KIND = {
     TransactionKind.expense: TransactionDirection.out,
@@ -233,6 +235,12 @@ def update_transaction(
     if {"amount", "account_id", "date"} & data.keys():
         _apply_conversion(db, txn, account.currency.value, txn.date)
 
+    # Giving a category is the review: the row leaves the queue unless its
+    # rate is still a stale fallback.
+    picked = data.get("category_id") is not None
+    if picked and txn.needs_review:
+        txn.needs_review = rate_is_stale(db, txn)
+
     # An explicit needs_review in the request always wins.
     if "needs_review" in data:
         txn.needs_review = data["needs_review"]
@@ -243,6 +251,40 @@ def update_transaction(
         _set_shares(db, txn, body.shares)
         txn.is_shared = bool(body.shares)
 
+    if picked:
+        fill_twins(db, txn)
+
     db.commit()
     db.refresh(txn)
     return txn
+
+
+def rate_is_stale(db: Session, txn: Transaction) -> bool:
+    return convert_to_base(db, txn.amount, txn.currency, txn.date).stale
+
+
+def fill_twins(db: Session, txn: Transaction) -> int:
+    """Give txn's category to the rows of the same merchant that are still
+    waiting for one in the review queue. Returns how many were filled."""
+    key = merchant_key(txn.merchant_raw)
+    if not key or txn.category_id is None:
+        return 0
+    candidates = db.execute(
+        select(Transaction).where(
+            Transaction.needs_review.is_(True),
+            Transaction.category_id.is_(None),
+            Transaction.merchant_raw.is_not(None),
+            Transaction.kind == txn.kind,
+            Transaction.id != txn.id,
+        )
+    ).scalars()
+    filled = 0
+    for twin in candidates:
+        if merchant_key(twin.merchant_raw) != key:
+            continue
+        twin.category_id = txn.category_id
+        if txn.merchant_clean and not twin.merchant_clean:
+            twin.merchant_clean = txn.merchant_clean
+        twin.needs_review = rate_is_stale(db, twin)
+        filled += 1
+    return filled

@@ -292,3 +292,155 @@ def test_review_queue_lists_needs_review(
     # every row was uncategorized -> all flagged
     assert body["total"] == 3
     assert all(item["source"] == "csv" for item in body["items"])
+
+
+# ------------------------------------------------------- learning from history
+
+from backend.models.enums import TransactionDirection, TransactionKind  # noqa: E402
+from backend.services.merchant_memory import merchant_key  # noqa: E402
+
+REPEAT_CSV = (
+    b"Transaction Date,Post Date,Description,Category,Type,Amount,Memo\n"
+    b"10/01/2026,10/02/2026,UBER *TRIP 8F2K,Travel,Sale,-12.00,\n"
+    b"10/03/2026,10/04/2026,UBER *TRIP 99XQ,Travel,Sale,-9.00,\n"
+    b"10/05/2026,10/06/2026,PADARIA DO ZE,Food,Sale,-5.00,\n"
+    b"10/06/2026,10/07/2026,PADARIA DO ZE,Food,Sale,-7.00,\n"
+)
+
+
+def _past(db: Session, account: Account, raw: str, category_id: int | None,
+          *, needs_review: bool = False, day: int = 1) -> Transaction:
+    txn = Transaction(
+        date=dt.date(2026, 9, day),
+        account_id=account.id,
+        direction=TransactionDirection.out,
+        kind=TransactionKind.expense,
+        amount=Decimal("10.00"),
+        currency="USD",
+        fx_rate_to_usd=Decimal("1"),
+        amount_usd=Decimal("10.00"),
+        category_id=category_id,
+        merchant_raw=raw,
+        needs_review=needs_review,
+    )
+    db.add(txn)
+    db.flush()
+    return txn
+
+
+def test_merchant_key_drops_ids_and_accents() -> None:
+    assert merchant_key("UBER *TRIP 8F2K") == "uber trip"
+    assert merchant_key("Uber  Trip-99XQ") == "uber trip"
+    assert merchant_key("PÃO DE AÇÚCAR 12/03") == "pao de acucar"
+    assert merchant_key("12345") == ""
+
+
+def test_preview_learns_category_from_history(
+    api_client: TestClient, auth_headers: dict, chase: Account, db: Session
+) -> None:
+    rides = Category(name="Transporte", nature=CategoryNature.essential)
+    db.add(rides)
+    db.flush()
+    _past(db, chase, "UBER *TRIP 1A2B", rides.id)
+
+    api_client.headers.update(auth_headers)
+    body = _upload(api_client, "/api/imports/preview", chase, REPEAT_CSV).json()
+    uber = [r for r in body["rows"] if r["merchant_raw"].startswith("UBER")]
+    assert all(r["category_id"] == rides.id for r in uber)
+    assert all(r["category_source"] == "learned" for r in uber)
+    assert all(r["status"] == "new" for r in uber)
+    assert body["summary"]["uncategorized"] == 2  # the padaria rows
+
+
+def test_history_that_disagrees_is_not_learned(
+    api_client: TestClient, auth_headers: dict, chase: Account, db: Session
+) -> None:
+    a = Category(name="A", nature=CategoryNature.essential)
+    b = Category(name="B", nature=CategoryNature.discretionary)
+    db.add_all([a, b])
+    db.flush()
+    _past(db, chase, "UBER *TRIP 1", a.id, day=1)
+    _past(db, chase, "UBER *TRIP 2", b.id, day=2)
+    # unconfirmed rows don't teach anything
+    _past(db, chase, "PADARIA DO ZE", a.id, needs_review=True, day=3)
+
+    api_client.headers.update(auth_headers)
+    body = _upload(api_client, "/api/imports/preview", chase, REPEAT_CSV).json()
+    assert body["summary"]["uncategorized"] == 4
+
+
+def test_rule_wins_over_history(
+    api_client: TestClient, auth_headers: dict, chase: Account, db: Session
+) -> None:
+    a = Category(name="A", nature=CategoryNature.essential)
+    b = Category(name="B", nature=CategoryNature.discretionary)
+    db.add_all([a, b])
+    db.flush()
+    _past(db, chase, "UBER *TRIP 1", a.id)
+    db.add(MerchantRule(pattern="UBER", match_type=MerchantMatchType.contains,
+                        category_id=b.id))
+    db.flush()
+
+    api_client.headers.update(auth_headers)
+    body = _upload(api_client, "/api/imports/preview", chase, REPEAT_CSV).json()
+    uber = [r for r in body["rows"] if r["merchant_raw"].startswith("UBER")]
+    assert {r["category_id"] for r in uber} == {b.id}
+    assert {r["category_source"] for r in uber} == {"rule"}
+
+
+def test_commit_spreads_one_choice_to_the_same_merchant(
+    api_client: TestClient, auth_headers: dict, chase: Account, db: Session
+) -> None:
+    import json
+
+    bakery = Category(name="Padaria", nature=CategoryNature.discretionary)
+    db.add(bakery)
+    db.flush()
+    api_client.headers.update(auth_headers)
+    preview = _upload(api_client, "/api/imports/preview", chase, REPEAT_CSV).json()
+    first = next(r for r in preview["rows"] if r["merchant_raw"] == "PADARIA DO ZE")
+
+    _upload(api_client, "/api/imports/commit", chase, REPEAT_CSV,
+            overrides=json.dumps({first["key"]: bakery.id}))
+    padaria = db.query(Transaction).filter_by(merchant_raw="PADARIA DO ZE").all()
+    assert len(padaria) == 2
+    assert all(t.category_id == bakery.id and not t.needs_review for t in padaria)
+
+
+def test_categorizing_in_review_clears_it_and_its_twins(
+    api_client: TestClient, auth_headers: dict, chase: Account, db: Session
+) -> None:
+    rides = Category(name="Transporte", nature=CategoryNature.essential)
+    other = Category(name="Outro", nature=CategoryNature.essential)
+    db.add_all([rides, other])
+    db.flush()
+    one = _past(db, chase, "UBER *TRIP 1", None, needs_review=True, day=1)
+    two = _past(db, chase, "UBER *TRIP 2", None, needs_review=True, day=2)
+    # already categorised: left alone
+    three = _past(db, chase, "UBER *TRIP 3", other.id, needs_review=True, day=3)
+    stranger = _past(db, chase, "LYFT RIDE", None, needs_review=True, day=4)
+
+    api_client.headers.update(auth_headers)
+    resp = api_client.patch(f"/api/transactions/{one.id}",
+                            json={"category_id": rides.id})
+    assert resp.status_code == 200
+    assert resp.json()["needs_review"] is False
+    db.expire_all()
+    assert (two.category_id, two.needs_review) == (rides.id, False)
+    assert (three.category_id, three.needs_review) == (other.id, True)
+    assert (stranger.category_id, stranger.needs_review) == (None, True)
+
+
+def test_bulk_categorize_clears_review(
+    api_client: TestClient, auth_headers: dict, chase: Account, db: Session
+) -> None:
+    rides = Category(name="Transporte", nature=CategoryNature.essential)
+    db.add(rides)
+    db.flush()
+    one = _past(db, chase, "UBER *TRIP 1", None, needs_review=True)
+    api_client.headers.update(auth_headers)
+    resp = api_client.post("/api/transactions/bulk-categorize",
+                           json={"transaction_ids": [one.id], "category_id": rides.id})
+    assert resp.json() == {"updated": 1}
+    db.expire_all()
+    assert (one.category_id, one.needs_review) == (rides.id, False)

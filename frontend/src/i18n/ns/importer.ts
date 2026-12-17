@@ -30,6 +30,8 @@ export default defineNs({
     },
     countNew: "{count} new",
     countUncategorized: "{count} uncategorized",
+    countLearned: "{count} filled from your history",
+    sameMerchantHint: "Picking a category for one row fills the other rows of the same merchant.",
     countDuplicate: { one: "{count} duplicate", other: "{count} duplicates" },
     col: {
       import: "Import",
@@ -73,6 +75,8 @@ export default defineNs({
     },
     countNew: "{count} novos",
     countUncategorized: "{count} sem categoria",
+    countLearned: "{count} preenchidos pelo seu histórico",
+    sameMerchantHint: "Ao escolher a categoria de um item, os outros do mesmo estabelecimento são preenchidos juntos.",
     countDuplicate: { one: "{count} duplicado", other: "{count} duplicados" },
     col: {
       import: "Importar",
