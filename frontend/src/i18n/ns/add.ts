@@ -16,7 +16,6 @@ export default defineNs({
     date: "Date",
     numberPad: "Number pad",
     deleteKey: "Delete",
-    decimalKey: "Decimal point",
     someone: "someone",
     theirCard: "{account} · {person}'s card",
     needsOwner:
@@ -48,7 +47,6 @@ export default defineNs({
     date: "Data",
     numberPad: "Teclado numérico",
     deleteKey: "Apagar",
-    decimalKey: "Vírgula decimal",
     someone: "alguém",
     theirCard: "{account} · cartão de {person}",
     needsOwner:

@@ -21,6 +21,25 @@ export function displayDecimal(value: string, locale: string): string {
   return locale === "en" ? value : value.replace(".", ",");
 }
 
+/** Bank-app entry: the amount is built from cents, so no separator is ever
+ *  typed. `digits` is everything the person keyed in ("1250"); the result is
+ *  the API's dot-decimal string ("12.50"), or "" when nothing is left.
+ *  Capped at 11 digits (999.999.999,99). */
+export function centsToAmount(digits: string): string {
+  const d = digits.replace(/\D/g, "").replace(/^0+/, "").slice(0, 11);
+  if (!d) return "";
+  const padded = d.padStart(3, "0");
+  return `${padded.slice(0, -2)}.${padded.slice(-2)}`;
+}
+
+/** Apply one number-pad key ("0"–"9", "00", "⌫") to a "12.50" amount. */
+export function pressCentsKey(current: string, key: string): string {
+  const digits = current.replace(/\D/g, "");
+  if (key === "⌫") return centsToAmount(digits.slice(0, -1));
+  if (digits.replace(/^0+/, "").length + key.length > 11) return current;
+  return centsToAmount(digits + key);
+}
+
 /** An `<Input>` for money / rate values: shows the decimal keypad and hands
  *  the form a dot-decimal value whatever was typed. Drop-in replacement for
  *  `<Input inputMode="decimal">` — works with a controlled value/onChange
