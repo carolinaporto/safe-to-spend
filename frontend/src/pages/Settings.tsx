@@ -229,12 +229,29 @@ function AppearanceSection() {
 
 const today = () => new Date().toISOString().slice(0, 10);
 
+/** A card's balance is negative while money is owed; people type the debt
+ * as a positive number. */
+function shownBalance(kind: string, balance: string): string {
+  if (kind !== "credit_card") return balance;
+  const n = -Number(balance);
+  return (Object.is(n, -0) ? 0 : n).toFixed(2);
+}
+
+function signedBalance(kind: string, typed: string): string {
+  const value = (typed.trim() || "0").replace(",", ".");
+  if (kind !== "credit_card") return value;
+  const n = -Number(value);
+  return (Object.is(n, -0) ? 0 : n).toFixed(2);
+}
+
 const blankAccount = () => ({
   name: "",
   institution: "",
   kind: "checking",
   currency: getBaseCurrency(),
   opening_balance: "0",
+  // What the bank shows today; for a card, what is owed (positive).
+  today_balance: "0",
   opening_date: today(),
   statement_day: "",
   due_day: "",
@@ -260,6 +277,7 @@ export function AccountsSection() {
       kind: a.kind,
       currency: a.currency,
       opening_balance: a.opening_balance,
+      today_balance: shownBalance(a.kind, a.balance),
       opening_date: a.opening_date.slice(0, 10),
       statement_day: a.statement_day ? String(a.statement_day) : "",
       due_day: a.due_day ? String(a.due_day) : "",
@@ -277,10 +295,11 @@ export function AccountsSection() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    const typed = signedBalance(draft.kind, draft.today_balance);
+    const original = accounts.data?.find((a) => a.id === editingId);
     const body: Record<string, unknown> = {
       name: draft.name,
       institution: draft.institution,
-      opening_balance: draft.opening_balance.trim() || "0",
       opening_date: draft.opening_date,
       statement_day: draft.statement_day ? Number(draft.statement_day) : null,
       due_day: draft.due_day ? Number(draft.due_day) : null,
@@ -289,6 +308,16 @@ export function AccountsSection() {
           ? Number(draft.owner_person_id)
           : null,
     };
+    if (editingId === null) {
+      body.opening_balance = typed;
+    } else if (
+      original &&
+      draft.today_balance !== shownBalance(original.kind, original.balance)
+    ) {
+      // The server solves the opening balance so the balance lands here,
+      // whatever was imported before or after.
+      body.current_balance = typed;
+    }
     try {
       if (editingId !== null) {
         await save.mutateAsync({ id: editingId, ...body });
@@ -437,11 +466,15 @@ export function AccountsSection() {
           </Select>
         </Field>
         <Field>
-          <FieldLabel>{t("settings.accounts.openingBalance")}</FieldLabel>
+          <FieldLabel>
+            {draft.kind === "credit_card"
+              ? t("settings.accounts.owedToday")
+              : t("settings.accounts.balanceToday")}
+          </FieldLabel>
           <DecimalInput
-            value={draft.opening_balance}
+            value={draft.today_balance}
             onChange={(e) =>
-              setDraft({ ...draft, opening_balance: e.target.value })
+              setDraft({ ...draft, today_balance: e.target.value })
             }
           />
         </Field>
@@ -513,6 +546,7 @@ export function AccountsSection() {
           </GhostButton>
         )}
       </AddForm>
+      <Muted>{t("settings.accounts.balanceTodayHint")}</Muted>
       {error != null && <ErrorText>{errorText(error)}</ErrorText>}
     </Section>
   );

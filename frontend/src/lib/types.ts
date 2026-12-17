@@ -273,7 +273,9 @@ export interface PreviewRow {
   /** Normalised merchant, shared by rows of the same merchant. */
   merchant_key: string;
   /** "rule", "learned" (from the user's history) or null. */
-  category_source: "rule" | "learned" | null;
+  category_source: "rule" | "learned" | "bank" | null;
+  /** The bank's own label for the purchase, "" when the export has none. */
+  bank_category: string;
 }
 
 export interface ImportPreview {

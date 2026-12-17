@@ -444,3 +444,81 @@ def test_bulk_categorize_clears_review(
     assert resp.json() == {"updated": 1}
     db.expire_all()
     assert (one.category_id, one.needs_review) == (rides.id, False)
+
+
+# ------------------------------------------------------------- bank labels
+
+BANK_CSV = (
+    b"Transaction Date,Post Date,Description,Category,Type,Amount,Memo\n"
+    b"11/01/2026,11/02/2026,NEW CORNER MARKET,Groceries,Sale,-20.00,\n"
+    b"11/02/2026,11/03/2026,TRATTORIA ROMA,Food & Drink,Sale,-30.00,\n"
+    b"11/03/2026,11/04/2026,BLUE BOTTLE,Food & Drink,Sale,-6.00,\n"
+    b"11/04/2026,11/05/2026,BLUE BOTTLE,Food & Drink,Sale,-6.00,\n"
+    b"11/05/2026,11/06/2026,MYSTERY SHOP,Professional Services,Sale,-9.00,\n"
+)
+
+
+BANK_CSV2 = BANK_CSV + (
+    b"11/06/2026,11/07/2026,CAFE NOVO,Food & Drink,Sale,-4.00,\n"
+)
+
+
+def test_bank_label_matches_a_category_by_name(
+    api_client: TestClient, auth_headers: dict, chase: Account, db: Session
+) -> None:
+    mercado = Category(name="Mercado", nature=CategoryNature.essential)
+    db.add(mercado)
+    db.flush()
+    api_client.headers.update(auth_headers)
+    body = _upload(api_client, "/api/imports/preview", chase, BANK_CSV).json()
+    rows = {r["merchant_raw"]: r for r in body["rows"]}
+    market = rows["NEW CORNER MARKET"]
+    assert (market["category_id"], market["category_source"]) == (mercado.id, "bank")
+    assert market["bank_category"] == "Groceries"
+    assert market["status"] == "new"
+    assert rows["MYSTERY SHOP"]["category_id"] is None
+
+
+def test_bank_label_follows_the_users_habit_in_the_file(
+    api_client: TestClient, auth_headers: dict, chase: Account, db: Session
+) -> None:
+    coffee = Category(name="Coffee", nature=CategoryNature.discretionary)
+    eating = Category(name="Eating out", nature=CategoryNature.discretionary)
+    db.add_all([coffee, eating])
+    db.flush()
+    # one "Food & Drink" place filed as Coffee, however often, is no habit
+    _past(db, chase, "BLUE BOTTLE", coffee.id)
+    api_client.headers.update(auth_headers)
+    body = _upload(api_client, "/api/imports/preview", chase, BANK_CSV).json()
+    rows = {r["merchant_raw"]: r for r in body["rows"]}
+    assert rows["TRATTORIA ROMA"]["category_id"] == eating.id
+
+    # two different places filed as Coffee are: it wins over the synonym
+    _past(db, chase, "TRATTORIA ROMA", coffee.id, day=2)
+    body = _upload(api_client, "/api/imports/preview", chase, BANK_CSV2).json()
+    rows = {r["merchant_raw"]: r for r in body["rows"]}
+    assert rows["CAFE NOVO"]["category_id"] == coffee.id
+    assert rows["CAFE NOVO"]["category_source"] == "bank"
+
+
+def test_bank_label_never_picks_an_income_category(
+    api_client: TestClient, auth_headers: dict, chase: Account, db: Session
+) -> None:
+    db.add(Category(name="Groceries", nature=CategoryNature.income))
+    db.flush()
+    api_client.headers.update(auth_headers)
+    body = _upload(api_client, "/api/imports/preview", chase, BANK_CSV).json()
+    rows = {r["merchant_raw"]: r for r in body["rows"]}
+    assert rows["NEW CORNER MARKET"]["category_id"] is None
+
+
+def test_commit_keeps_bank_guesses(
+    api_client: TestClient, auth_headers: dict, chase: Account, db: Session
+) -> None:
+    mercado = Category(name="Mercado", nature=CategoryNature.essential)
+    db.add(mercado)
+    db.flush()
+    api_client.headers.update(auth_headers)
+    _upload(api_client, "/api/imports/commit", chase, BANK_CSV)
+    market = db.query(Transaction).filter_by(merchant_raw="NEW CORNER MARKET").one()
+    assert (market.category_id, market.needs_review) == (mercado.id, False)

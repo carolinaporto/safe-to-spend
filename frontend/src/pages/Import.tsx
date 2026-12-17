@@ -76,6 +76,66 @@ const RowCategory = styled(Select)`
   max-width: 10rem;
 `;
 
+const ViewToggle = styled.div`
+  display: inline-flex;
+  border: 1px solid ${({ theme }) => theme.color.border};
+  border-radius: ${({ theme }) => theme.radius.md};
+  overflow: hidden;
+
+  button {
+    border: 0;
+    background: transparent;
+    color: ${({ theme }) => theme.color.textMuted};
+    padding: ${({ theme }) => `${theme.space.xs} ${theme.space.md}`};
+    font: inherit;
+    font-size: ${({ theme }) => theme.fontSize.sm};
+    cursor: pointer;
+  }
+  button[aria-pressed="true"] {
+    background: ${({ theme }) => theme.color.surfaceRaised};
+    color: ${({ theme }) => theme.color.text};
+    font-weight: ${({ theme }) => theme.fontWeight.bold};
+  }
+`;
+
+const Toolbar = styled(Row)`
+  gap: ${({ theme }) => theme.space.lg};
+  flex-wrap: wrap;
+  align-items: center;
+`;
+
+const CheckLabel = styled.label`
+  display: inline-flex;
+  gap: ${({ theme }) => theme.space.xs};
+  align-items: center;
+  font-size: ${({ theme }) => theme.fontSize.sm};
+  color: ${({ theme }) => theme.color.textMuted};
+  cursor: pointer;
+`;
+
+const Source = styled.span<{ $tone: "rule" | "learned" | "bank" | "none" }>`
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  color: ${({ theme, $tone }) =>
+    $tone === "none"
+      ? theme.color.warning
+      : $tone === "bank"
+        ? theme.color.textMuted
+        : theme.color.success};
+`;
+
+interface MerchantGroup {
+  id: string;
+  label: string;
+  raw: string;
+  keys: string[];
+  count: number;
+  total: number;
+  currency: string;
+  category: number | "" | "mixed";
+  source: "rule" | "learned" | "bank" | "none";
+  bankLabel: string;
+}
+
 const Done = styled(Card)`
   display: flex;
   align-items: center;
@@ -117,6 +177,8 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
   const [file, setFile] = useState<File | null>(null);
   const [overrides, setOverrides] = useState<Record<string, number | null>>({});
   const [skip, setSkip] = useState<Set<string>>(new Set());
+  const [view, setView] = useState<"grouped" | "rows">("grouped");
+  const [onlyMissing, setOnlyMissing] = useState(false);
   const [error, setError] = useState<UiError>(null);
   const [result, setResult] = useState<string | null>(null);
   const [params] = useSearchParams();
@@ -227,6 +289,70 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
     (r) => r.category_source === "learned" && r.status !== "duplicate",
   ).length;
 
+  const live = rows.filter((r) => r.status !== "duplicate");
+  const filledCount = live.filter((r) => categoryFor(r) !== "").length;
+
+  // One line per merchant, most frequent first: a few choices at the top
+  // cover most of a long statement.
+  const groups = useMemo<MerchantGroup[]>(() => {
+    const byId = new Map<string, MerchantGroup>();
+    for (const r of rows) {
+      if (r.status === "duplicate") continue;
+      const id = r.merchant_key || `raw:${r.merchant_raw}`;
+      let g = byId.get(id);
+      if (!g) {
+        g = {
+          id,
+          label: r.merchant_clean || r.merchant_raw || "—",
+          raw: r.merchant_raw,
+          keys: [],
+          count: 0,
+          total: 0,
+          currency: r.currency,
+          category: "",
+          source: "none",
+          bankLabel: r.bank_category,
+        };
+        byId.set(id, g);
+      }
+      const o = overrides[r.key];
+      const cat: number | "" = o !== undefined ? (o ?? "") : (r.category_id ?? "");
+      g.category = g.count === 0 ? cat : g.category === cat ? cat : "mixed";
+      if (g.count === 0) {
+        g.source =
+          o !== undefined ? "none" : (r.category_source ?? "none");
+      }
+      if (g.currency !== r.currency) g.currency = "";
+      g.keys.push(r.key);
+      g.count += 1;
+      g.total += Number(g.currency ? r.amount : r.amount_usd);
+    }
+    return [...byId.values()].sort(
+      (a, b) => b.count - a.count || b.total - a.total,
+    );
+  }, [rows, overrides]);
+
+  const shownGroups = onlyMissing
+    ? groups.filter((g) => g.category === "" || g.category === "mixed")
+    : groups;
+
+  function pickGroup(g: MerchantGroup, categoryId: number | null) {
+    setOverrides((o) => {
+      const next = { ...o };
+      for (const k of g.keys) next[k] = categoryId;
+      return next;
+    });
+  }
+
+  function sourceText(g: MerchantGroup): string {
+    if (g.category === "") return t("importer.source.none");
+    if (g.source === "rule") return t("importer.source.rule");
+    if (g.source === "learned") return t("importer.source.learned");
+    if (g.source === "bank")
+      return t("importer.source.bank", { label: g.bankLabel });
+    return t("importer.source.you");
+  }
+
   return (
     <Stack $gap="lg" ref={panelRef}>
       {collapsible && (
@@ -330,10 +456,123 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
                   })}
                 </Badge>
               </SummaryRow>
-              {preview.data.summary.uncategorized > 0 && (
-                <Muted>{t("importer.sameMerchantHint")}</Muted>
+              <Toolbar>
+                <ViewToggle role="group" aria-label={t("importer.viewLabel")}>
+                  <button
+                    type="button"
+                    aria-pressed={view === "grouped"}
+                    onClick={() => setView("grouped")}
+                  >
+                    {t("importer.viewGrouped")}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={view === "rows"}
+                    onClick={() => setView("rows")}
+                  >
+                    {t("importer.viewRows")}
+                  </button>
+                </ViewToggle>
+                {view === "grouped" && (
+                  <CheckLabel>
+                    <input
+                      type="checkbox"
+                      checked={onlyMissing}
+                      onChange={(e) => setOnlyMissing(e.target.checked)}
+                    />
+                    {t("importer.onlyMissing")}
+                  </CheckLabel>
+                )}
+                <Muted as="span">
+                  {t("importer.progress", {
+                    done: filledCount,
+                    total: live.length,
+                  })}
+                </Muted>
+              </Toolbar>
+              <Muted>
+                {view === "grouped"
+                  ? t("importer.groupedHint")
+                  : t("importer.sameMerchantHint")}
+              </Muted>
+
+              {view === "grouped" && (
+                <TableScroll>
+                  <Table>
+                    <thead>
+                      <tr>
+                        <Th>{t("importer.col.merchant")}</Th>
+                        <Th $align="right">{t("importer.col.times")}</Th>
+                        <Th $align="right">{t("importer.col.total")}</Th>
+                        <Th>{t("importer.col.category")}</Th>
+                        <Th>{t("importer.col.source")}</Th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {shownGroups.map((g) => (
+                        <tr key={g.id}>
+                          <Td>
+                            {g.label}
+                            {g.label !== g.raw && (
+                              <Muted as="span"> · {g.raw}</Muted>
+                            )}
+                          </Td>
+                          <Td $align="right">
+                            <Num>{g.count}×</Num>
+                          </Td>
+                          <Td $align="right">
+                            <Num>
+                              {g.currency
+                                ? formatMoney(g.total.toFixed(2), g.currency)
+                                : formatMoney(g.total.toFixed(2))}
+                            </Num>
+                          </Td>
+                          <Td>
+                            <RowCategory
+                              value={g.category === "mixed" ? "" : g.category}
+                              aria-label={t("importer.categoryFor", {
+                                name: g.label,
+                              })}
+                              onChange={(e) =>
+                                pickGroup(
+                                  g,
+                                  e.target.value ? Number(e.target.value) : null,
+                                )
+                              }
+                            >
+                              <option value="">
+                                {g.category === "mixed"
+                                  ? t("importer.mixed")
+                                  : t("common.uncategorized")}
+                              </option>
+                              {activeCategories.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {c.name}
+                                </option>
+                              ))}
+                            </RowCategory>
+                          </Td>
+                          <Td>
+                            <Source
+                              $tone={
+                                g.category === ""
+                                  ? "none"
+                                  : g.source === "none"
+                                    ? "learned"
+                                    : g.source
+                              }
+                            >
+                              {sourceText(g)}
+                            </Source>
+                          </Td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                </TableScroll>
               )}
 
+              {view === "rows" && (
               <TableScroll>
                 <Table>
                   <thead>
@@ -418,6 +657,7 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
                   </tbody>
                 </Table>
               </TableScroll>
+              )}
 
               <Row>
                 <Button

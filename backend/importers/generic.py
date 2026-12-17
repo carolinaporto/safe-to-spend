@@ -16,6 +16,7 @@ _AMOUNT = ("amount", "value", "debit/credit", "amount (usd)")
 _MERCHANT = ("description", "merchant", "name", "details", "memo", "narrative")
 _CURRENCY = ("currency", "ccy", "currency code")
 _ID = ("id", "transaction id", "reference", "ref")
+_CATEGORY = ("category", "categoria")
 
 
 def _pick(header: list[str], aliases: tuple[str, ...]) -> str | None:
@@ -39,6 +40,7 @@ def parse(
     merchant_col = _pick(header, _MERCHANT)
     currency_col = _pick(header, _CURRENCY)
     id_col = _pick(header, _ID)
+    category_col = _pick(header, _CATEGORY)
     if not date_col or not amount_col:
         return []
 
@@ -57,6 +59,7 @@ def parse(
                 ),
                 merchant_raw=row.get(merchant_col, "") if merchant_col else "",
                 external_id=row.get(id_col) if id_col else None,
+                bank_category=row.get(category_col, "") if category_col else "",
             )
         )
     return out

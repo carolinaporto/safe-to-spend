@@ -21,6 +21,7 @@ class PreviewRowOut(ApiModel):
     external_id: str | None
     merchant_key: str
     category_source: str | None
+    bank_category: str
 
 
 class PreviewOut(ApiModel):

@@ -13,6 +13,7 @@ from backend.importers.base import content_key
 from backend.models.account import Account
 from backend.models.category import Category
 from backend.models.enums import (
+    CategoryNature,
     TransactionDirection,
     TransactionKind,
     TransactionSource,
@@ -20,7 +21,11 @@ from backend.models.enums import (
 from backend.models.import_batch import ImportBatch
 from backend.models.transaction import Transaction
 from backend.services.fx import convert_to_base
-from backend.services.merchant_memory import learned_categories, merchant_key
+from backend.services.merchant_memory import (
+    bank_category_guesser,
+    learned_categories,
+    merchant_key,
+)
 from backend.services.merchant_rules import (
     bump_hit_counts,
     load_rules,
@@ -50,9 +55,10 @@ class PreviewRow:
     external_id: str | None = None
     rule_id: int | None = None
     merchant_key: str = ""
-    # Where the category came from: "rule", "learned" (the user's history)
-    # or None when the row still needs one.
+    # Where the category came from: "rule", "learned" (the user's history),
+    # "bank" (the bank's own label) or None when the row still needs one.
     category_source: str | None = None
+    bank_category: str = ""
 
 
 @dataclass
@@ -113,9 +119,8 @@ def build_preview(
     parser, parsed = parse_csv(content, account.currency.value, parser_name)
     rules = load_rules(db)
     learned = learned_categories(db)
-    categories = {
-        c.id: c.name for c in db.execute(select(Category)).scalars()
-    }
+    all_categories = list(db.execute(select(Category)).scalars())
+    categories = {c.id: c.name for c in all_categories}
     existing_keys, existing_externals = _existing_keys(db, account.id, parsed)
 
     preview = Preview(parser=parser, account_id=account.id, filename=filename)
@@ -170,9 +175,44 @@ def build_preview(
                 rule_id=rule.rule_id if rule else None,
                 merchant_key=mkey,
                 category_source=source,
+                bank_category=row.bank_category,
             )
         )
+    _fill_from_bank_labels(preview, all_categories)
     return preview
+
+
+def _fill_from_bank_labels(preview: Preview, categories: list[Category]) -> None:
+    """Last resort for an unknown merchant: the bank's own label, read
+    through the user's habits in this file and the category names."""
+    spendable = {
+        c.id: c.name
+        for c in categories
+        if not c.is_archived and c.nature != CategoryNature.income
+    }
+    guess = bank_category_guesser(
+        spendable,
+        [
+            (r.bank_category, r.merchant_key, r.category_id)
+            for r in preview.rows
+            if r.bank_category and r.category_id is not None
+        ],
+    )
+    for r in preview.rows:
+        if (
+            r.category_id is not None
+            or not r.bank_category
+            or r.direction != TransactionDirection.out.value
+        ):
+            continue
+        cid = guess(r.bank_category)
+        if cid is None:
+            continue
+        r.category_id = cid
+        r.category_name = spendable[cid]
+        r.category_source = "bank"
+        if r.status == UNCATEGORIZED:
+            r.status = NEW
 
 
 _KIND_BY_DIRECTION = {
