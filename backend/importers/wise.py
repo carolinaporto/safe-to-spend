@@ -145,7 +145,9 @@ def _parse_activity(rows: list[dict[str, str]], currency: str) -> list[ParsedRow
     return out
 
 
-def parse(rows: list[dict[str, str]], currency: str) -> list[ParsedRow]:
+def parse(
+    rows: list[dict[str, str]], currency: str, header: list[str] | None = None
+) -> list[ParsedRow]:
     if rows and _ACTIVITY_MARKERS & set(rows[0]):
         return _parse_activity(rows, currency)
     return _parse_statement(rows, currency)

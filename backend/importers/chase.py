@@ -26,7 +26,9 @@ def sniff(header: list[str]) -> bool:
     return "Transaction Date" in cols and "Post Date" in cols and "Amount" in cols
 
 
-def parse(rows: list[dict[str, str]], currency: str) -> list[ParsedRow]:
+def parse(
+    rows: list[dict[str, str]], currency: str, header: list[str] | None = None
+) -> list[ParsedRow]:
     out: list[ParsedRow] = []
     for row in rows:
         date_raw = row.get("Transaction Date") or row.get("Posting Date")

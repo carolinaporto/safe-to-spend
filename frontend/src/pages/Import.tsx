@@ -42,7 +42,18 @@ import type { ImportRowStatus, PreviewRow } from "../lib/types";
 import type { Theme } from "../theme";
 import { revealElement, useUrlIntent } from "./ledger/focus";
 
-const PARSERS = ["auto", "chase", "amex", "wise", "generic"];
+const PARSERS = [
+  "auto",
+  "chase",
+  "amex",
+  "wise",
+  "nubank_card",
+  "nubank_account",
+  "inter",
+  "itau",
+  "ofx",
+  "generic",
+];
 
 const STATUS_TOKEN: Record<ImportRowStatus, keyof Theme["color"]> = {
   new: "success",
@@ -421,7 +432,7 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
                 <FileInput
                   ref={fileRef}
                   type="file"
-                  accept=".csv,text/csv"
+                  accept=".csv,.ofx,.txt,text/csv"
                   onChange={(e) => {
                     setFile(e.target.files?.[0] ?? null);
                     reset();
