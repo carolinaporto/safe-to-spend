@@ -26,6 +26,8 @@ import { DecimalInput } from "../components/DecimalInput";
 import {
   Actions,
   Check,
+  FormFoot,
+  FormHead,
   IconButton,
   Primary,
   Secondary,
@@ -387,6 +389,17 @@ const EditGrid = styled.div`
   gap: ${({ theme }) => theme.space.md};
 `;
 
+const EditFoot = styled(FormFoot)`
+  p {
+    flex: 1 1 8rem;
+  }
+`;
+
+const DeleteButton = styled(GhostButton)`
+  margin-left: auto;
+  color: ${({ theme }) => theme.color.danger};
+`;
+
 const MANUAL_KINDS = ["expense", "income", "adjustment"] as const;
 
 /**
@@ -464,12 +477,18 @@ function EditTransactionPanel({
 
   const body = (
       <Stack $gap="md">
-        <Row $gap="sm">
-          {variant !== "sheet" && (
-            <strong>{t("transactions.edit.heading", { id: txn.id })}</strong>
-          )}
-          <Muted as="span">{t("transactions.edit.hint")}</Muted>
-        </Row>
+        {variant !== "sheet" && (
+          <FormHead>
+            <h3>{t("transactions.edit.heading")}</h3>
+            <IconButton
+              type="button"
+              aria-label={t("common.close")}
+              onClick={onClose}
+            >
+              <X size={18} />
+            </IconButton>
+          </FormHead>
+        )}
         <EditGrid>
           <Field>
             <FieldLabel>{t("transactions.edit.date")}</FieldLabel>
@@ -552,7 +571,7 @@ function EditTransactionPanel({
               onChange={(e) => set("merchant_clean", e.target.value)}
             />
           </Field>
-          <Field>
+          <Field style={{ gridColumn: "1 / -1" }}>
             <FieldLabel>{t("transactions.edit.note")}</FieldLabel>
             <Input
               value={form.notes}
@@ -561,21 +580,19 @@ function EditTransactionPanel({
           </Field>
         </EditGrid>
         {error != null && <ErrorText>{errorText(error)}</ErrorText>}
-        <Row $gap="sm">
+        <EditFoot>
           <Button type="submit" disabled={update.isPending}>
             {t("transactions.edit.save")}
           </Button>
-          <GhostButton type="button" onClick={onClose}>
-            {t("common.cancel")}
-          </GhostButton>
-          <GhostButton
+          <p>{t("transactions.edit.hint")}</p>
+          <DeleteButton
             type="button"
             onClick={remove}
             disabled={del.isPending}
           >
-            <TrashSimple size={14} /> {t("common.delete")}
-          </GhostButton>
-        </Row>
+            <TrashSimple size={16} /> {t("common.delete")}
+          </DeleteButton>
+        </EditFoot>
       </Stack>
   );
 
@@ -585,7 +602,7 @@ function EditTransactionPanel({
       as="form"
       onSubmit={save}
       $side={variant === "side"}
-      aria-label={t("transactions.edit.heading", { id: txn.id })}
+      aria-label={t("transactions.edit.heading")}
     >
       {body}
     </EditCard>
@@ -1255,7 +1272,7 @@ function AllTransactionsView() {
           open={editing !== null}
           onClose={() => setEditing(null)}
           title={
-            editing ? t("transactions.edit.heading", { id: editing.id }) : ""
+            editing ? t("transactions.edit.heading") : ""
           }
         >
           {editing && (

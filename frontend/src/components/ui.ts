@@ -66,14 +66,12 @@ export const Input = styled.input`
   }
 `;
 
+// Sentence case and quiet: the value in the field is what matters.
 export const FieldLabel = styled.label`
   display: block;
   margin-bottom: ${({ theme }) => theme.space.xs};
-  font-family: ${({ theme }) => theme.font.mono};
-  font-size: ${({ theme }) => theme.fontSize.xs};
-  font-weight: ${({ theme }) => theme.fontWeight.semibold};
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: ${({ theme }) => theme.fontSize.sm};
+  font-weight: ${({ theme }) => theme.fontWeight.medium};
   color: ${({ theme }) => theme.color.textMuted};
 `;
 
