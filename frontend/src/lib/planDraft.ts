@@ -12,6 +12,7 @@ import type {
   PlanUpdate,
   PotSource,
 } from "./types";
+import { t } from "../i18n";
 import { localISODate } from "./format";
 
 /** "new" = create an investment account named `newAccountName`. */
@@ -69,7 +70,8 @@ export function draftFromPlan(plan: Plan): PlanDraft {
         plan.monthly.savings_account_id !== null
           ? `${plan.monthly.savings_account_id}`
           : "new",
-      newAccountName: "Savings",
+      // In the UI language: a pt-BR user gets "Poupança", not "Savings".
+      newAccountName: t("plan.monthly.defaultSavingsName"),
       leftoverRule: plan.monthly.leftover_rule,
     },
   };
