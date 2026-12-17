@@ -32,7 +32,12 @@ import {
 import { useT } from "../i18n";
 import { errorText, type UiError } from "../i18n/errors";
 import { ApiError } from "../lib/api";
-import { formatDate, formatDecimal, formatMoney } from "../lib/format";
+import {
+  formatDate,
+  formatDecimal,
+  formatMoney,
+  localISODate,
+} from "../lib/format";
 import { useMeta } from "../lib/meta";
 import {
   useAccounts,
@@ -45,7 +50,7 @@ import {
 import type { Transfer } from "../lib/types";
 import { revealElement, useUrlIntent } from "./ledger/focus";
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localISODate();
 
 const Grid = styled.div`
   display: grid;

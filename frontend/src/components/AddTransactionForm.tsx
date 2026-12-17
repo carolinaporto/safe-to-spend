@@ -13,7 +13,12 @@ import {
   useCreateTransaction,
   usePeople,
 } from "../lib/queries";
-import { decimalSeparator, formatMoney, getBaseCurrency } from "../lib/format";
+import {
+  decimalSeparator,
+  formatMoney,
+  getBaseCurrency,
+  localISODate,
+} from "../lib/format";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { DecimalInput, normalizeDecimalInput } from "./DecimalInput";
 import {
@@ -30,7 +35,7 @@ import {
 } from "./ui";
 import { useToast } from "./Toast";
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localISODate();
 
 const schema = z.object({
   amount: z.string().regex(/^\d+(\.\d{1,2})?$/, "add.amountInvalid"),

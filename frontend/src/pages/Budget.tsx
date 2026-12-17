@@ -23,7 +23,12 @@ import {
 } from "../components/ui";
 import { useT } from "../i18n";
 import { errorText, type UiError } from "../i18n/errors";
-import { formatMonth, formatMoney, toPlotNumber } from "../lib/format";
+import {
+  formatMoney,
+  formatMonth,
+  localISOMonth,
+  toPlotNumber,
+} from "../lib/format";
 import { useMeta } from "../lib/meta";
 import {
   useBudget,
@@ -248,9 +253,11 @@ function usePlanView(month: string) {
 
   if (monthly) {
     const s = summary.data;
+    // The API names a month by its first day ("2026-12-01"); this page by
+    // "2026-12".
     const m =
-      s?.months.find((x) => x.month === month) ??
-      (s?.current.month === month ? s.current : undefined);
+      s?.months.find((x) => x.month.slice(0, 7) === month) ??
+      (s?.current.month.slice(0, 7) === month ? s.current : undefined);
     if (!m) return { title: t("budget.plan.title"), lines: null, tiles: [] };
     const tiles: StatTile[] = [
       { label: t("planCards.month.toSpend"), value: formatMoney(m.spendable) },
@@ -367,9 +374,7 @@ interface Draft {
 
 export function Budget() {
   const t = useT();
-  const [month, setMonth] = useState(() =>
-    new Date().toISOString().slice(0, 7),
-  );
+  const [month, setMonth] = useState(() => localISOMonth());
   const { data, isLoading } = useBudget(month);
   const save = useSaveBudget(month);
   const copy = useCopyBudget(month);
@@ -508,12 +513,10 @@ export function Budget() {
                 toPlotNumber(d.amount) + toPlotNumber(line.rollover_in_usd);
               const spent = toPlotNumber(line.spent_usd);
               const hasBudget = budgeted > 0;
-              const over = spent > budgeted;
-              const pct = hasBudget
-                ? (spent / budgeted) * 100
-                : spent > 0
-                  ? 100
-                  : 0;
+              // No limit set is not "over": the bar stays empty and the
+              // amount neutral until a limit is typed.
+              const over = hasBudget && spent > budgeted;
+              const pct = hasBudget ? (spent / budgeted) * 100 : 0;
               return (
                 <Line key={key(line)}>
                   <Name $strong={line.category_id === null}>
@@ -556,17 +559,19 @@ export function Budget() {
                   <Bar>
                     <BarFill
                       $pct={pct}
-                      $over={over && (hasBudget || spent > 0)}
+                      $over={over}
                     />
                   </Bar>
-                  <Remaining $negative={over && spent > 0}>
+                  <Remaining $negative={over}>
                     <Num>
                       {hasBudget
                         ? t("budget.spentOf", {
                             spent: formatMoney(line.spent_usd),
                             budget: formatMoney(d.amount),
                           })
-                        : formatMoney(line.spent_usd)}
+                        : t("budget.noLimit", {
+                            spent: formatMoney(line.spent_usd),
+                          })}
                     </Num>
                   </Remaining>
                 </Line>

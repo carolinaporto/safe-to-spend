@@ -12,6 +12,7 @@ import type {
   PlanUpdate,
   PotSource,
 } from "./types";
+import { localISODate } from "./format";
 
 /** "new" = create an investment account named `newAccountName`. */
 export type SavingsTarget = "" | "new" | `${number}`;
@@ -37,12 +38,12 @@ export interface PlanDraft {
   };
 }
 
-const isoToday = () => new Date().toISOString().slice(0, 10);
+const isoToday = () => localISODate();
 
 function addDays(iso: string, days: number): string {
   const d = new Date(`${iso}T00:00:00`);
   d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  return localISODate(d);
 }
 
 export function draftFromPlan(plan: Plan): PlanDraft {
