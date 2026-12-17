@@ -48,8 +48,9 @@ import {
   formatMoney,
   formatMonth,
   formatShortDate,
-  toPlotNumber,
   getBaseCurrency,
+  localISOMonth,
+  toPlotNumber,
 } from "../lib/format";
 import { ledgerPath, settingsPath } from "../lib/routes";
 import {
@@ -69,7 +70,7 @@ import {
 import type { MonthPace, TrafficLight } from "../lib/types";
 import { MonthlyCards, PotCard } from "./home/PlanCards";
 
-const currentMonth = () => new Date().toISOString().slice(0, 7);
+const currentMonth = () => localISOMonth();
 
 function shiftMonth(month: string, delta: number): string {
   const [y, m] = month.split("-").map(Number);

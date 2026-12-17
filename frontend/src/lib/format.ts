@@ -197,3 +197,16 @@ export function compactNumber(value: number): string {
 }
 
 export const compactUsd = (value: number) => compactMoney(value);
+
+/** A date as YYYY-MM-DD on the device's own calendar. `toISOString()` is
+ *  UTC, which is already tomorrow on a Brazilian evening (after 21h). */
+export function localISODate(d: Date = new Date()): string {
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${m}-${day}`;
+}
+
+/** This month as YYYY-MM on the device's own calendar. */
+export function localISOMonth(d: Date = new Date()): string {
+  return localISODate(d).slice(0, 7);
+}

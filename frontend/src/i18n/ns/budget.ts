@@ -19,6 +19,7 @@ export default defineNs({
       other: "Show {count} unused categories",
     },
     spentOf: "{spent} of {budget}",
+    noLimit: "{spent} · no limit",
     plan: {
       title: "This month's plan",
       potTitle: "Your pot",
@@ -48,6 +49,7 @@ export default defineNs({
       other: "Mostrar {count} categorias sem uso",
     },
     spentOf: "{spent} de {budget}",
+    noLimit: "{spent} · sem limite",
     plan: {
       title: "Plano do mês",
       potTitle: "Seu pote",

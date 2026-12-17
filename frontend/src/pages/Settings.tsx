@@ -45,7 +45,12 @@ import {
 } from "../components/ui";
 import { useT, type TKey } from "../i18n";
 import { errorText, type UiError } from "../i18n/errors";
-import { formatDate, formatMoney, getBaseCurrency } from "../lib/format";
+import {
+  formatDate,
+  formatMoney,
+  getBaseCurrency,
+  localISODate,
+} from "../lib/format";
 import { useMe } from "../lib/access";
 import { useMeta } from "../lib/meta";
 import { settingsPath, type SettingsSection } from "../lib/routes";
@@ -292,7 +297,7 @@ function AppearanceSection() {
   );
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localISODate();
 
 /** A card's balance is negative while money is owed; people type the debt
  * as a positive number. */
