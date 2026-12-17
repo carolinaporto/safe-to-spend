@@ -1,4 +1,6 @@
 import {
+  Archive,
+  ArrowCounterClockwise,
   ArrowsClockwise,
   Bank,
   CaretLeft,
@@ -6,6 +8,7 @@ import {
   Info,
   Palette,
   PencilSimple,
+  Play,
   Plus,
   ShieldCheck,
   Storefront,
@@ -14,9 +17,17 @@ import {
   TrashSimple,
   UserCircle,
   UsersThree,
+  X,
   type Icon,
 } from "@phosphor-icons/react";
-import { Fragment, useState } from "react";
+import {
+  createContext,
+  Fragment,
+  useContext,
+  useState,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
 import styled from "styled-components";
 
@@ -24,18 +35,14 @@ import { DecimalInput } from "../components/DecimalInput";
 import { LocaleSwitch } from "../components/LocaleSwitch";
 import { ThemeSwitch } from "../components/ThemeSwitch";
 import {
-  Badge,
   Button,
   Card,
   ErrorText,
   Field,
   FieldLabel,
-  GhostButton,
   Input,
-  Muted,
   Num,
   PageTitle,
-  Row,
   Select,
   Stack,
   Table,
@@ -138,11 +145,10 @@ const Section = styled(Card)`
   gap: ${({ theme }) => theme.space.lg};
 `;
 
-const AddForm = styled.form`
+const NatureGrid = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.75rem), 1fr));
-  gap: ${({ theme }) => theme.space.sm};
-  align-items: end;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: ${({ theme }) => theme.space.xl};
 `;
 
 const NatureGroup = styled.div`
@@ -151,39 +157,221 @@ const NatureGroup = styled.div`
   gap: ${({ theme }) => theme.space.sm};
 `;
 
-const NatureLabel = styled.span<{ $nature: CategoryNature }>`
-  font-family: ${({ theme }) => theme.font.mono};
-  font-size: ${({ theme }) => theme.fontSize.xs};
+/* Group heading: a colour dot, the name, how many. */
+const NatureLabel = styled.h3<{ $nature?: CategoryNature }>`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.sm};
+  font-size: ${({ theme }) => theme.fontSize.md};
   font-weight: ${({ theme }) => theme.fontWeight.bold};
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: ${({ theme, $nature }) => theme.nature[$nature]};
+
+  &::before {
+    content: "";
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: ${({ theme }) => theme.radius.pill};
+    background: ${({ theme, $nature }) =>
+      $nature ? theme.nature[$nature] : theme.color.border};
+  }
+
+  small {
+    font-size: ${({ theme }) => theme.fontSize.xs};
+    font-weight: ${({ theme }) => theme.fontWeight.regular};
+    color: ${({ theme }) => theme.color.textMuted};
+  }
 `;
 
-const NatureHint = styled.p`
-  grid-column: 1 / -1;
-  font-size: ${({ theme }) => theme.fontSize.xs};
-  color: ${({ theme }) => theme.color.textMuted};
-  max-width: 62ch;
-  margin-top: ${({ theme }) => theme.space.xxs};
+const Chips = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.space.xs};
 `;
 
-const CategoryName = styled.span<{ $archived: boolean }>`
-  opacity: ${({ $archived }) => ($archived ? 0.5 : 1)};
-  text-decoration: ${({ $archived }) => ($archived ? "line-through" : "none")};
-`;
-
-const ChipButton = styled.button<{ $danger?: boolean }>`
-  background: none;
+const ChipAction = styled.button<{ $danger?: boolean }>`
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
   border: none;
+  border-radius: ${({ theme }) => theme.radius.pill};
+  background: transparent;
+  color: ${({ theme }) => theme.color.textMuted};
   cursor: pointer;
-  font-size: ${({ theme }) => theme.fontSize.xs};
-  color: ${({ theme, $danger }) =>
-    $danger ? theme.color.danger : theme.color.textMuted};
 
   &:hover {
+    background: ${({ theme }) => theme.color.surface};
     color: ${({ theme, $danger }) =>
       $danger ? theme.color.danger : theme.color.text};
+  }
+`;
+
+const ChipName = styled.button`
+  min-height: 2rem;
+  padding: ${({ theme }) => `0 ${theme.space.md}`};
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+`;
+
+/* Just the name; click it to show archive / delete. */
+const Chip = styled.span<{ $archived: boolean; $open: boolean }>`
+  display: inline-flex;
+  align-items: center;
+  padding-right: ${({ theme, $open }) => ($open ? theme.space.xxs : "0")};
+  border-radius: ${({ theme }) => theme.radius.pill};
+  background: ${({ theme }) => theme.color.surfaceRaised};
+  box-shadow: ${({ theme, $open }) =>
+    $open ? `inset 0 0 0 1px ${theme.color.border}` : "none"};
+  font-size: ${({ theme }) => theme.fontSize.sm};
+  opacity: ${({ $archived }) => ($archived ? 0.6 : 1)};
+  transition: box-shadow ${({ theme }) => theme.transition.fast};
+
+  &:hover {
+    box-shadow: inset 0 0 0 1px ${({ theme }) => theme.color.border};
+  }
+`;
+
+const capitalize = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);
+
+/* Settings puts a slot next to the section heading; a section's main
+ * action ("New account") goes there. Without the slot (onboarding) it
+ * stays above the list. */
+const HeaderSlot = createContext<HTMLElement | null>(null);
+
+function HeaderAction({ children }: { children: ReactNode }) {
+  const slot = useContext(HeaderSlot);
+  return slot ? createPortal(children, slot) : <Toolbar>{children}</Toolbar>;
+}
+
+/* ----------------------------------------------------- list sections */
+
+/* Above a list: an optional note on the left, the "New …" button right. */
+const Toolbar = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: ${({ theme }) => theme.space.md};
+  flex-wrap: wrap;
+`;
+
+/* Quiet row actions: just the icon, a tint on hover. */
+const IconButton = styled.button<{ $danger?: boolean }>`
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: none;
+  border: none;
+  border-radius: ${({ theme }) => theme.radius.md};
+  background: transparent;
+  color: ${({ theme }) => theme.color.textMuted};
+  cursor: pointer;
+  transition: background ${({ theme }) => theme.transition.fast},
+    color ${({ theme }) => theme.transition.fast};
+
+  &:hover:not(:disabled) {
+    background: ${({ theme }) => theme.color.surfaceRaised};
+    color: ${({ theme, $danger }) =>
+      $danger ? theme.color.danger : theme.color.text};
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+`;
+
+const Actions = styled.div`
+  display: flex;
+  justify-content: flex-end;
+  gap: ${({ theme }) => theme.space.xxs};
+`;
+
+/* Name on top, the detail under it. */
+const Primary = styled.span`
+  display: block;
+  font-weight: ${({ theme }) => theme.fontWeight.semibold};
+  font-size: ${({ theme }) => theme.fontSize.md};
+`;
+
+const Secondary = styled.span`
+  display: block;
+  margin-top: 1px;
+  font-size: ${({ theme }) => theme.fontSize.xs};
+  color: ${({ theme }) => theme.color.textMuted};
+`;
+
+const Check = styled.input`
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: ${({ theme }) => theme.color.primary};
+  cursor: pointer;
+`;
+
+/* Columns that give way on a phone. */
+const WideTh = styled(Th)`
+  @media (max-width: ${({ theme }) => theme.bp.sm}) {
+    display: none;
+  }
+`;
+
+const WideTd = styled(Td)`
+  @media (max-width: ${({ theme }) => theme.bp.sm}) {
+    display: none;
+  }
+`;
+
+const PhoneOnly = styled(Secondary)`
+  display: none;
+
+  @media (max-width: ${({ theme }) => theme.bp.sm}) {
+    display: block;
+  }
+`;
+
+const Dimmed = styled.tr<{ $off: boolean }>`
+  opacity: ${({ $off }) => ($off ? 0.55 : 1)};
+`;
+
+/* The add / edit form, only while it's open. */
+const FormPanel = styled.form`
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: ${({ theme }) => theme.space.md};
+  align-items: end;
+  padding: ${({ theme }) => theme.space.lg};
+  background: ${({ theme }) => theme.color.bg};
+  border: 1px solid ${({ theme }) => theme.color.borderSoft};
+  border-radius: ${({ theme }) => theme.radius.lg};
+`;
+
+const FormHead = styled.div`
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.space.md};
+
+  h3 {
+    font-size: ${({ theme }) => theme.fontSize.md};
+    font-weight: ${({ theme }) => theme.fontWeight.bold};
+  }
+`;
+
+const FormFoot = styled.div`
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.md};
+  flex-wrap: wrap;
+
+  p {
+    flex: 1 1 18rem;
+    font-size: ${({ theme }) => theme.fontSize.xs};
+    color: ${({ theme }) => theme.color.textMuted};
   }
 `;
 
@@ -274,6 +462,7 @@ export function AccountsSection() {
   const meta = useMeta();
   const [error, setError] = useState<UiError>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
   const [draft, setDraft] = useState(blankAccount);
 
   function startEdit(a: Account) {
@@ -295,6 +484,7 @@ export function AccountsSection() {
 
   function cancelEdit() {
     setEditingId(null);
+    setFormOpen(false);
     setDraft(blankAccount());
     setError(null);
   }
@@ -335,7 +525,7 @@ export function AccountsSection() {
           kind: draft.kind,
           currency: draft.currency,
         });
-        setDraft(blankAccount());
+        cancelEdit();
       }
     } catch (err) {
       setError(err ?? "settings.couldNotSave");
@@ -351,84 +541,34 @@ export function AccountsSection() {
     }
   }
 
+  const list = accounts.data ?? [];
+  const showForm = formOpen || editingId !== null || (accounts.isSuccess && list.length === 0);
+  const editingName = list.find((a) => a.id === editingId)?.name ?? "";
+
   return (
     <Section>
-
-      <TableScroll>
-        <Table>
-          <thead>
-            <tr>
-              <Th>{t("settings.accounts.name")}</Th>
-              <Th>{t("settings.accounts.institution")}</Th>
-              <Th>{t("settings.accounts.kind")}</Th>
-              <Th>{t("settings.accounts.currency")}</Th>
-              <Th $align="right">{t("settings.accounts.balance")}</Th>
-              <Th>{t("settings.accounts.active")}</Th>
-              <Th />
-            </tr>
-          </thead>
-          <tbody>
-            {(accounts.data ?? []).map((a) => (
-              <tr key={a.id}>
-                <Td>{a.name}</Td>
-                <Td>{a.institution || "—"}</Td>
-                <Td>
-                  {kindLabel(a.kind)
-                    ? t(kindLabel(a.kind) as TKey)
-                    : a.kind.replace("_", " ")}
-                </Td>
-                <Td>
-                  <Num>{a.currency}</Num>
-                </Td>
-                <Td $align="right">
-                  <Num>{formatMoney(a.balance, a.currency)}</Num>
-                </Td>
-                <Td>
-                  <input
-                    type="checkbox"
-                    aria-label={t("settings.accounts.activeFor", {
-                      name: a.name,
-                    })}
-                    checked={a.is_active}
-                    onChange={(e) =>
-                      save.mutate({ id: a.id, is_active: e.target.checked })
-                    }
-                  />
-                </Td>
-                <Td>
-                  <Row $gap="xs">
-                    <GhostButton
-                      type="button"
-                      disabled={meta.demo_mode}
-                      onClick={() => startEdit(a)}
-                      aria-label={t("settings.accounts.editFor", {
-                        name: a.name,
-                      })}
-                    >
-                      <PencilSimple size={14} />
-                    </GhostButton>
-                    <GhostButton
-                      type="button"
-                      disabled={meta.demo_mode}
-                      onClick={() => del(a.id)}
-                      aria-label={t("settings.accounts.deleteFor", {
-                        name: a.name,
-                      })}
-                    >
-                      <TrashSimple size={14} />
-                    </GhostButton>
-                  </Row>
-                </Td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-      </TableScroll>
-
-      {editingId !== null && (
-        <strong>{t("settings.accounts.editing", { id: editingId })}</strong>
+      {!meta.demo_mode && !showForm && (
+        <HeaderAction>
+          <Button type="button" onClick={() => setFormOpen(true)}>
+            <Plus size={16} /> {t("settings.accounts.new")}
+          </Button>
+        </HeaderAction>
       )}
-      <AddForm onSubmit={submit}>
+
+      {showForm && (
+        <FormPanel onSubmit={submit}>
+          <FormHead>
+            <h3>
+              {editingId !== null
+                ? t("settings.accounts.editing", { name: editingName })
+                : t("settings.accounts.new")}
+            </h3>
+            {list.length > 0 && (
+              <IconButton type="button" aria-label={t("common.close")} onClick={cancelEdit}>
+                <X size={18} />
+              </IconButton>
+            )}
+          </FormHead>
         <Field>
           <FieldLabel>{t("settings.accounts.name")}</FieldLabel>
           <Input
@@ -540,19 +680,90 @@ export function AccountsSection() {
             </Select>
           </Field>
         )}
-        <Button type="submit" disabled={save.isPending}>
-          <Plus size={16} />{" "}
-          {editingId !== null
-            ? t("settings.saveChanges")
-            : t("settings.accounts.add")}
-        </Button>
-        {editingId !== null && (
-          <GhostButton type="button" onClick={cancelEdit}>
-            {t("common.cancel")}
-          </GhostButton>
-        )}
-      </AddForm>
-      <Muted>{t("settings.accounts.balanceTodayHint")}</Muted>
+          <FormFoot>
+            <Button type="submit" disabled={save.isPending}>
+              {editingId !== null
+                ? t("settings.saveChanges")
+                : t("settings.accounts.add")}
+            </Button>
+            <p>{t("settings.accounts.balanceTodayHint")}</p>
+          </FormFoot>
+        </FormPanel>
+      )}
+
+      {list.length > 0 && (
+        <TableScroll>
+          <Table>
+            <thead>
+              <tr>
+                <Th>{t("settings.accounts.name")}</Th>
+                <Th $align="right">{t("settings.accounts.balance")}</Th>
+                <Th $align="center">{t("settings.accounts.active")}</Th>
+                <Th />
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((a) => (
+                <Dimmed key={a.id} $off={!a.is_active}>
+                  <Td>
+                    <Primary>{a.name}</Primary>
+                    <Secondary>
+                      {[
+                        a.institution !== a.name ? a.institution : "",
+                        kindLabel(a.kind)
+                          ? t(kindLabel(a.kind) as TKey)
+                          : a.kind.replace("_", " "),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </Secondary>
+                  </Td>
+                  <Td $align="right">
+                    <Num>{formatMoney(a.balance, a.currency)}</Num>
+                  </Td>
+                  <Td $align="center">
+                    <Check
+                      type="checkbox"
+                      aria-label={t("settings.accounts.activeFor", {
+                        name: a.name,
+                      })}
+                      checked={a.is_active}
+                      onChange={(e) =>
+                        save.mutate({ id: a.id, is_active: e.target.checked })
+                      }
+                    />
+                  </Td>
+                  <Td>
+                    <Actions>
+                      <IconButton
+                        type="button"
+                        disabled={meta.demo_mode}
+                        onClick={() => startEdit(a)}
+                        aria-label={t("settings.accounts.editFor", {
+                          name: a.name,
+                        })}
+                      >
+                        <PencilSimple size={18} />
+                      </IconButton>
+                      <IconButton
+                        type="button"
+                        $danger
+                        disabled={meta.demo_mode}
+                        onClick={() => del(a.id)}
+                        aria-label={t("settings.accounts.deleteFor", {
+                          name: a.name,
+                        })}
+                      >
+                        <TrashSimple size={18} />
+                      </IconButton>
+                    </Actions>
+                  </Td>
+                </Dimmed>
+              ))}
+            </tbody>
+          </Table>
+        </TableScroll>
+      )}
       {error != null && <ErrorText>{errorText(error)}</ErrorText>}
     </Section>
   );
@@ -566,6 +777,9 @@ function CategoriesSection() {
   const meta = useMeta();
   const [error, setError] = useState<UiError>(null);
   const [draft, setDraft] = useState({ name: "", nature: "essential" });
+  const [formOpen, setFormOpen] = useState(false);
+  // The chip whose actions (archive, delete) are showing.
+  const [picked, setPicked] = useState<number | null>(null);
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
@@ -573,6 +787,7 @@ function CategoriesSection() {
     try {
       await save.mutateAsync({ ...draft });
       setDraft({ ...draft, name: "" });
+      setFormOpen(false);
     } catch (err) {
       setError(err ?? "settings.couldNotSave");
     }
@@ -587,91 +802,138 @@ function CategoriesSection() {
     }
   }
 
+  const all = categories.data ?? [];
+  const archived = all.filter((c) => c.is_archived);
+  const showForm = !meta.demo_mode && formOpen;
+
+  const chip = (c: (typeof all)[number]) => (
+    <Chip key={c.id} $archived={c.is_archived} $open={picked === c.id}>
+      <ChipName
+        type="button"
+        aria-expanded={picked === c.id}
+        onClick={() => setPicked(picked === c.id ? null : c.id)}
+      >
+        {c.name}
+      </ChipName>
+      {picked === c.id && (
+      <>
+      <ChipAction
+        type="button"
+        title={
+          c.is_archived
+            ? t("settings.categories.restore")
+            : t("settings.categories.archive")
+        }
+        aria-label={t(
+          c.is_archived
+            ? "settings.categories.restoreFor"
+            : "settings.categories.archiveFor",
+          { name: c.name },
+        )}
+        onClick={() => {
+          setPicked(null);
+          save.mutate({ id: c.id, is_archived: !c.is_archived });
+        }}
+      >
+        {c.is_archived ? (
+          <ArrowCounterClockwise size={14} />
+        ) : (
+          <Archive size={14} />
+        )}
+      </ChipAction>
+      {!meta.demo_mode && (
+        <ChipAction
+          type="button"
+          $danger
+          aria-label={t("settings.categories.deleteFor", { name: c.name })}
+          onClick={() => del(c.id)}
+        >
+          <X size={14} />
+        </ChipAction>
+      )}
+      </>
+      )}
+    </Chip>
+  );
+
   return (
     <Section>
-      <Stack $gap="md">
+      {!meta.demo_mode && !showForm && (
+        <HeaderAction>
+          <Button type="button" onClick={() => setFormOpen(true)}>
+            <Plus size={16} /> {t("settings.categories.new")}
+          </Button>
+        </HeaderAction>
+      )}
+
+      {showForm && (
+        <FormPanel onSubmit={add}>
+          <FormHead>
+            <h3>{t("settings.categories.new")}</h3>
+            <IconButton
+              type="button"
+              aria-label={t("common.close")}
+              onClick={() => setFormOpen(false)}
+            >
+              <X size={18} />
+            </IconButton>
+          </FormHead>
+          <Field>
+            <FieldLabel>{t("settings.categories.name")}</FieldLabel>
+            <Input
+              required
+              value={draft.name}
+              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+            />
+          </Field>
+          <Field>
+            <FieldLabel>{t("settings.categories.nature")}</FieldLabel>
+            <Select
+              value={draft.nature}
+              onChange={(e) => setDraft({ ...draft, nature: e.target.value })}
+            >
+              {NATURES.map((n) => (
+                <option key={n} value={n}>
+                  {t(NATURE_LABEL[n])}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <FormFoot>
+            <Button type="submit" disabled={save.isPending}>
+              {t("settings.categories.add")}
+            </Button>
+            <p>{t(NATURE_HELP[draft.nature as CategoryNature])}</p>
+          </FormFoot>
+        </FormPanel>
+      )}
+
+      <NatureGrid>
         {NATURES.map((nature) => {
-          const inNature = (categories.data ?? []).filter(
-            (c) => c.nature === nature,
+          const inNature = all.filter(
+            (c) => c.nature === nature && !c.is_archived,
           );
           if (inNature.length === 0) return null;
           return (
             <NatureGroup key={nature}>
-              <NatureLabel $nature={nature}>
-                {t(NATURE_LABEL[nature])}
+              <NatureLabel $nature={nature} title={t(NATURE_HELP[nature])}>
+                {capitalize(t(NATURE_LABEL[nature]))}
+                <small>{inNature.length}</small>
               </NatureLabel>
-              <NatureHint>{t(NATURE_HELP[nature])}</NatureHint>
-              <Row $gap="sm">
-                {inNature.map((c) => (
-                  <Badge key={c.id}>
-                    <CategoryName $archived={c.is_archived}>
-                      {c.name}
-                    </CategoryName>
-                    <ChipButton
-                      type="button"
-                      aria-label={t("settings.categories.toggleArchive", {
-                        name: c.name,
-                      })}
-                      onClick={() =>
-                        save.mutate({
-                          id: c.id,
-                          is_archived: !c.is_archived,
-                        })
-                      }
-                    >
-                      {c.is_archived
-                        ? t("settings.categories.restore")
-                        : t("settings.categories.archive")}
-                    </ChipButton>
-                    {!meta.demo_mode && (
-                      <ChipButton
-                        type="button"
-                        $danger
-                        aria-label={t("settings.categories.deleteFor", {
-                          name: c.name,
-                        })}
-                        onClick={() => del(c.id)}
-                      >
-                        ×
-                      </ChipButton>
-                    )}
-                  </Badge>
-                ))}
-              </Row>
+              <Chips>{inNature.map(chip)}</Chips>
             </NatureGroup>
           );
         })}
-      </Stack>
-
-      <AddForm onSubmit={add}>
-        <Field>
-          <FieldLabel>{t("settings.categories.name")}</FieldLabel>
-          <Input
-            required
-            value={draft.name}
-            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-          />
-        </Field>
-        <Field>
-          <FieldLabel>{t("settings.categories.nature")}</FieldLabel>
-          <Select
-            value={draft.nature}
-            onChange={(e) => setDraft({ ...draft, nature: e.target.value })}
-          >
-            {NATURES.map((n) => (
-              <option key={n} value={n}>
-                {t(NATURE_LABEL[n])}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Button type="submit" disabled={save.isPending}>
-          <Plus size={16} /> {t("settings.categories.add")}
-        </Button>
-        <NatureHint>
-          {t(NATURE_HELP[draft.nature as CategoryNature])}
-        </NatureHint>
-      </AddForm>
+        {archived.length > 0 && (
+          <NatureGroup>
+            <NatureLabel>
+              {t("settings.categories.archived")}
+              <small>{archived.length}</small>
+            </NatureLabel>
+            <Chips>{archived.map(chip)}</Chips>
+          </NatureGroup>
+        )}
+      </NatureGrid>
       {error != null && <ErrorText>{errorText(error)}</ErrorText>}
     </Section>
   );
@@ -685,6 +947,7 @@ function MerchantRulesSection() {
   const remove = useDeleteMerchantRule();
   const meta = useMeta();
   const [error, setError] = useState<UiError>(null);
+  const [formOpen, setFormOpen] = useState(false);
   const [draft, setDraft] = useState({
     pattern: "",
     match_type: "contains",
@@ -709,67 +972,37 @@ function MerchantRulesSection() {
         priority: Number(draft.priority) || 100,
       });
       setDraft({ ...draft, pattern: "", merchant_clean: "" });
+      setFormOpen(false);
     } catch (err) {
       setError(err ?? "settings.couldNotSave");
     }
   }
 
+  const list = rules.data ?? [];
+  const showForm = !meta.demo_mode && formOpen;
+
   return (
     <Section>
-      <Muted>{t("settings.merchant.intro")}</Muted>
+      {!meta.demo_mode && !showForm && (
+        <HeaderAction>
+          <Button type="button" onClick={() => setFormOpen(true)}>
+            <Plus size={16} /> {t("settings.merchant.new")}
+          </Button>
+        </HeaderAction>
+      )}
 
-      <TableScroll>
-        <Table>
-          <thead>
-            <tr>
-              <Th>{t("settings.merchant.pattern")}</Th>
-              <Th>{t("settings.merchant.match")}</Th>
-              <Th>{t("settings.merchant.category")}</Th>
-              <Th>{t("settings.merchant.cleanName")}</Th>
-              <Th $align="right">{t("settings.merchant.priority")}</Th>
-              <Th $align="right">{t("settings.merchant.hits")}</Th>
-              <Th />
-            </tr>
-          </thead>
-          <tbody>
-            {(rules.data ?? []).map((r) => (
-              <tr key={r.id}>
-                <Td>
-                  <Num>{r.pattern}</Num>
-                </Td>
-                <Td>
-                  {r.match_type === "regex"
-                    ? t("settings.merchant.regex")
-                    : t("settings.merchant.contains")}
-                </Td>
-                <Td>{r.category_id ? catName.get(r.category_id) : "—"}</Td>
-                <Td>{r.merchant_clean || "—"}</Td>
-                <Td $align="right">
-                  <Num>{r.priority}</Num>
-                </Td>
-                <Td $align="right">
-                  <Num>{r.hit_count}</Num>
-                </Td>
-                <Td>
-                  <GhostButton
-                    type="button"
-                    disabled={meta.demo_mode}
-                    aria-label={t("settings.merchant.deleteFor", {
-                      pattern: r.pattern,
-                    })}
-                    onClick={() => remove.mutate(r.id)}
-                  >
-                    <TrashSimple size={14} />
-                  </GhostButton>
-                </Td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-      </TableScroll>
-
-      {!meta.demo_mode && (
-        <AddForm onSubmit={add}>
+      {showForm && (
+        <FormPanel onSubmit={add}>
+          <FormHead>
+            <h3>{t("settings.merchant.new")}</h3>
+            <IconButton
+              type="button"
+              aria-label={t("common.close")}
+              onClick={() => setFormOpen(false)}
+            >
+              <X size={18} />
+            </IconButton>
+          </FormHead>
           <Field>
             <FieldLabel>{t("settings.merchant.pattern")}</FieldLabel>
             <Input
@@ -827,10 +1060,65 @@ function MerchantRulesSection() {
               onChange={(e) => setDraft({ ...draft, priority: e.target.value })}
             />
           </Field>
-          <Button type="submit" disabled={save.isPending}>
-            <Plus size={16} /> {t("settings.merchant.add")}
-          </Button>
-        </AddForm>
+          <FormFoot>
+            <Button type="submit" disabled={save.isPending}>
+              {t("settings.merchant.add")}
+            </Button>
+          </FormFoot>
+        </FormPanel>
+      )}
+
+      {list.length > 0 && (
+        <TableScroll>
+          <Table>
+            <thead>
+              <tr>
+                <Th>{t("settings.merchant.pattern")}</Th>
+                <Th>{t("settings.merchant.category")}</Th>
+                <WideTh $align="right">{t("settings.merchant.priority")}</WideTh>
+                <WideTh $align="right">{t("settings.merchant.hits")}</WideTh>
+                <Th />
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((r) => (
+                <tr key={r.id}>
+                  <Td>
+                    <Primary>{r.merchant_clean || r.pattern}</Primary>
+                    <Secondary>
+                      {r.match_type === "regex"
+                        ? t("settings.merchant.regex")
+                        : t("settings.merchant.contains")}{" "}
+                      <Num>“{r.pattern}”</Num>
+                    </Secondary>
+                  </Td>
+                  <Td>{r.category_id ? catName.get(r.category_id) : "—"}</Td>
+                  <WideTd $align="right">
+                    <Num>{r.priority}</Num>
+                  </WideTd>
+                  <WideTd $align="right">
+                    <Num>{r.hit_count}</Num>
+                  </WideTd>
+                  <Td>
+                    <Actions>
+                      <IconButton
+                        type="button"
+                        $danger
+                        disabled={meta.demo_mode}
+                        aria-label={t("settings.merchant.deleteFor", {
+                          pattern: r.pattern,
+                        })}
+                        onClick={() => remove.mutate(r.id)}
+                      >
+                        <TrashSimple size={18} />
+                      </IconButton>
+                    </Actions>
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        </TableScroll>
       )}
       {error != null && <ErrorText>{errorText(error)}</ErrorText>}
     </Section>
@@ -850,6 +1138,7 @@ function RecurringRulesSection() {
   const meta = useMeta();
   const [error, setError] = useState<UiError>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
   const [draft, setDraft] = useState({
     name: "",
     account_id: "",
@@ -887,6 +1176,7 @@ function RecurringRulesSection() {
 
   function cancelEdit() {
     setEditingId(null);
+    setFormOpen(false);
     setDraft({
       name: "",
       account_id: "",
@@ -921,98 +1211,39 @@ function RecurringRulesSection() {
         cancelEdit();
       } else {
         await save.mutateAsync(body);
-        setDraft({ ...draft, name: "", amount: "" });
+        cancelEdit();
       }
     } catch (err) {
       setError(err ?? "settings.couldNotSave");
     }
   }
 
+  const list = rules.data ?? [];
+  const showForm = !meta.demo_mode && (formOpen || editingId !== null);
+  const editingName = list.find((r) => r.id === editingId)?.name ?? "";
+
   return (
     <Section>
-      <Muted>{t("settings.recurring.intro")}</Muted>
-
-      <TableScroll>
-        <Table>
-          <thead>
-            <tr>
-              <Th>{t("settings.recurring.name")}</Th>
-              <Th>{t("settings.recurring.account")}</Th>
-              <Th>{t("settings.recurring.category")}</Th>
-              <Th $align="right">{t("settings.recurring.amount")}</Th>
-              <Th>{t("settings.recurring.every")}</Th>
-              <Th>{t("settings.recurring.lastRun")}</Th>
-              <Th />
-            </tr>
-          </thead>
-          <tbody>
-            {(rules.data ?? []).map((r) => (
-              <tr key={r.id}>
-                <Td>
-                  {r.name}
-                  {r.is_income ? ` ${t("settings.recurring.incomeTag")}` : ""}
-                </Td>
-                <Td>{accountName.get(r.account_id) ?? "—"}</Td>
-                <Td>{r.category_id ? catName.get(r.category_id) : "—"}</Td>
-                <Td $align="right">
-                  <Num>{formatMoney(r.amount, r.currency)}</Num>
-                </Td>
-                <Td>
-                  {r.frequency === "monthly"
-                    ? t("settings.recurring.monthlyDay", {
-                        day: r.day_of_month,
-                      })
-                    : t(FREQ_LABEL[r.frequency])}
-                </Td>
-                <Td>
-                  {r.last_generated_date ? (
-                    <Num>{formatDate(r.last_generated_date)}</Num>
-                  ) : (
-                    t("settings.recurring.never")
-                  )}
-                </Td>
-                <Td>
-                  {!meta.demo_mode && (
-                    <Row $gap="sm">
-                      <GhostButton
-                        type="button"
-                        aria-label={t("settings.recurring.editFor", {
-                          name: r.name,
-                        })}
-                        onClick={() => startEdit(r)}
-                      >
-                        <PencilSimple size={14} />
-                      </GhostButton>
-                      <GhostButton
-                        type="button"
-                        onClick={() => run.mutate(r.id)}
-                        disabled={run.isPending}
-                      >
-                        {t("settings.recurring.runNow")}
-                      </GhostButton>
-                      <GhostButton
-                        type="button"
-                        aria-label={t("settings.recurring.deleteFor", {
-                          name: r.name,
-                        })}
-                        onClick={() => remove.mutate(r.id)}
-                      >
-                        <TrashSimple size={14} />
-                      </GhostButton>
-                    </Row>
-                  )}
-                </Td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-      </TableScroll>
-
-      {editingId !== null && (
-        <strong>{t("settings.recurring.editing", { id: editingId })}</strong>
+      {!meta.demo_mode && !showForm && (
+        <HeaderAction>
+          <Button type="button" onClick={() => setFormOpen(true)}>
+            <Plus size={16} /> {t("settings.recurring.new")}
+          </Button>
+        </HeaderAction>
       )}
-      {!meta.demo_mode && (
-        <AddForm onSubmit={submit}>
+
+      {showForm && (
+        <FormPanel onSubmit={submit}>
+          <FormHead>
+            <h3>
+              {editingId !== null
+                ? t("settings.recurring.editing", { name: editingName })
+                : t("settings.recurring.new")}
+            </h3>
+            <IconButton type="button" aria-label={t("common.close")} onClick={cancelEdit}>
+              <X size={18} />
+            </IconButton>
+          </FormHead>
           <Field>
             <FieldLabel>{t("settings.recurring.name")}</FieldLabel>
             <Input
@@ -1121,18 +1352,112 @@ function RecurringRulesSection() {
               <option value="income">{t("settings.recurring.income")}</option>
             </Select>
           </Field>
-          <Button type="submit" disabled={save.isPending}>
-            <Plus size={16} />{" "}
-            {editingId !== null
-              ? t("settings.saveChanges")
-              : t("settings.recurring.add")}
-          </Button>
-          {editingId !== null && (
-            <GhostButton type="button" onClick={cancelEdit}>
-              {t("common.cancel")}
-            </GhostButton>
-          )}
-        </AddForm>
+          <FormFoot>
+            <Button type="submit" disabled={save.isPending}>
+              {editingId !== null
+                ? t("settings.saveChanges")
+                : t("settings.recurring.add")}
+            </Button>
+          </FormFoot>
+        </FormPanel>
+      )}
+
+      {list.length > 0 && (
+        <TableScroll>
+          <Table>
+            <thead>
+              <tr>
+                <Th>{t("settings.recurring.name")}</Th>
+                <Th $align="right">{t("settings.recurring.amount")}</Th>
+                <WideTh>{t("settings.recurring.every")}</WideTh>
+                <WideTh>{t("settings.recurring.lastRun")}</WideTh>
+                <Th />
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((r) => (
+                <tr key={r.id}>
+                  <Td>
+                    <Primary>
+                      {r.name}
+                      {r.is_income ? ` ${t("settings.recurring.incomeTag")}` : ""}
+                    </Primary>
+                    <Secondary>
+                      {[
+                        accountName.get(r.account_id),
+                        r.category_id ? catName.get(r.category_id) : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </Secondary>
+                    <PhoneOnly>
+                      {r.frequency === "monthly"
+                        ? t("settings.recurring.monthlyDay", {
+                            day: r.day_of_month,
+                          })
+                        : t(FREQ_LABEL[r.frequency])}
+                    </PhoneOnly>
+                  </Td>
+                  <Td $align="right">
+                    <Num $tone={r.is_income ? "success" : undefined}>
+                      {formatMoney(r.amount, r.currency)}
+                    </Num>
+                  </Td>
+                  <WideTd>
+                    {r.frequency === "monthly"
+                      ? t("settings.recurring.monthlyDay", {
+                          day: r.day_of_month,
+                        })
+                      : t(FREQ_LABEL[r.frequency])}
+                  </WideTd>
+                  <WideTd>
+                    {r.last_generated_date ? (
+                      <Num>{formatDate(r.last_generated_date)}</Num>
+                    ) : (
+                      <Secondary as="span">{t("settings.recurring.never")}</Secondary>
+                    )}
+                  </WideTd>
+                  <Td>
+                    {!meta.demo_mode && (
+                      <Actions>
+                        <IconButton
+                          type="button"
+                          title={t("settings.recurring.runNow")}
+                          aria-label={t("settings.recurring.runNowFor", {
+                            name: r.name,
+                          })}
+                          onClick={() => run.mutate(r.id)}
+                          disabled={run.isPending}
+                        >
+                          <Play size={18} />
+                        </IconButton>
+                        <IconButton
+                          type="button"
+                          aria-label={t("settings.recurring.editFor", {
+                            name: r.name,
+                          })}
+                          onClick={() => startEdit(r)}
+                        >
+                          <PencilSimple size={18} />
+                        </IconButton>
+                        <IconButton
+                          type="button"
+                          $danger
+                          aria-label={t("settings.recurring.deleteFor", {
+                            name: r.name,
+                          })}
+                          onClick={() => remove.mutate(r.id)}
+                        >
+                          <TrashSimple size={18} />
+                        </IconButton>
+                      </Actions>
+                    )}
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        </TableScroll>
       )}
       {error != null && <ErrorText>{errorText(error)}</ErrorText>}
     </Section>
@@ -1197,7 +1522,7 @@ const SECTION_ICON: Record<SettingsSection, Icon> = {
 
 const Layout = styled.div`
   display: grid;
-  grid-template-columns: 15.5rem minmax(0, 68rem);
+  grid-template-columns: 17rem minmax(0, 68rem);
   gap: ${({ theme }) => theme.space.xxxl};
   align-items: start;
 
@@ -1347,8 +1672,25 @@ const BackLink = styled(Link)`
 
 const Header = styled.header`
   display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.space.lg};
+  flex-wrap: wrap;
+`;
+
+const HeaderText = styled.div`
+  display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.space.xs};
+`;
+
+const Slot = styled.div`
+  display: flex;
+  gap: ${({ theme }) => theme.space.sm};
+
+  &:empty {
+    display: none;
+  }
 `;
 
 const Heading = styled.h2`
@@ -1394,6 +1736,7 @@ export function Settings() {
   const me = useMe();
   const [params] = useSearchParams();
   const phone = useMediaQuery(`(max-width: ${MD_PX - 0.02}px)`);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
 
   const isAdmin = !!me.data?.is_admin;
   const sections = SECTIONS.filter((s) => s.id !== "admin" || isAdmin);
@@ -1457,16 +1800,21 @@ export function Settings() {
         {!phone && menu}
         <Stack $gap="xl">
           <Header>
-            <Heading>{t(`settings.menu.sections.${section}`)}</Heading>
-            <Lede>{t(`settings.menu.hints.${section}`)}</Lede>
-            <HowItWorks>
-              <summary>
-                <Info size={16} aria-hidden /> {t("settings.menu.howItWorks")}
-              </summary>
-              <p>{t(`settings.menu.help.${section}`)}</p>
-            </HowItWorks>
+            <HeaderText>
+              <Heading>{t(`settings.menu.sections.${section}`)}</Heading>
+              <Lede>{t(`settings.menu.hints.${section}`)}</Lede>
+              <HowItWorks>
+                <summary>
+                  <Info size={16} aria-hidden /> {t("settings.menu.howItWorks")}
+                </summary>
+                <p>{t(`settings.menu.help.${section}`)}</p>
+              </HowItWorks>
+            </HeaderText>
+            <Slot ref={setSlot} />
           </Header>
-          <SectionBody id={section} />
+          <HeaderSlot.Provider value={slot}>
+            <SectionBody key={section} id={section} />
+          </HeaderSlot.Provider>
         </Stack>
       </Layout>
     </Stack>
