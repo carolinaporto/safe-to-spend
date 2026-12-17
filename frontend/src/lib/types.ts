@@ -244,7 +244,11 @@ export interface PlanConfig {
 // ---------------------------------------------------------------- import
 
 export type MerchantMatchType = "contains" | "regex";
-export type ImportRowStatus = "new" | "duplicate" | "uncategorized";
+export type ImportRowStatus =
+  | "new"
+  | "duplicate"
+  | "uncategorized"
+  | "card_payment";
 
 export interface MerchantRule {
   id: number;
@@ -283,7 +287,13 @@ export interface ImportPreview {
   account_id: number;
   filename: string;
   rows: PreviewRow[];
-  summary: { total: number; new: number; duplicate: number; uncategorized: number };
+  summary: {
+    total: number;
+    new: number;
+    duplicate: number;
+    uncategorized: number;
+    card_payment: number;
+  };
 }
 
 export interface ImportCommitResult {
