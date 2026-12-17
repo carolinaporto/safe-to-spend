@@ -9,6 +9,7 @@ import datetime as dt
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from backend import clock
 from backend.database import get_db
 from backend.deps import require_auth
 from backend.models.enums import BudgetMode
@@ -75,7 +76,7 @@ def sweep_month_leftover(
 ) -> MovedOut:
     """Move a finished month's leftover into savings (sweep rule)."""
     config = get_plan_config(db)
-    month = body.month or (dt.date.today().replace(day=1) - dt.timedelta(days=1))
+    month = body.month or (clock.today(db).replace(day=1) - dt.timedelta(days=1))
     return _moved(
         monthly.sweep_leftover(db, config, body.from_account_id, month)
     )
@@ -154,7 +155,7 @@ def _month(f: monthly.MonthFigures) -> MonthOut:
 def monthly_summary(db: Session = Depends(get_db)) -> MonthlyOut:
     """The monthly mode's month: what's spendable, spent and left, the
     months before it, and the savings so far."""
-    today = dt.date.today()
+    today = clock.today(db)
     config = get_plan_config(db)
     if config.mode != BudgetMode.monthly:
         raise HTTPException(

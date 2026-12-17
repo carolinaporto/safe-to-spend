@@ -3,6 +3,7 @@ import datetime as dt
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from backend import clock
 from backend.database import get_db
 from backend.deps import require_auth, require_cron_secret
 from backend.schemas.common import ApiModel, RateStr
@@ -42,7 +43,7 @@ def read_rate(
 )
 def fetch_fx(db: Session = Depends(get_db)) -> dict:
     """Daily job (09:00 UTC): store today's USD<->BRL rates."""
-    today = dt.date.today()
+    today = clock.today(db)
     try:
         pairs = fx_provider.fetch_usd_brl(today)
     except Exception as exc:  # provider failure is reported, not raised

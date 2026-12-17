@@ -21,6 +21,9 @@ class User(Base):
     is_admin: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="false"
     )
+    # IANA zone ("America/Sao_Paulo") the browser reports; "today" for this
+    # user is computed on it (backend.clock). None until the first request.
+    timezone: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # Bumped to sign this user out everywhere (phase M2).
     token_version: Mapped[int] = mapped_column(
         Integer, default=1, server_default="1"

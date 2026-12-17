@@ -2,10 +2,11 @@ import hmac
 from collections.abc import Iterator
 
 import jwt
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from backend import clock
 from backend.config import get_settings
 from backend.database import get_db
 from backend.models.user import User
@@ -53,6 +54,7 @@ def _unauthorized() -> HTTPException:
 
 
 def require_auth(
+    request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(_bearer),
     db: Session = Depends(get_db),
 ) -> Iterator[User]:
@@ -70,8 +72,16 @@ def require_auth(
     user = db.get(User, user_id)
     if user is None or payload.get("uver") != user.token_version:
         raise _unauthorized()
+    # The browser's time zone: remembered on the user (for requests that
+    # don't send it) and used for "today" in this request (backend.clock).
+    sent = clock.valid_timezone(request.headers.get("X-Timezone"))
+    if sent and sent != user.timezone:
+        user.timezone = sent
+        db.commit()
     previous = dict(db.info)
     scope_to_user(db, user.id)
+    if user.timezone:
+        db.info[clock.TZ_KEY] = user.timezone
     try:
         yield user
     finally:

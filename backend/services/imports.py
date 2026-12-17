@@ -13,6 +13,7 @@ from backend.importers.base import content_key
 from backend.models.account import Account
 from backend.models.category import Category
 from backend.models.enums import (
+    AccountKind,
     CategoryNature,
     TransactionDirection,
     TransactionKind,
@@ -116,6 +117,26 @@ def _existing_keys(
     return keys, externals
 
 
+
+def _fix_generic_card_signs(
+    account: Account, parser: str, rows: list[ParsedRow]
+) -> None:
+    """The generic parser reads amounts the bank-account way (negative = money
+    out). Many card exports list purchases as positive instead; on a card
+    account, when most rows came out as money in, flip them all. A card
+    statement is mostly purchases, never mostly payments and refunds."""
+    if parser != "generic" or account.kind != AccountKind.credit_card or not rows:
+        return
+    inbound = sum(1 for r in rows if r.direction == TransactionDirection.in_)
+    if inbound * 2 <= len(rows):
+        return
+    for r in rows:
+        r.direction = (
+            TransactionDirection.out
+            if r.direction == TransactionDirection.in_
+            else TransactionDirection.in_
+        )
+
 def build_preview(
     db: Session,
     account: Account,
@@ -124,6 +145,7 @@ def build_preview(
     parser_name: str | None,
 ) -> Preview:
     parser, parsed = parse_csv(content, account.currency.value, parser_name)
+    _fix_generic_card_signs(account, parser, parsed)
     rules = load_rules(db)
     learned = learned_categories(db)
     cards = card_name_keys(db)

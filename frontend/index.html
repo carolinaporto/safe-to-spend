@@ -11,6 +11,14 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231E2227'/%3E%3Crect x='6' y='18' width='5' height='8' rx='1' fill='%234A5636'/%3E%3Crect x='13.5' y='12' width='5' height='14' rx='1' fill='%234A5636'/%3E%3Crect x='21' y='6' width='5' height='20' rx='1' fill='%23B9D46A'/%3E%3C/svg%3E"
     />
     <title>safe-to-spend</title>
+    <!-- Installable: "Adicionar à tela de início" opens it full screen with
+         its own icon (iPhone reads the apple-* tags, Android the manifest). -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="safe-to-spend" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <!-- First paint before any JS: follow the system theme. main.tsx then
          applies a stored per-device choice before React renders. -->
     <style>

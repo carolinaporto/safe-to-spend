@@ -512,3 +512,61 @@ def test_ofx_upload_through_the_api(
     body = resp.json()
     assert body["parser"] == "ofx"
     assert len(body["rows"]) == 3
+
+
+# ------------------------------------------------- generic file on a card
+
+
+def _rows(*signs: str):
+    import datetime as dt
+    from decimal import Decimal
+
+    from backend.importers.base import ParsedRow
+    from backend.models.enums import TransactionDirection
+
+    return [
+        ParsedRow(
+            date=dt.date(2026, 12, i + 1),
+            amount=Decimal("10.00"),
+            direction=TransactionDirection.in_ if s == "+" else TransactionDirection.out,
+            currency="BRL",
+            merchant_raw=f"LOJA {i}",
+        )
+        for i, s in enumerate(signs)
+    ]
+
+
+def _account(kind):
+    from backend.models.account import Account
+
+    return Account(name="x", kind=kind)
+
+
+def test_generic_card_with_positive_purchases_is_flipped() -> None:
+    from backend.models.enums import AccountKind
+    from backend.services.imports import _fix_generic_card_signs
+
+    # Purchases positive (read as "in"), one payment negative.
+    rows = _rows("+", "+", "+", "-")
+    _fix_generic_card_signs(_account(AccountKind.credit_card), "generic", rows)
+    assert [r.direction.value for r in rows] == ["out", "out", "out", "in"]
+
+
+def test_generic_card_already_negative_is_left_alone() -> None:
+    from backend.models.enums import AccountKind
+    from backend.services.imports import _fix_generic_card_signs
+
+    rows = _rows("-", "-", "-", "+")
+    _fix_generic_card_signs(_account(AccountKind.credit_card), "generic", rows)
+    assert [r.direction.value for r in rows] == ["out", "out", "out", "in"]
+
+
+def test_only_generic_files_on_cards_are_touched() -> None:
+    from backend.models.enums import AccountKind
+    from backend.services.imports import _fix_generic_card_signs
+
+    rows = _rows("+", "+", "-")
+    _fix_generic_card_signs(_account(AccountKind.checking), "generic", rows)
+    assert [r.direction.value for r in rows] == ["in", "in", "out"]
+    _fix_generic_card_signs(_account(AccountKind.credit_card), "nubank_card", rows)
+    assert [r.direction.value for r in rows] == ["in", "in", "out"]

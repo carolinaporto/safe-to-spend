@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend import clock
 from backend.database import get_db
 from backend.deps import require_auth
 from backend.models.category import Category
@@ -206,7 +207,7 @@ def by_category_endpoint(
     group: str | None = Query(default=None),
     db: Session = Depends(get_db),
 ) -> ByCategoryOut:
-    today = dt.date.today()
+    today = clock.today(db)
     date_from = date_from or month_start(today)
     date_to = date_to or today
     cats = _category_lookup(db)
@@ -250,7 +251,7 @@ def month_summary(
 ) -> MonthSummary:
     first = dt.date.fromisoformat(f"{month}-01")
     last = add_months(first, 1) - dt.timedelta(days=1)
-    today = dt.date.today()
+    today = clock.today(db)
     cats = _category_lookup(db)
 
     rows = [
@@ -358,7 +359,7 @@ def cashflow(
     months: int = Query(default=12, ge=1, le=36),
     db: Session = Depends(get_db),
 ) -> CashflowOut:
-    today = dt.date.today()
+    today = clock.today(db)
     start = add_months(month_start(today), -(months - 1))
 
     spend: dict[str, dict[str, Decimal]] = {}
@@ -411,7 +412,7 @@ class ProjectionOut(ApiModel):
 
 @router.get("/projection", response_model=ProjectionOut)
 def projection(db: Session = Depends(get_db)) -> ProjectionOut:
-    today = dt.date.today()
+    today = clock.today(db)
     config = get_plan_config(db)
     db.commit()
 

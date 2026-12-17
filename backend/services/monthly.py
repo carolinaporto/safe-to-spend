@@ -42,6 +42,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from backend import clock
 from backend.models.account import Account
 from backend.models.budget_month import BudgetMonth
 from backend.models.enums import AccountKind, BudgetMode, LeftoverRule
@@ -371,7 +372,7 @@ def record_savings(
 ) -> Transfer:
     """Move the month's planned savings into the savings account (once)."""
     _require_monthly(config)
-    today = today or dt.date.today()
+    today = today or clock.today(db)
     month = month_start(month or today)
     row = _month_row(db, config, month, today)
     if _transfer_exists(db, row.savings_transfer_id):
@@ -406,7 +407,7 @@ def sweep_leftover(
 ) -> Transfer:
     """Move a finished month's leftover into savings (sweep rule, once)."""
     _require_monthly(config)
-    today = today or dt.date.today()
+    today = today or clock.today(db)
     month = month_start(month)
     if month >= month_start(today):
         raise HTTPException(

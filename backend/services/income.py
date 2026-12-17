@@ -20,6 +20,7 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from backend import clock
 from backend.models.category import Category
 from backend.models.enums import AccountKind, TransactionKind
 from backend.models.transaction import Transaction
@@ -41,7 +42,7 @@ def _amounts(buckets: dict[str, dict[str, Decimal]]) -> list[dict]:
 
 
 def income_summary(db: Session, today: dt.date | None = None) -> dict:
-    today = today or dt.date.today()
+    today = today or clock.today(db)
     base = base_currency(db)
     categories = {c.id: c.name for c in db.execute(select(Category)).scalars()}
 
