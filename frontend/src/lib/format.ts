@@ -135,6 +135,11 @@ export function formatShortDate(iso: string): string {
   return dtf({ day: "numeric", month: "short" }).format(utcDate(iso));
 }
 
+/** "seg., 15 de dez." (pt-BR) · "Mon, Dec 15" (en): a day heading in lists. */
+export function formatDayHeading(iso: string): string {
+  return dtf({ weekday: "short", day: "numeric", month: "short" }).format(utcDate(iso));
+}
+
 /** "dez 26" (pt-BR) · "Dec 26" (en) — compact month for chart axes. */
 export function shortMonth(iso: string): string {
   const d = utcDate(`${iso.slice(0, 7)}-01`);
