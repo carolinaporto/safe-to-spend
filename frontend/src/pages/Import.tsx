@@ -45,6 +45,7 @@ import {
 } from "../lib/queries";
 import { settingsPath } from "../lib/routes";
 import type { ImportRowStatus, PreviewRow, WisePreview } from "../lib/types";
+import { FlowTag } from "../components/FlowTag";
 import type { Theme } from "../theme";
 import { revealElement, useUrlIntent } from "./ledger/focus";
 
@@ -841,7 +842,8 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
                             <Num>
                               {r.direction === "in" ? "+" : "−"}
                               {formatMoney(r.amount, r.currency)}
-                            </Num>
+                            </Num>{" "}
+                            <FlowTag direction={r.direction} />
                           </Td>
                           <Td $align="right">
                             <Num>{formatMoney(r.amount_usd)}</Num>

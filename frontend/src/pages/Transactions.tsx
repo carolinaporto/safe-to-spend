@@ -88,6 +88,7 @@ import {
   parseLedgerTab,
   tabId,
 } from "./ledger/LedgerTabs";
+import { FlowTag } from "../components/FlowTag";
 import { TxCards } from "./ledger/TxCards";
 
 const FILTER_KEYS = [
@@ -808,7 +809,8 @@ function AllTransactionsView() {
               <Amount $in={tx.direction === "in"}>
                 {tx.direction === "in" ? "+" : "−"}
                 {formatMoney(tx.amount, tx.currency)}
-              </Amount>
+              </Amount>{" "}
+              {tx.kind !== "transfer" && <FlowTag direction={tx.direction} />}
               {tx.currency !== getBaseCurrency() && (
                 <Secondary
                   title={t("transactions.col.inBase", {
