@@ -1,4 +1,6 @@
 import { ArrowsLeftRight, Warning } from "@phosphor-icons/react";
+
+import { FlowTag } from "../../components/FlowTag";
 import styled from "styled-components";
 
 import { PotToggle } from "../../components/plan/PotToggle";
@@ -144,6 +146,7 @@ export function TxCards({
                 <span>{formatDate(tx.date)}</span>
                 <span aria-hidden>·</span>
                 <span>{accountName.get(tx.account_id) ?? "—"}</span>
+                {!isTransfer && <FlowTag direction={tx.direction} />}
                 {isTransfer ? (
                   <Chip>
                     <ArrowsLeftRight size={12} aria-hidden />

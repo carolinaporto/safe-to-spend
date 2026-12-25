@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import styled from "styled-components";
 
 import { useT, type TKey } from "../i18n";
+import { FlowTag } from "./FlowTag";
 import { formatDate, formatMoney, getBaseCurrency } from "../lib/format";
 import {
   useAccounts,
@@ -104,7 +105,8 @@ export function ReviewQueue() {
                   <Amount $in={tx.direction === "in"}>
                     {tx.direction === "in" ? "+" : "−"}
                     {formatMoney(tx.amount, tx.currency)}
-                  </Amount>
+                  </Amount>{" "}
+                  <FlowTag direction={tx.direction} />
                   {tx.currency !== getBaseCurrency() && (
                     <> (≈ {formatMoney(tx.amount_usd)})</>
                   )}
