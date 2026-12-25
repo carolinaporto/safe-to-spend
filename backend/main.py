@@ -15,6 +15,7 @@ from backend.routers import (
     backup,
     budgets,
     categories,
+    connections,
     dashboard,
     feedback,
     fx,
@@ -82,6 +83,7 @@ app.include_router(plan_config.router)
 app.include_router(plan.router)
 app.include_router(merchant_rules.router)
 app.include_router(imports.router)
+app.include_router(connections.router)
 app.include_router(transfers.router)
 app.include_router(people.router)
 app.include_router(recurring_rules.router)

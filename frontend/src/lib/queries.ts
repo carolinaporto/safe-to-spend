@@ -7,6 +7,7 @@ import {
 import { api, apiForm } from "./api";
 import type {
   Account,
+  BankConnections,
   ByCategory,
   CardPanel,
   CashflowMonth,
@@ -34,6 +35,7 @@ import type {
   TransactionPage,
   Transfer,
   TransferSummary,
+  WisePreview,
 } from "./types";
 
 // ---------------------------------------------------------------- accounts
@@ -481,6 +483,7 @@ function importForm(
 
 export function useImportPreview() {
   return useMutation({
+    meta: { readOnly: true, silent: true },
     mutationFn: ({
       accountId,
       parser,
@@ -494,6 +497,76 @@ export function useImportPreview() {
         "/api/imports/preview",
         importForm(accountId, parser, file),
       ),
+  });
+}
+
+// --------------------------------------------------- bank connections
+
+export function useConnections() {
+  return useQuery({
+    queryKey: ["connections"],
+    queryFn: () => api<BankConnections>("/api/connections"),
+  });
+}
+
+export function useConnectWise() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: (token: string) =>
+      api("/api/connections/wise", {
+        method: "PUT",
+        body: JSON.stringify({ token }),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["connections"] }),
+  });
+}
+
+export function useDisconnectWise() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api("/api/connections/wise", { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["connections"] }),
+  });
+}
+
+export function useWisePreview() {
+  return useMutation({
+    meta: { readOnly: true, silent: true },
+    mutationFn: ({ accountId, since }: { accountId: number; since?: string }) =>
+      api<WisePreview>("/api/imports/wise/preview", {
+        method: "POST",
+        body: JSON.stringify({ account_id: accountId, since: since || null }),
+      }),
+  });
+}
+
+export function useWiseCommit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: {
+      accountId: number;
+      since: string;
+      until: string;
+      overrides: Record<string, number | null>;
+      skip: string[];
+    }) =>
+      api<ImportCommitResult>("/api/imports/wise/commit", {
+        method: "POST",
+        body: JSON.stringify({
+          account_id: body.accountId,
+          since: body.since,
+          until: body.until,
+          overrides: body.overrides,
+          skip: body.skip,
+        }),
+      }),
+    onSuccess: () => {
+      invalidateLedger(qc);
+      qc.invalidateQueries({ queryKey: ["review-queue"] });
+      qc.invalidateQueries({ queryKey: ["merchant-rules"] });
+      qc.invalidateQueries({ queryKey: ["connections"] });
+    },
   });
 }
 

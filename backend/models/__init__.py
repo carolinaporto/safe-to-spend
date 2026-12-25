@@ -3,6 +3,7 @@
 from backend.database import Base
 from backend.models.account import Account
 from backend.models.account_token import Invite, PasswordReset
+from backend.models.bank_connection import BankConnection
 from backend.models.budget import Budget
 from backend.models.budget_month import BudgetMonth
 from backend.models.category import Category
@@ -40,6 +41,7 @@ LEDGER_MODELS: tuple[type[Base], ...] = (
 __all__ = [
     "Base",
     "Account",
+    "BankConnection",
     "Budget",
     "BudgetMonth",
     "Category",

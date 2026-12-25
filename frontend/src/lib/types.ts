@@ -296,6 +296,33 @@ export interface ImportPreview {
   };
 }
 
+export interface WisePreview extends ImportPreview {
+  /** First day read (the user's calendar). */
+  since: string;
+  /** End of the window read; the commit reads exactly this window again. */
+  until: string;
+  /** Activities left out, by reason. */
+  skipped: Partial<
+    Record<
+      "other_currency" | "conversion" | "pending" | "cancelled" | "unreadable",
+      number
+    >
+  >;
+}
+
+export interface BankConnection {
+  provider: "wise";
+  token_hint: string;
+  created_at: string;
+  last_synced_at: string | null;
+}
+
+export interface BankConnections {
+  /** False when the server isn't set up for bank connections. */
+  available: boolean;
+  connections: BankConnection[];
+}
+
 export interface ImportCommitResult {
   batch_id: number;
   parser: string;
