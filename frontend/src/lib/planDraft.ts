@@ -79,6 +79,13 @@ export function draftFromPlan(plan: Plan): PlanDraft {
 
 const filled = (s: string) => s.trim() !== "";
 
+/** A stated amount starts on the date typed (spending since then comes off
+ *  it). A pot made of the account balances has no start to ask for: it is
+ *  today's balances, so it starts today. */
+function potStart(draft: PlanDraft): string {
+  return draft.pot.source === "amount" ? draft.pot.startDate : isoToday();
+}
+
 /** The request for `PUT /api/plan`. Only the chosen mode's numbers are
  *  sent; the other mode's stay as they were. */
 export function draftToUpdate(draft: PlanDraft): PlanUpdate {
@@ -90,7 +97,7 @@ export function draftToUpdate(draft: PlanDraft): PlanUpdate {
     body.pot = {
       source: p.source,
       amount: p.source === "amount" ? p.amount.trim() || null : undefined,
-      start_date: p.startDate,
+      start_date: potStart(draft),
       end_date: p.endDate,
       emergency_reserve: p.reserve.trim() || "0",
       committed_costs: p.committedCosts.filter(
@@ -125,7 +132,7 @@ export function draftProblem(draft: PlanDraft): string | null {
     if (draft.pot.source === "amount" && !filled(draft.pot.amount))
       return "How much money is in the pot?";
     if (!draft.pot.endDate) return "When does the money need to last until?";
-    if (draft.pot.endDate <= draft.pot.startDate)
+    if (draft.pot.endDate <= potStart(draft))
       return "The end date must be after the start date.";
   } else {
     if (!filled(draft.monthly.income)) return "How much do you receive per month?";

@@ -277,15 +277,19 @@ export function PotFields({ draft, onChange, disabled }: Props) {
             />
           </Field>
         )}
-        <Field>
-          <FieldLabel>{t("plan.pot.from")}</FieldLabel>
-          <Input
-            type="date"
-            disabled={disabled}
-            value={pot.startDate}
-            onChange={(e) => set({ startDate: e.target.value })}
-          />
-        </Field>
+        {/* Only a stated amount has a start: what was spent since then
+            comes off it. A pot made of the balances is simply today's. */}
+        {pot.source === "amount" && (
+          <Field>
+            <FieldLabel>{t("plan.pot.from")}</FieldLabel>
+            <Input
+              type="date"
+              disabled={disabled}
+              value={pot.startDate}
+              onChange={(e) => set({ startDate: e.target.value })}
+            />
+          </Field>
+        )}
         <Field>
           <FieldLabel>{t("plan.pot.until")}</FieldLabel>
           <Input
