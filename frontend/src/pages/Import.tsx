@@ -66,6 +66,7 @@ const STATUS_TOKEN: Record<ImportRowStatus, keyof Theme["color"]> = {
   duplicate: "textFaint",
   uncategorized: "warning",
   card_payment: "textMuted",
+  own_transfer: "textMuted",
 };
 
 const BankNote = styled.p`
@@ -159,8 +160,11 @@ interface MerchantGroup {
   category: number | "" | "mixed";
   source: "rule" | "learned" | "bank" | "none";
   bankLabel: string;
-  /** Every row is a card bill payment (imported as a transfer). */
+  /** Every row is a transfer (a card bill payment, or money between the
+   *  user's own accounts). */
   payment: boolean;
+  /** Which kind of transfer, from the group's first row. */
+  paymentKind: ImportRowStatus;
 }
 
 const WiseLine = styled(Row)`
@@ -367,9 +371,19 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
     });
   }
 
-  /** A bill payment stays one until a category is picked for it. */
+  /** A transfer (bill payment, money between own accounts) stays one until
+   *  a category is picked for it. */
   function isPayment(r: PreviewRow): boolean {
-    return r.status === "card_payment" && (overrides[r.key] ?? null) === null;
+    return (
+      (r.status === "card_payment" || r.status === "own_transfer") &&
+      (overrides[r.key] ?? null) === null
+    );
+  }
+
+  function transferOption(status: ImportRowStatus): string {
+    return status === "own_transfer"
+      ? t("importer.ownTransferOption")
+      : t("importer.paymentOption");
   }
 
   function categoryFor(r: PreviewRow): number | "" {
@@ -409,6 +423,7 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
           source: "none",
           bankLabel: r.bank_category,
           payment: true,
+          paymentKind: r.status,
         };
         byId.set(id, g);
       }
@@ -452,7 +467,10 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
   }
 
   function sourceText(g: MerchantGroup): string {
-    if (g.payment) return t("importer.source.payment");
+    if (g.payment)
+      return g.paymentKind === "own_transfer"
+        ? t("importer.source.ownTransfer")
+        : t("importer.source.payment");
     if (g.category === "") return t("importer.source.none");
     if (g.source === "rule") return t("importer.source.rule");
     if (g.source === "learned") return t("importer.source.learned");
@@ -601,6 +619,13 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
                     count: data.summary.uncategorized,
                   })}
                 </Badge>
+                {data.summary.own_transfer > 0 && (
+                  <Badge>
+                    {t("importer.countOwnTransfers", {
+                      count: data.summary.own_transfer,
+                    })}
+                  </Badge>
+                )}
                 {data.summary.card_payment > 0 && (
                   <Badge>
                     {t("importer.countPayments", {
@@ -703,7 +728,7 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
                             >
                               <option value="">
                                 {g.payment
-                                  ? t("importer.paymentOption")
+                                  ? transferOption(g.paymentKind)
                                   : g.category === "mixed"
                                     ? t("importer.mixed")
                                     : t("common.uncategorized")}
@@ -800,8 +825,9 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
                               }
                             >
                               <option value="">
-                                {r.status === "card_payment"
-                                  ? t("importer.paymentOption")
+                                {r.status === "card_payment" ||
+                                r.status === "own_transfer"
+                                  ? transferOption(r.status)
                                   : t("common.uncategorized")}
                               </option>
                               {activeCategories.map((c) => (

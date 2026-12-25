@@ -28,6 +28,7 @@ from backend.config import get_settings
 from backend.importers.base import ParsedRow
 from backend.models.enums import TransactionDirection
 from backend.money import money
+from backend.services.own_transfers import has_name, name_words
 
 PROVIDER = "wise"
 PAGE_SIZE = 100
@@ -40,6 +41,10 @@ _IGNORED_TYPES = {"CARD_CHECK"}
 # or income, and importing one side would leave the other balance wrong, so
 # conversions stay in Transfers, where both legs are recorded together.
 _CONVERSION_TYPES = {"INTERBALANCE"}
+# Money between the user's own accounts: a top-up of the balance from her
+# bank, or a send whose recipient is herself.
+_TOP_UP_TYPES = {"BALANCE_DEPOSIT"}
+_SEND_TYPES = {"TRANSFER"}
 
 
 class WiseError(Exception):
@@ -84,12 +89,30 @@ def _get(client: httpx.Client, path: str, **params: object) -> object:
         raise WiseError("unavailable", "not JSON") from exc
 
 
-def _personal_profile_id(client: httpx.Client) -> int:
+def _personal_profile(client: httpx.Client) -> dict:
     profiles = _get(client, "/v2/profiles")
     if not isinstance(profiles, list) or not profiles:
         raise WiseError("unauthorized", "no profile")
     personal = [p for p in profiles if p.get("type") == "PERSONAL"]
-    return int((personal or profiles)[0]["id"])
+    return (personal or profiles)[0]
+
+
+def _personal_profile_id(client: httpx.Client) -> int:
+    return int(_personal_profile(client)["id"])
+
+
+def _profile_name(profile: dict) -> str:
+    details = profile.get("details") or {}
+    parts = [details.get("firstName") or "", details.get("lastName") or ""]
+    name = " ".join(p for p in parts if p).strip()
+    return name or str(profile.get("fullName") or profile.get("name") or "")
+
+
+class Activities(list):
+    """The activities, plus the profile owner's name (to recognise money sent
+    to herself)."""
+
+    owner_name: str = ""
 
 
 def check_token(token: str) -> None:
@@ -104,11 +127,12 @@ def _iso(when: dt.datetime) -> str:
 
 def fetch_activities(
     token: str, since: dt.datetime, until: dt.datetime
-) -> list[dict]:
+) -> Activities:
     """Every activity created in [since, until), oldest first."""
     out: list[dict] = []
     with _client(token) as client:
-        profile = _personal_profile_id(client)
+        owner = _personal_profile(client)
+        profile = int(owner["id"])
         cursor: str | None = None
         for _ in range(MAX_PAGES):
             params: dict[str, object] = {
@@ -127,7 +151,8 @@ def fetch_activities(
             if not cursor or not items:
                 break
     # The API's own date filter is a convenience; the window is enforced here.
-    kept = []
+    kept = Activities()
+    kept.owner_name = _profile_name(owner)
     for a in out:
         created = created_at(a)
         if created is not None and since <= created < until:
@@ -188,6 +213,7 @@ def to_rows(activities: list[dict], currency: str, tz: str | None) -> FetchResul
     tomorrow in UTC)."""
     zone = ZoneInfo(tz) if tz else dt.UTC
     acct = currency.upper()
+    owner = name_words(getattr(activities, "owner_name", ""))
     result = FetchResult()
     for a in activities:
         kind = (a.get("type") or "").upper()
@@ -205,6 +231,12 @@ def to_rows(activities: list[dict], currency: str, tz: str | None) -> FetchResul
         except UnreadableAmount:
             result.skipped["unreadable"] += 1
             continue
+        if not money_in:
+            # On money going out, the second amount is what left the balance:
+            # the fee on top of a send, or the dollars behind a send in euros.
+            paid = _paid_amount(a.get("secondaryAmount"), acct)
+            if paid is not None:
+                amount, ccy = paid, acct
         if ccy != acct:
             result.skipped["other_currency"] += 1
             continue
@@ -226,6 +258,18 @@ def to_rows(activities: list[dict], currency: str, tz: str | None) -> FetchResul
                 merchant_raw=_text(a.get("title"))[:255],
                 description=_text(a.get("description"))[:255],
                 external_id=f"wise:{a['id']}" if a.get("id") else None,
+                own_transfer=kind in _TOP_UP_TYPES
+                or (kind in _SEND_TYPES and has_name(a.get("title"), owner)),
             )
         )
     return result
+
+
+def _paid_amount(text: str | None, currency: str) -> Decimal | None:
+    if not text:
+        return None
+    try:
+        amount, ccy, _ = parse_amount(text)
+    except UnreadableAmount:
+        return None
+    return amount if ccy == currency and amount > 0 else None

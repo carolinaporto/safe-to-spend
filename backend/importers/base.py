@@ -26,6 +26,9 @@ class ParsedRow:
     # The bank's own label for the purchase ("Groceries", "Food & Drink"),
     # when the export has one. Only a hint for categorising.
     bank_category: str = ""
+    # The bank itself says this moved money between the user's own accounts
+    # (the Wise API: a send to her own name, a top-up of the balance).
+    own_transfer: bool = False
 
     def dedupe_key(self) -> str:
         """Hash of (date, amount, merchant, currency) — the spec's dedupe tuple

@@ -248,7 +248,8 @@ export type ImportRowStatus =
   | "new"
   | "duplicate"
   | "uncategorized"
-  | "card_payment";
+  | "card_payment"
+  | "own_transfer";
 
 export interface MerchantRule {
   id: number;
@@ -293,6 +294,7 @@ export interface ImportPreview {
     duplicate: number;
     uncategorized: number;
     card_payment: number;
+    own_transfer: number;
   };
 }
 
