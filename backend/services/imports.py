@@ -25,6 +25,7 @@ from backend.services.card_payments import (
     card_name_keys,
     is_card_payment,
     pair_card_payments,
+    pair_transfer_legs,
 )
 from backend.services.fx import convert_to_base
 from backend.services.merchant_memory import (
@@ -37,12 +38,17 @@ from backend.services.merchant_rules import (
     load_rules,
     match_merchant,
 )
+from backend.services.own_transfers import PROVIDER as OWN_PROVIDER
+from backend.services.own_transfers import Matcher as OwnTransferMatcher
 
 NEW = "new"
 DUPLICATE = "duplicate"
 UNCATEGORIZED = "uncategorized"
 # Paying a card's bill: imported as a transfer leg, never spending/income.
 CARD_PAYMENT = "card_payment"
+# Money between the user's own accounts (Wise -> Chase): a transfer leg too.
+OWN_TRANSFER = "own_transfer"
+TRANSFER_STATUSES = (CARD_PAYMENT, OWN_TRANSFER)
 
 
 @dataclass
@@ -85,6 +91,7 @@ class Preview:
             "duplicate": counts[DUPLICATE],
             "uncategorized": counts[UNCATEGORIZED],
             "card_payment": counts[CARD_PAYMENT],
+            "own_transfer": counts[OWN_TRANSFER],
         }
 
 
@@ -160,6 +167,7 @@ def preview_rows(
     rules = load_rules(db)
     learned = learned_categories(db)
     cards = card_name_keys(db)
+    own = OwnTransferMatcher(db, account)
     all_categories = list(db.execute(select(Category)).scalars())
     categories = {c.id: c.name for c in all_categories}
     existing_keys, existing_externals = _existing_keys(db, account.id, parsed)
@@ -198,13 +206,18 @@ def preview_rows(
         fx_stale = conversion.stale
 
         card_payment = is_card_payment(account, row.direction, row.merchant_raw, cards)
-        if card_payment:
+        own_transfer = not card_payment and own.matches(
+            row.merchant_raw, hinted=row.own_transfer
+        )
+        if card_payment or own_transfer:
             category_id, merchant_clean, source = None, merchant_clean, None
 
         if is_dup:
             status = DUPLICATE
         elif card_payment:
             status = CARD_PAYMENT
+        elif own_transfer:
+            status = OWN_TRANSFER
         elif category_id is None:
             status = UNCATEGORIZED
         else:
@@ -255,7 +268,7 @@ def _fill_from_bank_labels(preview: Preview, categories: list[Category]) -> None
     for r in preview.rows:
         if (
             r.category_id is not None
-            or r.status in (CARD_PAYMENT, DUPLICATE)
+            or r.status in (*TRANSFER_STATUSES, DUPLICATE)
             or not r.bank_category
             or r.direction != TransactionDirection.out.value
         ):
@@ -318,6 +331,7 @@ def commit_preview(
     duplicates = 0
     rule_hits: Counter[int] = Counter()
     payment_legs: list[Transaction] = []
+    own_legs: list[Transaction] = []
 
     # A category picked for one row also fills the file's other rows of the
     # same merchant that have none, so a repeated merchant is chosen once.
@@ -335,8 +349,11 @@ def commit_preview(
             continue
 
         direction = TransactionDirection(row.direction)
-        # Picking a category for a row taken for a bill payment says it isn't.
-        is_payment = row.status == CARD_PAYMENT and overrides.get(row.key) is None
+        # Picking a category for a row taken for a transfer (a bill payment,
+        # money between own accounts) says it isn't one.
+        is_payment = (
+            row.status in TRANSFER_STATUSES and overrides.get(row.key) is None
+        )
         if is_payment:
             category_id = None
             needs_review = row.fx_stale
@@ -367,7 +384,7 @@ def commit_preview(
         )
         db.add(txn)
         if is_payment:
-            payment_legs.append(txn)
+            (own_legs if row.status == OWN_TRANSFER else payment_legs).append(txn)
         imported += 1
         if row.rule_id is not None:
             rule_hits[row.rule_id] += 1
@@ -377,6 +394,7 @@ def commit_preview(
     bump_hit_counts(db, rule_hits)
     db.flush()
     pair_card_payments(db, payment_legs)
+    pair_transfer_legs(db, own_legs, OWN_PROVIDER, allow_fee=True)
     db.commit()
     db.refresh(batch)
     return batch

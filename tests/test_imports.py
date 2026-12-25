@@ -190,6 +190,7 @@ def test_preview_classifies_rows_and_applies_rules(
         "duplicate": 0,
         "uncategorized": 2,
         "card_payment": 0,
+        "own_transfer": 0,
     }
     tj = body["rows"][0]
     assert tj["category_name"] == "Groceries"

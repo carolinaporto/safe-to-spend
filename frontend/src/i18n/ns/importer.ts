@@ -35,6 +35,7 @@ export default defineNs({
       duplicate: "duplicate",
       uncategorized: "uncategorized",
       card_payment: "card payment",
+      own_transfer: "between your accounts",
     },
     wise: {
       fetch: "Fetch from Wise",
@@ -75,9 +76,15 @@ export default defineNs({
       bank: "bank: {label}",
       you: "your choice",
       payment: "card payment: a transfer, not spending",
+      ownTransfer: "between your accounts: a transfer, not spending",
     },
     paymentOption: "Card payment",
     countPayments: { one: "{count} card payment", other: "{count} card payments" },
+    ownTransferOption: "Transfer between my accounts",
+    countOwnTransfers: {
+      one: "{count} transfer between your accounts",
+      other: "{count} transfers between your accounts",
+    },
     countDuplicate: { one: "{count} duplicate", other: "{count} duplicates" },
     col: {
       import: "Import",
@@ -129,6 +136,7 @@ export default defineNs({
       duplicate: "duplicado",
       uncategorized: "sem categoria",
       card_payment: "pagamento de fatura",
+      own_transfer: "entre suas contas",
     },
     wise: {
       fetch: "Buscar do Wise",
@@ -169,9 +177,15 @@ export default defineNs({
       bank: "banco: {label}",
       you: "você escolheu",
       payment: "pagamento de fatura: transferência, não é gasto",
+      ownTransfer: "entre suas contas: transferência, não é gasto",
     },
     paymentOption: "Pagamento de fatura",
     countPayments: { one: "{count} pagamento de fatura", other: "{count} pagamentos de fatura" },
+    ownTransferOption: "Transferência entre minhas contas",
+    countOwnTransfers: {
+      one: "{count} transferência entre suas contas",
+      other: "{count} transferências entre suas contas",
+    },
     countDuplicate: { one: "{count} duplicado", other: "{count} duplicados" },
     col: {
       import: "Importar",
