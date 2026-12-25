@@ -315,6 +315,8 @@ export interface BankConnection {
   token_hint: string;
   created_at: string;
   last_synced_at: string | null;
+  /** Accounts the daily fetch covers (those fetched from Wise once). */
+  auto_accounts: string[];
 }
 
 export interface BankConnections {

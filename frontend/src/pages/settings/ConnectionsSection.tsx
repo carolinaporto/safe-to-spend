@@ -2,7 +2,7 @@
 // Wise activity in without a CSV. The token is sent once and stored sealed;
 // only its last four characters ever come back.
 
-import { CheckCircle, LockSimple } from "@phosphor-icons/react";
+import { ArrowsClockwise, CheckCircle, LockSimple } from "@phosphor-icons/react";
 import { useState } from "react";
 import styled from "styled-components";
 
@@ -79,6 +79,18 @@ const Safe = styled(Muted)`
   svg {
     flex: none;
     margin-top: 2px;
+  }
+`;
+
+const AutoNote = styled(Muted)`
+  display: flex;
+  gap: ${({ theme }) => theme.space.xs};
+  align-items: flex-start;
+  font-size: ${({ theme }) => theme.fontSize.sm};
+
+  svg {
+    flex: none;
+    margin-top: 3px;
   }
 `;
 
@@ -161,6 +173,17 @@ export function ConnectionsSection() {
             </Danger>
           </Row>
         </Row>
+      )}
+
+      {wise && (
+        <AutoNote>
+          <ArrowsClockwise size={14} />
+          {wise.auto_accounts.length > 0
+            ? t("settings.connections.autoOn", {
+                accounts: wise.auto_accounts.join(", "),
+              })
+            : t("settings.connections.autoOff")}
+        </AutoNote>
       )}
 
       {showForm && (

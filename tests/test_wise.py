@@ -388,3 +388,93 @@ def test_connect_is_blocked_in_demo(api_client, auth_headers, fake, sealed, demo
         "/api/connections/wise", json={"token": TOKEN}, headers=auth_headers
     )
     assert r.status_code == 403
+
+
+# ------------------------------------------------------ daily auto-fetch
+
+CRON = {"X-Cron-Secret": "test-cron-secret"}
+
+
+def _first_fetch(api_client, auth_headers, account):
+    body = _preview(api_client, auth_headers, account)
+    r = api_client.post(
+        "/api/imports/wise/commit",
+        json={"account_id": account.id, "since": body["since"], "until": body["until"]},
+        headers=auth_headers,
+    )
+    assert r.status_code == 200, r.text
+
+
+def test_cron_needs_the_secret(api_client):
+    assert api_client.get("/api/cron/sync-wise").status_code == 401
+
+
+def test_cron_fetches_new_activity_for_accounts_fetched_before(
+    api_client, auth_headers, db, usd, fake, sealed, frozen_today
+):
+    other = Account(
+        name="Chase", institution="Chase", kind=AccountKind.checking,
+        currency=Currency.USD, opening_balance=Decimal("0.00"),
+        opening_date=dt.date(2026, 1, 1),
+    )
+    db.add(other)
+    db.flush()
+    _connect(api_client, auth_headers)
+    _first_fetch(api_client, auth_headers, usd)
+    body = api_client.get("/api/connections", headers=auth_headers).json()
+    assert body["connections"][0]["auto_accounts"] == ["Wise USD"]
+
+    fake.activities = [
+        *ACTIVITIES,
+        _act(50, "CARD_PAYMENT", "11.00 USD", "Night Market", "2026-12-17T12:00:00.000Z"),
+    ]
+    r = api_client.get("/api/cron/sync-wise", headers=CRON)
+    assert r.status_code == 200, r.text
+    assert r.json() == {"users": 1, "accounts": 1, "imported": 1, "failed": 0}
+    row = db.scalar(select(Transaction).where(Transaction.merchant_raw == "Night Market"))
+    assert row.account_id == usd.id
+    assert row.source == TransactionSource.api
+    assert row.needs_review  # no rule or history for it yet
+    # The Chase account was never fetched from Wise, so it stays untouched.
+    assert db.scalar(
+        select(Transaction).where(Transaction.account_id == other.id)
+    ) is None
+
+    # Nothing new: a second run imports nothing and makes no empty batch.
+    again = api_client.post("/api/cron/sync-wise", headers=CRON).json()
+    assert again["imported"] == 0
+
+
+def test_cron_skips_users_without_a_fetched_account(
+    api_client, auth_headers, usd, fake, sealed, frozen_today
+):
+    _connect(api_client, auth_headers)
+    r = api_client.get("/api/cron/sync-wise", headers=CRON).json()
+    assert r == {"users": 1, "accounts": 0, "imported": 0, "failed": 0}
+    assert not any(c.url.path.endswith("/activities") for c in fake.calls)
+
+
+def test_cron_survives_a_revoked_token(
+    api_client, auth_headers, usd, fake, sealed, frozen_today
+):
+    _connect(api_client, auth_headers)
+    _first_fetch(api_client, auth_headers, usd)
+    fake.status = 401
+    r = api_client.get("/api/cron/sync-wise", headers=CRON)
+    assert r.status_code == 200
+    assert r.json()["failed"] == 1
+
+
+def test_cron_is_a_no_op_without_a_key(api_client, monkeypatch):
+    get_settings.cache_clear()
+    monkeypatch.setenv("BANK_TOKEN_KEY", "")
+    try:
+        r = api_client.get("/api/cron/sync-wise", headers=CRON)
+        assert r.json() == {"users": 0, "accounts": 0, "imported": 0, "failed": 0}
+    finally:
+        get_settings.cache_clear()
+
+
+def test_vercel_cron_get_reaches_the_backup_job(api_client):
+    # Vercel Cron calls with GET; these routes used to accept POST only.
+    assert api_client.get("/api/cron/backup", headers=CRON).status_code == 200

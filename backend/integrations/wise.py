@@ -129,7 +129,7 @@ def fetch_activities(
     # The API's own date filter is a convenience; the window is enforced here.
     kept = []
     for a in out:
-        created = _created(a)
+        created = created_at(a)
         if created is not None and since <= created < until:
             kept.append(a)
     kept.sort(key=lambda a: a["createdOn"])
@@ -172,7 +172,7 @@ def parse_amount(raw: str) -> tuple[Decimal, str, bool]:
     return amount, m["ccy"], money_in
 
 
-def _created(activity: dict) -> dt.datetime | None:
+def created_at(activity: dict) -> dt.datetime | None:
     raw = activity.get("createdOn")
     if not raw:
         return None
@@ -211,7 +211,7 @@ def to_rows(activities: list[dict], currency: str, tz: str | None) -> FetchResul
         if kind in _CONVERSION_TYPES:
             result.skipped["conversion"] += 1
             continue
-        created = _created(a)
+        created = created_at(a)
         if created is None or amount <= 0:
             result.skipped["unreadable"] += 1
             continue
