@@ -300,6 +300,60 @@ def test_review_queue_lists_needs_review(
 from backend.models.enums import TransactionDirection, TransactionKind  # noqa: E402
 from backend.services.merchant_memory import merchant_key  # noqa: E402
 
+# Two metro rides of the same fare on the same day: a Chase export has no ids
+# and only the day, so the lines are identical but both are real.
+SAME_DAY_CSV = (
+    b"Transaction Date,Post Date,Description,Category,Type,Amount,Memo\n"
+    b"10/01/2026,10/02/2026,MTA*NYCT PAYGO,Travel,Sale,-2.90,\n"
+    b"10/01/2026,10/02/2026,MTA*NYCT PAYGO,Travel,Sale,-2.90,\n"
+    b"10/02/2026,10/03/2026,BLUE BOTTLE,Food,Sale,-6.50,\n"
+)
+
+
+def test_identical_lines_in_one_file_are_all_imported(
+    api_client: TestClient, auth_headers: dict, chase: Account, db: Session
+) -> None:
+    api_client.headers.update(auth_headers)
+    body = _upload(api_client, "/api/imports/preview", chase, SAME_DAY_CSV).json()
+    assert body["summary"]["duplicate"] == 0
+    keys = [r["key"] for r in body["rows"]]
+    assert len(set(keys)) == 3  # each ride can be skipped on its own
+
+    first = _upload(api_client, "/api/imports/commit", chase, SAME_DAY_CSV).json()
+    assert first["imported_count"] == 3
+    rides = db.query(Transaction).filter(Transaction.merchant_raw == "MTA*NYCT PAYGO")
+    assert rides.count() == 2
+
+    # The same file again: both rides are already there.
+    again = _upload(api_client, "/api/imports/commit", chase, SAME_DAY_CSV).json()
+    assert again["imported_count"] == 0
+    assert again["duplicate_count"] == 3
+
+
+def test_a_third_identical_ride_in_a_later_file_is_new(
+    api_client: TestClient, auth_headers: dict, chase: Account
+) -> None:
+    api_client.headers.update(auth_headers)
+    _upload(api_client, "/api/imports/commit", chase, SAME_DAY_CSV)
+    three = SAME_DAY_CSV + b"10/01/2026,10/02/2026,MTA*NYCT PAYGO,Travel,Sale,-2.90,\n"
+    res = _upload(api_client, "/api/imports/commit", chase, three).json()
+    assert res["imported_count"] == 1
+    assert res["duplicate_count"] == 3
+
+
+def test_skipping_one_of_two_identical_lines_keeps_the_other(
+    api_client: TestClient, auth_headers: dict, chase: Account
+) -> None:
+    api_client.headers.update(auth_headers)
+    body = _upload(api_client, "/api/imports/preview", chase, SAME_DAY_CSV).json()
+    rides = [r["key"] for r in body["rows"] if r["merchant_raw"] == "MTA*NYCT PAYGO"]
+    res = _upload(
+        api_client, "/api/imports/commit", chase, SAME_DAY_CSV,
+        skip=f'["{rides[1]}"]',
+    ).json()
+    assert res["imported_count"] == 2
+
+
 REPEAT_CSV = (
     b"Transaction Date,Post Date,Description,Category,Type,Amount,Memo\n"
     b"10/01/2026,10/02/2026,UBER *TRIP 8F2K,Travel,Sale,-12.00,\n"

@@ -90,11 +90,11 @@ class Preview:
 
 def _existing_keys(
     db: Session, account_id: int, parsed: list[ParsedRow]
-) -> tuple[set[str], set[str]]:
-    """(content keys, external ids) already stored for this account, scoped to
-    the date range of the file."""
+) -> tuple[Counter[str], set[str]]:
+    """(how many times each content key is already stored, external ids) for
+    this account, scoped to the date range of the file."""
     if not parsed:
-        return set(), set()
+        return Counter(), set()
     lo = min(r.date for r in parsed)
     hi = max(r.date for r in parsed)
     rows = db.execute(
@@ -110,9 +110,9 @@ def _existing_keys(
             Transaction.date <= hi,
         )
     ).all()
-    keys = {
+    keys = Counter(
         content_key(r.date, r.amount, r.merchant_raw or "", r.currency) for r in rows
-    }
+    )
     externals = {r.external_id for r in rows if r.external_id}
     return keys, externals
 
@@ -165,16 +165,23 @@ def preview_rows(
     existing_keys, existing_externals = _existing_keys(db, account.id, parsed)
 
     preview = Preview(parser=parser, account_id=account.id, filename=filename)
-    seen_in_file: set[str] = set()
+    seen_in_file: Counter[str] = Counter()
 
     for row in parsed:
-        key = row.dedupe_key()
-        is_dup = (
-            key in existing_keys
-            or key in seen_in_file
-            or (row.external_id is not None and row.external_id in existing_externals)
+        # Two identical lines in one file are two real purchases (two metro
+        # rides of the same fare on the same day): a statement without ids
+        # only gives the day. So a repeat within the file is never a
+        # duplicate by itself; the n-th copy is one only when the account
+        # already holds n of them (re-importing an overlapping file). The
+        # n-th copy also gets its own key, so it can be skipped or
+        # categorised on its own.
+        base = row.dedupe_key()
+        seen_in_file[base] += 1
+        nth = seen_in_file[base]
+        key = base if nth == 1 else f"{base}-{nth}"
+        is_dup = nth <= existing_keys[base] or (
+            row.external_id is not None and row.external_id in existing_externals
         )
-        seen_in_file.add(key)
 
         rule = match_merchant(rules, row.merchant_raw)
         category_id = rule.category_id if rule else None
