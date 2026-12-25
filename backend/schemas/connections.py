@@ -11,6 +11,8 @@ class ConnectionOut(ApiModel):
     token_hint: str
     created_at: dt.datetime
     last_synced_at: dt.datetime | None
+    # Accounts the daily fetch covers: those fetched from Wise at least once.
+    auto_accounts: list[str] = Field(default_factory=list)
 
 
 class ConnectionsOut(ApiModel):

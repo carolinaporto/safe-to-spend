@@ -27,7 +27,11 @@ def download_backup(db: Session = Depends(get_db)) -> Response:
     )
 
 
-@router.post("/cron/backup", dependencies=[Depends(require_cron_secret)])
+@router.api_route(
+    "/cron/backup",
+    methods=["GET", "POST"],
+    dependencies=[Depends(require_cron_secret)],
+)
 def weekly_backup(db: Session = Depends(get_db)) -> dict:
     """Weekly job. Returns the snapshot so the scheduler can archive it.
     Covers every user (each row carries its user_id)."""

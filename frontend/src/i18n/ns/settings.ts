@@ -69,6 +69,8 @@ export default defineNs({
       connect: "Connect",
       checking: "Checking with Wise…",
       safe: "Stored encrypted. It's never shown again, not even to you.",
+      autoOn: "Every night the app fetches Wise on its own for: {accounts}. What it can't categorize waits in To review.",
+      autoOff: "Fetch from Wise once for an account (Lançamentos → Import) and the app will fetch it on its own every night after that.",
     },
     appearance: {
       title: "Appearance",
@@ -253,6 +255,8 @@ export default defineNs({
       connect: "Conectar",
       checking: "Conferindo com o Wise…",
       safe: "Guardado criptografado. Ele não aparece de novo, nem para você.",
+      autoOn: "Toda noite o app busca no Wise sozinho para: {accounts}. O que ele não souber categorizar espera em Para revisar.",
+      autoOff: "Busque do Wise uma vez numa conta (Lançamentos → Importar) e depois o app busca sozinho toda noite.",
     },
     appearance: {
       title: "Aparência",

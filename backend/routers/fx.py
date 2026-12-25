@@ -36,8 +36,9 @@ def read_rate(
     return RateOut(date=date, base=base.upper(), quote=quote.upper(), rate=value)
 
 
-@router.post(
+@router.api_route(
     "/cron/fetch-fx",
+    methods=["GET", "POST"],
     dependencies=[Depends(require_cron_secret)],
     status_code=status.HTTP_200_OK,
 )
