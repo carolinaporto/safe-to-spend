@@ -146,6 +146,17 @@ def build_preview(
 ) -> Preview:
     parser, parsed = parse_csv(content, account.currency.value, parser_name)
     _fix_generic_card_signs(account, parser, parsed)
+    return preview_rows(db, account, filename, parser, parsed)
+
+
+def preview_rows(
+    db: Session,
+    account: Account,
+    filename: str,
+    parser: str,
+    parsed: list[ParsedRow],
+) -> Preview:
+    """The preview of rows already read, from a file or a bank's API."""
     rules = load_rules(db)
     learned = learned_categories(db)
     cards = card_name_keys(db)
@@ -268,13 +279,28 @@ def commit_import(
     overrides: dict[str, int | None] | None = None,
     skip: set[str] | None = None,
 ) -> ImportBatch:
+    preview = build_preview(db, account, filename, content, parser_name)
+    return commit_preview(
+        db, account, preview, overrides=overrides, skip=skip,
+        source=TransactionSource.csv,
+    )
+
+
+def commit_preview(
+    db: Session,
+    account: Account,
+    preview: Preview,
+    *,
+    overrides: dict[str, int | None] | None = None,
+    skip: set[str] | None = None,
+    source: TransactionSource = TransactionSource.csv,
+) -> ImportBatch:
     overrides = overrides or {}
     skip = skip or set()
-    preview = build_preview(db, account, filename, content, parser_name)
 
     batch = ImportBatch(
         account_id=account.id,
-        filename=filename,
+        filename=preview.filename,
         parser=preview.parser,
         row_count=len(preview.rows),
     )
@@ -327,7 +353,7 @@ def commit_import(
             category_id=category_id,
             merchant_raw=row.merchant_raw,
             merchant_clean=row.merchant_clean,
-            source=TransactionSource.csv,
+            source=source,
             external_id=row.external_id,
             import_batch_id=batch.id,
             needs_review=needs_review,

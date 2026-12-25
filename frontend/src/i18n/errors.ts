@@ -60,6 +60,11 @@ const EXACT: Record<string, TKey> = {
   "adding to the pot is for a pot with a stated amount; with a pot made of your account balances, income already counts": "errors.potIsBalances",
   "add money into one of your own accounts": "errors.addIntoOwn",
   "only income can be added to the pot": "errors.onlyIncomeToPot",
+  "wise refused the token": "errors.wiseRefused",
+  "wise is unavailable": "errors.wiseUnavailable",
+  "wise is not connected": "errors.wiseNotConnected",
+  "reconnect wise: the saved token is unusable": "errors.wiseReconnect",
+  "bank connections are not set up on this server": "errors.connectionsOff",
 };
 
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
@@ -74,6 +79,7 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
         month: monthFromEnglish(m[2], m[3]),
       }),
   ],
+  [/^since must be within the last (\d+) days/, (m) => t("errors.sinceTooFar", { days: m[1] })],
   [/^fx provider unavailable/, () => t("errors.fxUnavailable")],
   [/^no [a-z]{3}->[a-z]{3} rate on or before/, () => t("errors.noFxRate")],
 ];

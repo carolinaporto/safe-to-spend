@@ -9,6 +9,7 @@ import {
   Palette,
   PencilSimple,
   Play,
+  PlugsConnected,
   Plus,
   ShieldCheck,
   Storefront,
@@ -74,6 +75,7 @@ import {
 import { AccessSections } from "./Account";
 import { AdminSections } from "./Admin";
 import { PeopleRegistry } from "./People";
+import { ConnectionsSection } from "./settings/ConnectionsSection";
 import { PlanSection } from "./settings/PlanSection";
 import {
   useAccounts,
@@ -1347,6 +1349,7 @@ type SectionDef = {
 const SECTIONS: SectionDef[] = [
   { id: "plan", group: "use" },
   { id: "accounts", group: "use" },
+  { id: "connections", group: "use" },
   { id: "recurring", group: "use" },
   { id: "categories", group: "use" },
   { id: "rules", group: "use" },
@@ -1364,6 +1367,8 @@ function SectionBody({ id }: { id: SettingsSection }) {
       return <PlanSection />;
     case "accounts":
       return <AccountsSection />;
+    case "connections":
+      return <ConnectionsSection />;
     case "recurring":
       return <RecurringRulesSection />;
     case "categories":
@@ -1386,6 +1391,7 @@ function SectionBody({ id }: { id: SettingsSection }) {
 const SECTION_ICON: Record<SettingsSection, Icon> = {
   plan: Target,
   accounts: Bank,
+  connections: PlugsConnected,
   recurring: ArrowsClockwise,
   categories: Tag,
   rules: Storefront,

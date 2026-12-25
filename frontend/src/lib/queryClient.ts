@@ -25,9 +25,15 @@ export const queryClient = new QueryClient({
       }
     },
   }),
+  // A mutation with `meta: { silent: true }` shows its own error, and one
+  // with `meta: { readOnly: true }` (a preview) saved nothing to announce.
   mutationCache: new MutationCache({
-    onSuccess: () => pushToast("success", t("common.saved")),
-    onError: (err) => {
+    onSuccess: (_data, _vars, _ctx, mutation) => {
+      if (mutation.meta?.readOnly) return;
+      pushToast("success", t("common.saved"));
+    },
+    onError: (err, _vars, _ctx, mutation) => {
+      if (mutation.meta?.silent) return;
       if (!(err instanceof ApiError) || err.status !== 401) {
         pushToast("error", message(err));
       }

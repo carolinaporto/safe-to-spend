@@ -36,6 +36,26 @@ export default defineNs({
       uncategorized: "uncategorized",
       card_payment: "card payment",
     },
+    wise: {
+      fetch: "Fetch from Wise",
+      fetching: "Fetching from Wise…",
+      connectHint: "Use Wise? Connect it and skip the file.",
+      since: "From Wise, since",
+      nothingNew: "Nothing new in Wise for this account since that day.",
+      parsedAs: { one: "{count} row from Wise", other: "{count} rows from Wise" },
+      skipped: {
+        conversion: {
+          one: "{count} conversion between your balances left out (record it in Transfers)",
+          other: "{count} conversions between your balances left out (record them in Transfers)",
+        },
+        other_currency: {
+          one: "{count} in another currency",
+          other: "{count} in other currencies",
+        },
+        pending: { one: "{count} still pending", other: "{count} still pending" },
+        unreadable: { one: "{count} unreadable", other: "{count} unreadable" },
+      },
+    },
     countNew: "{count} new",
     countUncategorized: "{count} uncategorized",
     countLearned: "{count} filled from your history",
@@ -109,6 +129,26 @@ export default defineNs({
       duplicate: "duplicado",
       uncategorized: "sem categoria",
       card_payment: "pagamento de fatura",
+    },
+    wise: {
+      fetch: "Buscar do Wise",
+      fetching: "Buscando no Wise…",
+      connectHint: "Usa Wise? Conecte e pule o arquivo.",
+      since: "Do Wise, desde",
+      nothingNew: "Nada novo no Wise para esta conta desde esse dia.",
+      parsedAs: { one: "{count} linha do Wise", other: "{count} linhas do Wise" },
+      skipped: {
+        conversion: {
+          one: "{count} conversão entre seus saldos ficou de fora (registre em Transferências)",
+          other: "{count} conversões entre seus saldos ficaram de fora (registre em Transferências)",
+        },
+        other_currency: {
+          one: "{count} em outra moeda",
+          other: "{count} em outras moedas",
+        },
+        pending: { one: "{count} ainda pendente", other: "{count} ainda pendentes" },
+        unreadable: { one: "{count} ilegível", other: "{count} ilegíveis" },
+      },
     },
     countNew: "{count} novos",
     countUncategorized: "{count} sem categoria",

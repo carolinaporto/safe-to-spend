@@ -76,6 +76,7 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"   # x3
    | `TRUST_PROXY_HEADERS` | `true` |
    | `RATE_LIMIT_ENABLED` | `true` |
    | `CORS_ORIGINS` | your deployed URL, e.g. `https://safe-to-spend.vercel.app` |
+   | `BANK_TOKEN_KEY` | optional: turns on Settings → Connections (Wise). A Fernet key: `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. Changing it disconnects everyone; they paste their token again |
 
    **Do not set** `VITE_API_BASE_URL` (must stay empty so the app talks to its
    own origin), `DEMO_MODE`, or `TOKEN_VERSION`.

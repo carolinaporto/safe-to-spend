@@ -1,11 +1,12 @@
 import {
+  ArrowsClockwise,
   CaretDown,
   CheckCircle,
   UploadSimple,
   Warning,
 } from "@phosphor-icons/react";
 import { useId, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import styled from "styled-components";
 
 import {
@@ -17,6 +18,7 @@ import {
   Field,
   FieldLabel,
   GhostButton,
+  Input,
   Muted,
   Num,
   PageTitle,
@@ -35,10 +37,14 @@ import { formatDate, formatMoney, getBaseCurrency } from "../lib/format";
 import {
   useAccounts,
   useCategories,
+  useConnections,
   useImportCommit,
   useImportPreview,
+  useWiseCommit,
+  useWisePreview,
 } from "../lib/queries";
-import type { ImportRowStatus, PreviewRow } from "../lib/types";
+import { settingsPath } from "../lib/routes";
+import type { ImportRowStatus, PreviewRow, WisePreview } from "../lib/types";
 import type { Theme } from "../theme";
 import { revealElement, useUrlIntent } from "./ledger/focus";
 
@@ -157,6 +163,31 @@ interface MerchantGroup {
   payment: boolean;
 }
 
+const WiseLine = styled(Row)`
+  gap: ${({ theme }) => theme.space.sm};
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: ${({ theme }) => theme.fontSize.sm};
+  color: ${({ theme }) => theme.color.textMuted};
+`;
+
+const SinceInput = styled(Input)`
+  width: auto;
+  padding: ${({ theme }) => `${theme.space.xxs} ${theme.space.xs}`};
+  font-size: ${({ theme }) => theme.fontSize.sm};
+`;
+
+const ConnectLink = styled(Link)`
+  color: ${({ theme }) => theme.color.primary};
+`;
+
+const SKIP_REASONS = [
+  "conversion",
+  "other_currency",
+  "pending",
+  "unreadable",
+] as const;
+
 const Done = styled(Card)`
   display: flex;
   align-items: center;
@@ -191,6 +222,9 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
   const categories = useCategories();
   const preview = useImportPreview();
   const commit = useImportCommit();
+  const connections = useConnections();
+  const wisePreview = useWisePreview();
+  const wiseCommit = useWiseCommit();
   const t = useT();
 
   const [accountId, setAccountId] = useState<number | "">("");
@@ -201,6 +235,8 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
   const [view, setView] = useState<"grouped" | "rows">("grouped");
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [error, setError] = useState<UiError>(null);
+  // Where the preview came from: a file, or Wise's API.
+  const [mode, setMode] = useState<"file" | "wise">("file");
   const [result, setResult] = useState<string | null>(null);
   const [params] = useSearchParams();
   const [open, setOpen] = useState(
@@ -221,7 +257,11 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
     return true;
   });
 
-  const rows = preview.data?.rows ?? [];
+  const wiseConnected = (connections.data?.connections ?? []).some(
+    (c) => c.provider === "wise",
+  );
+  const data = mode === "wise" ? wisePreview.data : preview.data;
+  const rows = data?.rows ?? [];
   const activeCategories = (categories.data ?? []).filter((c) => !c.is_archived);
 
   const importable = useMemo(
@@ -232,15 +272,33 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
 
   function reset() {
     preview.reset();
+    wisePreview.reset();
     setOverrides({});
     setSkip(new Set());
     setResult(null);
+  }
+
+  async function runWisePreview(since?: string) {
+    setError(null);
+    setResult(null);
+    if (!accountId) return;
+    setMode("wise");
+    preview.reset();
+    try {
+      await wisePreview.mutateAsync({ accountId, since });
+      setOverrides({});
+      setSkip(new Set());
+    } catch (err) {
+      setError(err);
+    }
   }
 
   async function runPreview() {
     setError(null);
     setResult(null);
     if (!accountId || !file) return;
+    setMode("file");
+    wisePreview.reset();
     try {
       await preview.mutateAsync({
         accountId,
@@ -256,15 +314,25 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
 
   async function runCommit() {
     setError(null);
-    if (!accountId || !file) return;
+    if (!accountId) return;
+    const fromWise = mode === "wise" ? wisePreview.data : undefined;
+    if (!fromWise && !file) return;
     try {
-      const res = await commit.mutateAsync({
-        accountId,
-        parser: parser === "auto" ? "" : parser,
-        file,
-        overrides,
-        skip: [...skip],
-      });
+      const res = fromWise
+        ? await wiseCommit.mutateAsync({
+            accountId,
+            since: fromWise.since,
+            until: fromWise.until,
+            overrides,
+            skip: [...skip],
+          })
+        : await commit.mutateAsync({
+            accountId,
+            parser: parser === "auto" ? "" : parser,
+            file: file!,
+            overrides,
+            skip: [...skip],
+          });
       setResult(
         t("importer.result", {
           imported: res.imported_count,
@@ -284,7 +352,7 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
     setOverrides((o) => {
       const next = { ...o, [row.key]: categoryId };
       if (categoryId === null || !row.merchant_key) return next;
-      for (const other of preview.data?.rows ?? []) {
+      for (const other of data?.rows ?? []) {
         if (
           other.key !== row.key &&
           other.status !== "duplicate" &&
@@ -311,7 +379,7 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
   }
 
   const showBody = open || !collapsible;
-  const learnedCount = (preview.data?.rows ?? []).filter(
+  const learnedCount = rows.filter(
     (r) => r.category_source === "learned" && r.status !== "duplicate",
   ).length;
 
@@ -374,6 +442,13 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
       for (const k of g.keys) next[k] = categoryId;
       return next;
     });
+  }
+
+  /** "1 conversão … · 2 em outra moeda", or "" when nothing was left out. */
+  function skippedNote(skipped: WisePreview["skipped"]): string {
+    return SKIP_REASONS.filter((k) => skipped[k])
+      .map((k) => t(`importer.wise.skipped.${k}`, { count: skipped[k] ?? 0 }))
+      .join(" · ");
   }
 
   function sourceText(g: MerchantGroup): string {
@@ -454,9 +529,29 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
                 <UploadSimple size={16} />
                 {preview.isPending ? t("importer.reading") : t("importer.preview")}
               </Button>
+              {wiseConnected && (
+                <GhostButton
+                  type="button"
+                  disabled={!accountId || wisePreview.isPending}
+                  onClick={() => runWisePreview()}
+                >
+                  <ArrowsClockwise size={16} />
+                  {wisePreview.isPending
+                    ? t("importer.wise.fetching")
+                    : t("importer.wise.fetch")}
+                </GhostButton>
+              )}
             </Controls>
             <BankNote>
               {t("importer.banks")} {t("importer.otherBank")}
+              {connections.data?.available && !wiseConnected && (
+                <>
+                  {" "}
+                  <ConnectLink to={settingsPath("connections")}>
+                    {t("importer.wise.connectHint")}
+                  </ConnectLink>
+                </>
+              )}
             </BankNote>
           </Card>
 
@@ -468,25 +563,48 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
           )}
           {error != null && <ErrorText>{errorText(error)}</ErrorText>}
 
-          {preview.data && (
+          {data && (
             <>
+              {mode === "wise" && wisePreview.data && (
+                <WiseLine>
+                  <label htmlFor="wise-since">{t("importer.wise.since")}</label>
+                  <SinceInput
+                    id="wise-since"
+                    type="date"
+                    value={wisePreview.data.since}
+                    max={wisePreview.data.until.slice(0, 10)}
+                    onChange={(e) => {
+                      if (e.target.value) void runWisePreview(e.target.value);
+                    }}
+                  />
+                </WiseLine>
+              )}
+              {mode === "wise" && wisePreview.data && skippedNote(wisePreview.data.skipped) && (
+                <Muted>{skippedNote(wisePreview.data.skipped)}</Muted>
+              )}
+              {mode === "wise" && live.length === 0 ? (
+                <Muted>{t("importer.wise.nothingNew")}</Muted>
+              ) : (
+              <>
               <SummaryRow>
                 <Muted as="span">
-                  {t("importer.parsedAs", {
-                    parser: preview.data.parser,
-                    count: preview.data.summary.total,
-                  })}
+                  {mode === "wise"
+                    ? t("importer.wise.parsedAs", { count: data.summary.total })
+                    : t("importer.parsedAs", {
+                        parser: data.parser,
+                        count: data.summary.total,
+                      })}
                 </Muted>
-                <Badge>{t("importer.countNew", { count: preview.data.summary.new })}</Badge>
+                <Badge>{t("importer.countNew", { count: data.summary.new })}</Badge>
                 <Badge>
                   {t("importer.countUncategorized", {
-                    count: preview.data.summary.uncategorized,
+                    count: data.summary.uncategorized,
                   })}
                 </Badge>
-                {preview.data.summary.card_payment > 0 && (
+                {data.summary.card_payment > 0 && (
                   <Badge>
                     {t("importer.countPayments", {
-                      count: preview.data.summary.card_payment,
+                      count: data.summary.card_payment,
                     })}
                   </Badge>
                 )}
@@ -495,7 +613,7 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
                 )}
                 <Badge>
                   {t("importer.countDuplicate", {
-                    count: preview.data.summary.duplicate,
+                    count: data.summary.duplicate,
                   })}
                 </Badge>
               </SummaryRow>
@@ -713,10 +831,10 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
               <Row>
                 <Button
                   type="button"
-                  disabled={importable === 0 || commit.isPending}
+                  disabled={importable === 0 || commit.isPending || wiseCommit.isPending}
                   onClick={runCommit}
                 >
-                  {commit.isPending
+                  {commit.isPending || wiseCommit.isPending
                     ? t("importer.importing")
                     : t("importer.importRows", { count: importable })}
                 </Button>
@@ -724,6 +842,8 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
                   {t("importer.discard")}
                 </GhostButton>
               </Row>
+              </>
+              )}
             </>
           )}
         </Stack>

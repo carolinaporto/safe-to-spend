@@ -7,6 +7,7 @@ export const LEDGER_TABS: LedgerTab[] = ["all", "income", "transfers", "people",
 export type SettingsSection =
   | "plan"
   | "accounts"
+  | "connections"
   | "recurring"
   | "categories"
   | "rules"

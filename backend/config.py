@@ -30,6 +30,13 @@ class Settings(BaseSettings):
     )
     anthropic_api_key: str = Field(default="", alias="ANTHROPIC_API_KEY")
     cors_origins: str = Field(default="", alias="CORS_ORIGINS")
+    # Fernet key that encrypts bank-connection tokens (Wise) at rest. Blank
+    # turns bank connections off; the rest of the app is unaffected.
+    # Generate one with cryptography's ``Fernet.generate_key()`` (.env.example).
+    bank_token_key: str = Field(default="", alias="BANK_TOKEN_KEY")
+    wise_api_url: str = Field(
+        default="https://api.wise.com", alias="WISE_API_URL"
+    )
 
     # Demo deployment: disables destructive actions and lets the frontend
     # hide screens that don't make sense on a shared public instance.
