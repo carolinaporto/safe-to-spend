@@ -107,11 +107,22 @@ def _set_shares(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "shares exceed the transaction amount",
         )
+    # A slice that was settled through "settle up" keeps its link to the
+    # settlement transaction when the shares are sent again.
+    settled_by = {
+        (old.person_id, old.i_owe): old.settled_transaction_id
+        for old in txn.shares
+        if old.settled
+    }
     txn.shares = [
         ExpenseShare(
             person_id=_require_person(db, s.person_id).id,
             share_amount_usd=s.share_amount_usd,
             i_owe=s.i_owe,
+            settled=s.settled,
+            settled_transaction_id=(
+                settled_by.get((s.person_id, s.i_owe)) if s.settled else None
+            ),
         )
         for s in shares
     ]

@@ -255,6 +255,97 @@ def test_settle_creates_linked_income_and_marks_shares_settled(
     assert marina is None or marina["net_usd"] == "0.00"
 
 
+def test_share_marked_paid_back_leaves_spend_split_and_nothing_owed(
+    api_client: TestClient, auth_headers, people, chase, rent
+) -> None:
+    """An imported rent already repaid by a roommate's own transfer: splitting
+    it later lowers my spending without leaving the roommate in debt."""
+    txn = api_client.post(
+        "/api/transactions",
+        json={
+            "account_id": chase.id,
+            "kind": "expense",
+            "amount": "2850.00",
+            "date": TODAY.isoformat(),
+            "category_id": rent.id,
+        },
+        headers=auth_headers,
+    ).json()
+
+    resp = api_client.patch(
+        f"/api/transactions/{txn['id']}",
+        json={
+            "shares": [
+                {
+                    "person_id": people["marina"].id,
+                    "share_amount_usd": "950.00",
+                    "settled": True,
+                }
+            ]
+        },
+        headers=auth_headers,
+    )
+    assert resp.status_code == 200
+    assert resp.json()["is_shared"] is True
+    assert resp.json()["shares"][0]["settled"] is True
+
+    report = api_client.get(
+        f"/api/dashboard/by-category?from={TODAY}&to={TODAY}", headers=auth_headers
+    ).json()
+    rent_row = next(r for r in report["categories"] if r["category_id"] == rent.id)
+    assert rent_row["amount_usd"] == "1900.00"
+
+    balances = api_client.get("/api/people/balances", headers=auth_headers).json()
+    marina = next(
+        (b for b in balances if b["person_id"] == people["marina"].id), None
+    )
+    assert marina is None or marina["net_usd"] == "0.00"
+
+
+def test_resending_shares_keeps_the_settlement_link(
+    api_client: TestClient, auth_headers, people, chase, rent, db: Session
+) -> None:
+    db.add(Category(name="Roommate reimbursement", nature=CategoryNature.income))
+    db.flush()
+    txn = api_client.post(
+        "/api/transactions",
+        json={
+            "account_id": chase.id,
+            "kind": "expense",
+            "amount": "2850.00",
+            "category_id": rent.id,
+            "shares": [{"person_id": people["marina"].id, "share_amount_usd": "950.00"}],
+        },
+        headers=auth_headers,
+    ).json()
+    settlement = api_client.post(
+        f"/api/people/{people['marina'].id}/settle",
+        json={"account_id": chase.id},
+        headers=auth_headers,
+    ).json()
+
+    api_client.patch(
+        f"/api/transactions/{txn['id']}",
+        json={
+            "shares": [
+                {
+                    "person_id": people["marina"].id,
+                    "share_amount_usd": "950.00",
+                    "settled": True,
+                }
+            ]
+        },
+        headers=auth_headers,
+    )
+
+    from backend.models.expense_share import ExpenseShare
+
+    db.expire_all()
+    share = db.query(ExpenseShare).filter_by(transaction_id=txn["id"]).one()
+    assert share.settled is True
+    assert share.settled_transaction_id == settlement["id"]
+
+
 def test_settle_nets_receivable_against_liability(
     api_client: TestClient, auth_headers, people, chase, dads_card, db: Session
 ) -> None:

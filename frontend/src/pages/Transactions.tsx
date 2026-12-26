@@ -35,6 +35,7 @@ import {
 import { PotToggle } from "../components/plan/PotToggle";
 import { ReviewQueue } from "../components/ReviewQueue";
 import { Sheet } from "../components/Sheet";
+import { SplitEditor, SplitLink, type Split } from "../components/SplitEditor";
 import {
   Badge,
   Button,
@@ -68,6 +69,7 @@ import {
   useCanAddToPot,
   useCategories,
   useDeleteTransaction,
+  usePeople,
   useSaveMerchantRule,
   useTransactions,
   useUpdateTransaction,
@@ -420,10 +422,26 @@ function EditTransactionPanel({
   variant?: "card" | "side" | "sheet";
 }) {
   const accounts = useAccounts();
+  const people = usePeople();
   const update = useUpdateTransaction();
   const del = useDeleteTransaction();
   const t = useT();
   const [error, setError] = useState<UiError>(null);
+  // The slices other people owe me. What I owe a card's owner is left alone.
+  const [split, setSplit] = useState<Split>(() =>
+    Object.fromEntries(
+      txn.shares
+        .filter((s) => !s.i_owe)
+        .map((s) => [
+          s.person_id,
+          { amount: s.share_amount_usd, settled: s.settled },
+        ]),
+    ),
+  );
+  const [splitOpen, setSplitOpen] = useState(
+    txn.shares.some((s) => !s.i_owe),
+  );
+  const [splitDirty, setSplitDirty] = useState(false);
   const [form, setForm] = useState({
     date: txn.date.slice(0, 10),
     account_id: String(txn.account_id),
@@ -458,6 +476,27 @@ function EditTransactionPanel({
         merchant_clean: form.merchant_clean || null,
         description: form.description,
         notes: form.notes,
+        ...(splitDirty && form.kind === "expense"
+          ? {
+              shares: [
+                ...txn.shares
+                  .filter((s) => s.i_owe)
+                  .map((s) => ({
+                    person_id: s.person_id,
+                    share_amount_usd: s.share_amount_usd,
+                    i_owe: true,
+                    settled: s.settled,
+                  })),
+                ...Object.entries(split)
+                  .filter(([, v]) => Number.parseFloat(v.amount || "0") > 0)
+                  .map(([id, v]) => ({
+                    person_id: Number(id),
+                    share_amount_usd: v.amount,
+                    settled: v.settled,
+                  })),
+              ],
+            }
+          : {}),
       });
       onClose();
     } catch (err) {
@@ -580,6 +619,22 @@ function EditTransactionPanel({
             />
           </Field>
         </EditGrid>
+        {form.kind === "expense" &&
+          (splitOpen ? (
+            <SplitEditor
+              total={Number.parseFloat(txn.amount_usd) || 0}
+              people={people.data ?? []}
+              value={split}
+              onChange={(next) => {
+                setSplit(next);
+                setSplitDirty(true);
+              }}
+            />
+          ) : (
+            <SplitLink type="button" onClick={() => setSplitOpen(true)}>
+              {t("transactions.split.open")}
+            </SplitLink>
+          ))}
         {error != null && <ErrorText>{errorText(error)}</ErrorText>}
         <EditFoot>
           <Button type="submit" disabled={update.isPending}>
