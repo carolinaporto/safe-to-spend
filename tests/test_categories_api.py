@@ -127,3 +127,38 @@ def test_delete_unused_category_succeeds(
         f"/api/categories/{category.id}", headers=auth_headers
     )
     assert resp.status_code == 204
+
+
+def test_list_counts_how_often_each_category_is_used(
+    api_client: TestClient, auth_headers: dict, db: Session
+) -> None:
+    food = Category(name="Food", nature=CategoryNature.essential)
+    fun = Category(name="Fun", nature=CategoryNature.discretionary)
+    acct = Account(
+        name="Chase",
+        kind=AccountKind.checking,
+        currency=Currency.USD,
+        opening_balance=Decimal("0"),
+        opening_date=dt.date(2026, 1, 1),
+    )
+    db.add_all([food, fun, acct])
+    db.flush()
+    for _ in range(3):
+        db.add(
+            Transaction(
+                date=dt.date(2026, 10, 1),
+                account_id=acct.id,
+                direction=TransactionDirection.out,
+                kind=TransactionKind.expense,
+                amount=Decimal("5"),
+                currency="USD",
+                fx_rate_to_usd=Decimal("1"),
+                amount_usd=Decimal("5"),
+                category_id=food.id,
+            )
+        )
+    db.flush()
+    body = api_client.get("/api/categories", headers=auth_headers).json()
+    uses = {c["name"]: c["use_count"] for c in body}
+    assert uses["Food"] == 3
+    assert uses["Fun"] == 0

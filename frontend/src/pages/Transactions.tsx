@@ -88,6 +88,7 @@ import {
   parseLedgerTab,
   tabId,
 } from "./ledger/LedgerTabs";
+import { forPicking } from "../lib/categoryOrder";
 import { FlowTag } from "../components/FlowTag";
 import { TxCards } from "./ledger/TxCards";
 
@@ -558,7 +559,7 @@ function EditTransactionPanel({
               onChange={(e) => set("category_id", e.target.value)}
             >
               <option value="">{t("common.uncategorized")}</option>
-              {categories.map((c) => (
+              {forPicking(categories, form.direction).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
@@ -677,7 +678,7 @@ function AllTransactionsView() {
     setRowSelection({});
   }
 
-  const categoryOptions = categories.data ?? [];
+  const categoryOptions = forPicking(categories.data ?? []);
 
   // Layout: phone cards < md; filters column + side edit panel ≥ xl;
   // extra columns, capped table and a fixed third column ≥ xxl.

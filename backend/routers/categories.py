@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.database import get_db
@@ -38,11 +38,23 @@ def _would_cycle(db: Session, category_id: int, new_parent_id: int) -> bool:
 @router.get("", response_model=list[CategoryOut])
 def list_categories(
     include_archived: bool = True, db: Session = Depends(get_db)
-) -> list[Category]:
+) -> list[CategoryOut]:
     stmt = select(Category).order_by(Category.nature, Category.name)
     if not include_archived:
         stmt = stmt.where(Category.is_archived.is_(False))
-    return list(db.execute(stmt).scalars().all())
+    uses = dict(
+        db.execute(
+            select(Transaction.category_id, func.count())
+            .where(Transaction.category_id.is_not(None))
+            .group_by(Transaction.category_id)
+        ).all()
+    )
+    return [
+        CategoryOut.model_validate(c).model_copy(
+            update={"use_count": uses.get(c.id, 0)}
+        )
+        for c in db.execute(stmt).scalars().all()
+    ]
 
 
 @router.post("", response_model=CategoryOut, status_code=status.HTTP_201_CREATED)

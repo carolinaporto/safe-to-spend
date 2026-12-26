@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import styled from "styled-components";
 
 import { useT, type TKey } from "../i18n";
+import { forPicking } from "../lib/categoryOrder";
 import { FlowTag } from "./FlowTag";
 import { formatDate, formatMoney, getBaseCurrency } from "../lib/format";
 import {
@@ -121,7 +122,7 @@ export function ReviewQueue() {
                   }
                 >
                   <option value="">{t("review.pickCategory")}</option>
-                  {active.map((c) => (
+                  {forPicking(active, tx.direction).map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
                     </option>
