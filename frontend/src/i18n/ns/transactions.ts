@@ -56,6 +56,11 @@ export default defineNs({
       save: "Save changes",
       confirmDelete: "Delete this transaction? This can't be undone.",
     },
+    split: {
+      open: "Split with people",
+      heading: "Their part, in {currency}",
+      paidBack: "already paid me back",
+    },
     kinds: {
       expense: "expense",
       income: "income",
@@ -159,6 +164,11 @@ export default defineNs({
       note: "Observação",
       save: "Salvar alterações",
       confirmDelete: "Excluir este lançamento? Não dá para desfazer.",
+    },
+    split: {
+      open: "Dividir com pessoas",
+      heading: "Parte de cada um, em {currency}",
+      paidBack: "já me pagou",
     },
     kinds: {
       expense: "gasto",

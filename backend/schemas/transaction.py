@@ -28,6 +28,10 @@ class ShareIn(BaseModel):
     share_amount_usd: MoneyStr = Field(gt=0)
     # true: I owe this person (a liability). Default: they owe me.
     i_owe: bool = False
+    # Already paid back, with no settlement transaction to create: the money
+    # is in the ledger as its own row (a roommate's transfer that was
+    # imported), so the slice must not show as still owed.
+    settled: bool = False
 
 
 class ShareOut(ApiModel):
