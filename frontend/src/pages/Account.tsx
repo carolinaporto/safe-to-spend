@@ -29,6 +29,7 @@ import {
   useLogoutEverywhere,
   useMe,
   useResetData,
+  useUpdateName,
 } from "../lib/access";
 import { apiDownload } from "../lib/api";
 import { ONBOARDING_PATH } from "../app/PlanGate";
@@ -91,19 +92,61 @@ function AppearanceSection() {
   );
 }
 
-function ProfileSection() {
+function ProfileSection({ disabled }: { disabled: boolean }) {
   const me = useMe();
+  const save = useUpdateName();
+  const toast = useToast();
   const t = useT();
+  const [name, setName] = useState<string | null>(null);
+  const [error, setError] = useState<UiError>(null);
+  const value = name ?? me.data?.name ?? "";
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    try {
+      await save.mutateAsync(value);
+      setName(null);
+      toast.success(t("account.nameSaved"));
+    } catch (err) {
+      setError(err);
+    }
+  }
+
   return (
     <Section>
       <SubTitle>{t("account.profile")}</SubTitle>
       {me.data ? (
-        <Stack $gap="xs">
-          <Detail>{me.data.name || "—"}</Detail>
+        <Stack $gap="md">
           <Muted>
             <Detail as="span">{me.data.email}</Detail>
             {me.data.is_admin && ` · ${t("account.admin")}`}
           </Muted>
+          <PasswordForm onSubmit={onSubmit}>
+            <Field>
+              <FieldLabel htmlFor="full-name">{t("account.fullName")}</FieldLabel>
+              <Input
+                id="full-name"
+                autoComplete="name"
+                maxLength={120}
+                disabled={disabled}
+                value={value}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </Field>
+            <Muted>{t("account.fullNameHint")}</Muted>
+            {error != null && <ErrorText>{errorText(error)}</ErrorText>}
+            <div>
+              <Button
+                type="submit"
+                disabled={
+                  disabled || save.isPending || value === me.data.name
+                }
+              >
+                {t("account.saveName")}
+              </Button>
+            </div>
+          </PasswordForm>
         </Stack>
       ) : (
         <Muted>{t("common.loading")}</Muted>
@@ -338,7 +381,7 @@ export function AccessSections() {
   return (
     <Stack>
       {meta.demo_mode && <Muted>{t("account.demoDisabled")}</Muted>}
-      <ProfileSection />
+      <ProfileSection disabled={meta.demo_mode} />
       <PasswordSection disabled={meta.demo_mode} />
       <SessionsSection disabled={meta.demo_mode} />
       <StartOverSection disabled={meta.demo_mode} />
@@ -353,7 +396,7 @@ export function Account() {
     <Stack>
       <PageTitle>{t("account.title")}</PageTitle>
       {meta.demo_mode && <Muted>{t("account.demoDisabled")}</Muted>}
-      <ProfileSection />
+      <ProfileSection disabled={meta.demo_mode} />
       <AppearanceSection />
       <PasswordSection disabled={meta.demo_mode} />
       <SessionsSection disabled={meta.demo_mode} />
