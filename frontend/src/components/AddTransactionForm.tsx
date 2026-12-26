@@ -7,6 +7,7 @@ import { z } from "zod";
 import { t, tMaybe, useT } from "../i18n";
 import { errorMessage } from "../i18n/errors";
 import { ApiError } from "../lib/api";
+import { forPicking } from "../lib/categoryOrder";
 import {
   useAccounts,
   useCategories,
@@ -357,7 +358,7 @@ export function AddTransactionForm({
   }
 
   const categoriesForKind = useMemo(() => {
-    const list = (categories.data ?? []).filter((c) => !c.is_archived);
+    const list = forPicking((categories.data ?? []).filter((c) => !c.is_archived));
     return kind === "income"
       ? list.filter((c) => c.nature === "income")
       : list.filter((c) => c.nature !== "income");

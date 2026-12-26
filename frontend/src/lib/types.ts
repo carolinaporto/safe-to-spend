@@ -54,6 +54,8 @@ export interface Category {
   icon: string;
   color: string;
   is_archived: boolean;
+  /** How many transactions use it. */
+  use_count?: number;
 }
 
 export interface Transaction {

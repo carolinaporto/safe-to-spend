@@ -45,6 +45,7 @@ import {
 } from "../lib/queries";
 import { settingsPath } from "../lib/routes";
 import type { ImportRowStatus, PreviewRow, WisePreview } from "../lib/types";
+import { forPicking } from "../lib/categoryOrder";
 import { FlowTag } from "../components/FlowTag";
 import type { Theme } from "../theme";
 import { revealElement, useUrlIntent } from "./ledger/focus";
@@ -267,7 +268,9 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
   );
   const data = mode === "wise" ? wisePreview.data : preview.data;
   const rows = data?.rows ?? [];
-  const activeCategories = (categories.data ?? []).filter((c) => !c.is_archived);
+  const activeCategories = forPicking(
+    (categories.data ?? []).filter((c) => !c.is_archived),
+  );
 
   const importable = useMemo(
     () =>
@@ -831,7 +834,7 @@ export function ImportView({ collapsible = false }: { collapsible?: boolean }) {
                                   ? transferOption(r.status)
                                   : t("common.uncategorized")}
                               </option>
-                              {activeCategories.map((c) => (
+                              {forPicking(activeCategories, r.direction).map((c) => (
                                 <option key={c.id} value={c.id}>
                                   {c.name}
                                 </option>

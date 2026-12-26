@@ -29,3 +29,5 @@ class CategoryOut(ApiModel):
     icon: str
     color: str
     is_archived: bool
+    # How many transactions use it, so pickers can put the usual ones first.
+    use_count: int = 0
