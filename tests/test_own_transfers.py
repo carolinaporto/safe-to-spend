@@ -11,8 +11,10 @@ from sqlalchemy.orm import Session
 from backend.importers.base import ParsedRow
 from backend.integrations import wise
 from backend.models.account import Account
+from backend.models.category import Category
 from backend.models.enums import (
     AccountKind,
+    CategoryNature,
     Currency,
     TransactionDirection,
     TransactionKind,
@@ -252,3 +254,93 @@ def test_picking_a_category_imports_it_as_money_in(
     txn = db.query(Transaction).one()
     assert txn.kind == TransactionKind.income
     assert txn.category_id == gift.id
+
+
+# ------------------------------------------ rows imported before all this
+
+
+def _old(
+    db: Session,
+    account: Account,
+    merchant: str,
+    amount: str,
+    direction: str,
+    day: int = 3,
+    category: Category | None = None,
+) -> Transaction:
+    """A row as an import from before own transfers were recognised left it."""
+    going_in = direction == "in"
+    txn = Transaction(
+        date=dt.date(2026, 10, day),
+        account_id=account.id,
+        direction=TransactionDirection(direction),
+        kind=TransactionKind.income if going_in else TransactionKind.expense,
+        amount=Decimal(amount),
+        currency="USD",
+        fx_rate_to_usd=Decimal("1"),
+        amount_usd=Decimal(amount),
+        merchant_raw=merchant,
+        source=TransactionSource.csv,
+        category_id=category.id if category else None,
+        needs_review=category is None,
+    )
+    db.add(txn)
+    db.flush()
+    return txn
+
+
+def test_old_rows_between_own_accounts_become_transfers(
+    api_client: TestClient,
+    auth_headers: dict,
+    db: Session,
+    chase: Account,
+    wise_usd: Account,
+    named: None,
+) -> None:
+    api_client.headers.update(auth_headers)
+    gift = Category(name="Family", nature=CategoryNature.income)
+    db.add(gift)
+    db.flush()
+    by_account = _old(db, chase, "Ana Lima S WISE 2264 WEB ID: 45", "3998.87", "in")
+    by_name = _old(
+        db, chase, "REAL TIME TRANSFER RECD FROM: Ana Lima Souza", "98.87", "in", 9
+    )
+    # Given a category by the user: not a transfer, whatever it reads like.
+    relative = _old(db, chase, "Carlos Souza WISE 2271", "1198.87", "in", 10, gift)
+    shop = _old(db, chase, "WHOLE FOODS", "40.00", "out")
+
+    assert api_client.get("/api/transfers/own-candidates").json() == {"count": 2}
+    res = api_client.post("/api/transfers/adopt-own").json()
+    assert res == {"converted": 2, "paired": 0}
+
+    for txn in (by_account, by_name):
+        assert txn.kind == TransactionKind.transfer
+        assert txn.needs_review is False
+    assert relative.kind == TransactionKind.income
+    assert shop.kind == TransactionKind.expense
+    assert shop.needs_review is True
+    # Nothing left to adopt, and the balance didn't move.
+    assert api_client.get("/api/transfers/own-candidates").json() == {"count": 0}
+
+
+def test_old_rows_pair_when_both_sides_are_in_the_ledger(
+    api_client: TestClient,
+    auth_headers: dict,
+    db: Session,
+    chase: Account,
+    wise_usd: Account,
+    named: None,
+) -> None:
+    api_client.headers.update(auth_headers)
+    sent = _old(db, wise_usd, "Ana Lima Souza", "500.00", "out")
+    arrived = _old(db, chase, "Ana Lima S WISE 2264 WEB ID: 45", "498.87", "in", 4)
+
+    res = api_client.post("/api/transfers/adopt-own").json()
+    assert res == {"converted": 2, "paired": 1}
+    assert sent.transfer_group_id is not None
+    assert sent.transfer_group_id == arrived.transfer_group_id
+    transfer = db.query(Transfer).one()
+    assert transfer.from_account_id == wise_usd.id
+    assert transfer.to_account_id == chase.id
+    assert transfer.amount_out == Decimal("500.00")
+    assert transfer.amount_in == Decimal("498.87")

@@ -10,6 +10,7 @@ from backend.schemas.transfer import (
     TransferOut,
     TransferSummary,
 )
+from backend.services import own_transfer_backfill
 from backend.services.monthly import savings_move_of
 from backend.services.transfers import (
     TransferInput,
@@ -52,6 +53,20 @@ def list_transfers(db: Session = Depends(get_db)) -> list[Transfer]:
 @router.get("/summary", response_model=TransferSummary)
 def transfer_summary(db: Session = Depends(get_db)) -> dict:
     return summary(db)
+
+
+@router.get("/own-candidates")
+def own_candidates(db: Session = Depends(get_db)) -> dict[str, int]:
+    """How many imported rows still waiting for a category look like money
+    between the user's own accounts."""
+    return {"count": len(own_transfer_backfill.candidates(db))}
+
+
+@router.post("/adopt-own", dependencies=[Depends(deny_in_demo)])
+def adopt_own(db: Session = Depends(get_db)) -> dict[str, int]:
+    """Mark those rows as transfers (neither income nor spending)."""
+    converted, paired = own_transfer_backfill.adopt(db)
+    return {"converted": converted, "paired": paired}
 
 
 @router.post(

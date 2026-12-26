@@ -7,7 +7,9 @@ import { FlowTag } from "./FlowTag";
 import { formatDate, formatMoney, getBaseCurrency } from "../lib/format";
 import {
   useAccounts,
+  useAdoptOwnTransfers,
   useCategories,
+  useOwnTransferCandidates,
   useReviewQueue,
   useUpdateTransaction,
 } from "../lib/queries";
@@ -48,6 +50,14 @@ const Empty = styled(Card)`
   color: ${({ theme }) => theme.color.success};
 `;
 
+const Notice = styled(Card)`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.space.md};
+`;
+
 const Heading = styled.h2`
   font-size: ${({ theme }) => theme.fontSize.md};
   font-weight: ${({ theme }) => theme.fontWeight.black};
@@ -59,6 +69,8 @@ export function ReviewQueue() {
   const accounts = useAccounts();
   const categories = useCategories();
   const update = useUpdateTransaction();
+  const ownTransfers = useOwnTransferCandidates();
+  const adopt = useAdoptOwnTransfers();
   const t = useT();
 
   const accountName = useMemo(() => {
@@ -89,6 +101,22 @@ export function ReviewQueue() {
           <Muted>
             {t("review.summary", { count: queue.data?.total ?? 0 })}
           </Muted>
+          {(ownTransfers.data?.count ?? 0) > 0 && (
+            <Notice>
+              <span>
+                {t("review.ownTransfers", {
+                  count: ownTransfers.data?.count ?? 0,
+                })}
+              </span>
+              <GhostButton
+                type="button"
+                disabled={adopt.isPending}
+                onClick={() => adopt.mutate()}
+              >
+                {t("review.markTransfers")}
+              </GhostButton>
+            </Notice>
+          )}
           {items.map((tx) => (
             <Item key={tx.id}>
               <Meta>

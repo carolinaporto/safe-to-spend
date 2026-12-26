@@ -608,6 +608,26 @@ export function useReviewQueue() {
   });
 }
 
+/** Imported rows waiting for a category that read as money between the
+ *  user's own accounts. */
+export function useOwnTransferCandidates() {
+  return useQuery({
+    queryKey: ["review-queue", "own-transfers"],
+    queryFn: () => api<{ count: number }>("/api/transfers/own-candidates"),
+  });
+}
+
+export function useAdoptOwnTransfers() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      api<{ converted: number; paired: number }>("/api/transfers/adopt-own", {
+        method: "POST",
+      }),
+    onSuccess: () => invalidateLedger(qc),
+  });
+}
+
 // ------------------------------------------------------------------ people
 
 export function usePeople() {

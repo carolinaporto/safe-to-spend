@@ -12,6 +12,11 @@ export default defineNs({
     categoryFor: "Category for {name}",
     pickCategory: "Pick a category…",
     looksFine: "Looks fine",
+    ownTransfers: {
+      one: "{count} of these is money between your own accounts: a transfer, not income or spending.",
+      other: "{count} of these are money between your own accounts: transfers, not income or spending.",
+    },
+    markTransfers: "Mark as transfer",
   },
   "pt-BR": {
     source: { manual: "manual", csv: "importado", api: "sincronizado" },
@@ -24,5 +29,10 @@ export default defineNs({
     categoryFor: "Categoria de {name}",
     pickCategory: "Escolha uma categoria…",
     looksFine: "Está certo",
+    ownTransfers: {
+      one: "{count} destes é dinheiro entre contas suas: transferência, não é renda nem gasto.",
+      other: "{count} destes são dinheiro entre contas suas: transferência, não é renda nem gasto.",
+    },
+    markTransfers: "Marcar como transferência",
   },
 });
