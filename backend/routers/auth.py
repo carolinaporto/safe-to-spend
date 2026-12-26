@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from backend.database import get_db
-from backend.deps import require_auth
+from backend.deps import deny_in_demo, require_auth
 from backend.models.user import User
 from backend.security import create_access_token, hash_password, verify_password
 from backend.services.login_throttle import (
@@ -67,4 +67,24 @@ def login(
 
 @router.get("/me", response_model=MeOut)
 def me(user: User = Depends(require_auth)) -> User:
+    return user
+
+
+class MeUpdate(BaseModel):
+    # The full name as banks print it: it is how money the user sends to
+    # herself is told apart from money from someone else.
+    name: str = Field(max_length=120)
+
+
+@router.patch(
+    "/me", response_model=MeOut, dependencies=[Depends(deny_in_demo)]
+)
+def update_me(
+    body: MeUpdate,
+    user: User = Depends(require_auth),
+    db: Session = Depends(get_db),
+) -> User:
+    user.name = " ".join(body.name.split())
+    db.commit()
+    db.refresh(user)
     return user

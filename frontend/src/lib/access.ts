@@ -77,6 +77,22 @@ export function useMe() {
   });
 }
 
+export function useUpdateName() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) =>
+      api<Me>("/api/auth/me", {
+        method: "PATCH",
+        body: JSON.stringify({ name }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["me"] });
+      // Own transfers are recognised by this name.
+      qc.invalidateQueries({ queryKey: ["review-queue"] });
+    },
+  });
+}
+
 export function useChangePassword() {
   return useMutation({
     mutationFn: (body: { current_password: string; new_password: string }) =>

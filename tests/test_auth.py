@@ -86,3 +86,16 @@ def test_bumping_the_users_token_version_signs_them_out(
     with engine.begin() as conn:
         conn.execute(text("UPDATE users SET token_version = token_version + 1"))
     assert client.get("/api/auth/me", headers=auth_headers).status_code == 401
+
+
+def test_profile_name_can_be_set(client: TestClient, auth_token: str) -> None:
+    headers = {"Authorization": f"Bearer {auth_token}"}
+    resp = client.patch(
+        "/api/auth/me", json={"name": "  Ana   Lima Souza "}, headers=headers
+    )
+    assert resp.status_code == 200
+    assert resp.json()["name"] == "Ana Lima Souza"
+    assert client.get("/api/auth/me", headers=headers).json()["name"] == (
+        "Ana Lima Souza"
+    )
+    assert client.patch("/api/auth/me", json={"name": "x"}).status_code == 401
